@@ -14,7 +14,7 @@ import timeTemplates from '../data/timeTemplates.json';
 import subjectShort from '../data/subjectShort.json';
 import { THEMES } from '../lib/ui/themes';
 
-const COLUMNS = [...WEEKDAYS, '土']; // 土: 土曜日の列
+const COLUMNS = WEEKDAYS; // 土曜は表示しない(特曜日は、運営のスプレッドシートで決めて、後から「特」の列として出す)
 const LONG_PRESS_MS = 500; // カードを長押ししたら、授業名を直せる
 const TEMPLATE = timeTemplates.templates[timeTemplates.default]; // 時程(仮。運営が番号で管理する予定)
 const rangeOf = (p) => {
@@ -24,6 +24,16 @@ const rangeOf = (p) => {
 const shortName = (name) => subjectShort[name] || name; // 省略形(無ければ、そのまま)
 
 const BASE_FONT_SIZE = 14;
+const SP = { xs: 4, sm: 8, md: 12, base: 16, xl: 24 }; // Apple のスペーシング(px)
+const RADIUS = { lg: 14, xl: 20, pill: 999 }; // Apple の角丸(px)。カードは lg、大きな面は xl
+const ACCENT = '#0066cc'; // Apple の Action Blue。使うのは、選んだ曜日のタブだけ
+const NOW_FRAME = 'linear-gradient(135deg, #FF4D4D 0%, #FF8A1B 100%)'; // 今の時間の授業の枠(未読と同じ)
+
+const minutesOf = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+const periodAt = (date) => {
+  const m = date.getHours() * 60 + date.getMinutes();
+  return TEMPLATE.periods.find((x) => m >= minutesOf(x.start) && m <= minutesOf(x.end))?.period ?? null;
+};
 
 const rootStyle = {
   position: 'fixed',
@@ -40,7 +50,7 @@ const rootStyle = {
 
 const cellStyle = {
   position: 'relative',
-  borderRadius: '0.9em',
+  borderRadius: RADIUS.lg,
   display: 'flex',
   flexDirection: 'column',
   justifyContent: 'space-between', // 上に授業名、下に教室と時間(Canva の見本)
@@ -49,7 +59,7 @@ const cellStyle = {
   outlineOffset: '-1px',
   minWidth: 0,
   overflow: 'hidden',
-  padding: '0.8em 0.9em',
+  padding: `${SP.base}px`,
   boxSizing: 'border-box',
   textAlign: 'left',
   minHeight: '4.2em',
@@ -61,7 +71,7 @@ const cellStyle = {
   userSelect: 'none',
 };
 
-// 空の枠は、面の白の上に何も描かない(+ は置かない)。枠線だけ残して、長押しできる場所を示す
+// 空の枠は、面の白の上に何も描かない。枠線だけ残して、長押しできる場所を示す
 const emptyCellStyle = { ...cellStyle, background: 'none' };
 
 const nameStyle = {
@@ -75,16 +85,16 @@ const nameStyle = {
   overflowWrap: 'anywhere',
 };
 
-const bottomRowStyle = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.6em', minWidth: 0 };
+const bottomRowStyle = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: `${SP.sm}px`, minWidth: 0 };
 const roomStyle = { fontSize: '1.05em', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const timeStyle = { fontSize: '1em', fontWeight: 400, opacity: 0.9, marginLeft: 'auto', whiteSpace: 'nowrap' };
 
 const dayTabStyle = {
   flex: 1,
-  minHeight: '2.8em', // 指で押せる大きさ
+  minHeight: '44px', // 指で押せる大きさ(Apple の基準)
   padding: 0,
   border: 'none',
-  borderRadius: '0.8em',
+  borderRadius: RADIUS.pill,
   background: 'none',
   color: 'var(--text-muted)',
   fontFamily: 'inherit',
@@ -92,7 +102,7 @@ const dayTabStyle = {
   fontWeight: 600,
   cursor: 'pointer',
 };
-const dayTabSelectedStyle = { ...dayTabStyle, background: 'var(--text-strong)', color: 'var(--surface)' };
+const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: '#fff' };
 
 const labelStyle = {
   color: 'var(--text-muted)',
@@ -101,18 +111,6 @@ const labelStyle = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-};
-
-const todayStyle = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '1.9em',
-  height: '1.9em',
-  borderRadius: '50%',
-  background: shaded(THEMES.orangeRed.gradient),
-  color: '#fff',
-  fontWeight: 700,
 };
 
 const selectStyle = {
@@ -154,7 +152,8 @@ async function readPhoto(file, key, onStatus) {
 
 export default function Calendar() {
   const navigate = useNavigate();
-  const todayIdx = new Date().getDay() - 1; // 月=0 … 土=5(日曜は -1 で、どこも光らない)
+  const [now, setNow] = useState(() => new Date());
+  const todayIdx = now.getDay() - 1; // 月=0 … 金=4(土・日は -1 以上にならず、どこも光らない)
   const { identity } = useIdentity();
   const studentId = identity?.id;
   const profile = useProfile(studentId);
@@ -166,6 +165,11 @@ export default function Calendar() {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // { day, period, value }
   const [day, setDay] = useState(() => COLUMNS[todayIdx] || '月'); // 表示している曜日(タブで切り替え)
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(now) : null; // 今の時間の授業(今日の列だけ)
   const uploadRef = useRef(null);
   const cameraRef = useRef(null);
   const pressTimer = useRef(null);
@@ -292,8 +296,8 @@ export default function Calendar() {
           minHeight: 0,
           overflowY: 'auto',
           padding: '0.857em 0 1.143em',
-          paddingLeft: 'max(16px, env(safe-area-inset-left, 0px))',
-          paddingRight: 'max(16px, env(safe-area-inset-right, 0px))',
+          paddingLeft: `max(${SP.xl}px, env(safe-area-inset-left, 0px))`,
+          paddingRight: `max(${SP.xl}px, env(safe-area-inset-right, 0px))`,
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
@@ -311,33 +315,29 @@ export default function Calendar() {
 
         {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0 }}>{error}</p>}
 
-        {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。カードを長押しすると、授業名を直せる */}
-        <div style={{ flexShrink: 0, background: 'var(--surface-2, var(--surface))', borderRadius: '1.714em', outline: '1px var(--line) solid', outlineOffset: '-1px', padding: '0.8em' }}>
-          <div role="tablist" style={{ display: 'flex', gap: '0.3em', marginBottom: '0.8em' }}>
-            {COLUMNS.map((w, i) => (
-              <button
-                key={w}
-                type="button"
-                role="tab"
-                aria-selected={w === day}
-                onClick={() => setDay(w)}
-                style={w === day ? dayTabSelectedStyle : dayTabStyle}
-              >
-                {i === todayIdx ? <span style={{ ...todayStyle, color: w === day ? 'var(--surface)' : '#fff' }}>{w}</span> : w}
+        {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
+        <div style={{ flexShrink: 0, background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
+          <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px`, marginBottom: `${SP.sm}px`, borderBottom: '1px solid var(--line)' }}>
+            {COLUMNS.map((w) => (
+              <button key={w} type="button" role="tab" aria-selected={w === day} onClick={() => setDay(w)} style={w === day ? dayTabSelectedStyle : dayTabStyle}>
+                {w}
               </button>
             ))}
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: `${SP.sm}px` }}>
             {PERIODS.map((p) => {
               const w = day;
               const { name, room } = cellValue(table?.[w]?.[p]);
               const theme = name ? courseThemeOrNull(name) : null; // 授業ごとの色(courseThemes.json)
               const isEditing = editing && editing.day === w && editing.period === p;
               const base = theme ? { ...cellStyle, background: shaded(theme.gradient), color: theme.textColor } : name ? cellStyle : emptyCellStyle;
+              const cardStyle = p === nowPeriod
+                ? { ...base, padding: `calc(${SP.base}px - 1.5px)`, border: '1.5px solid transparent', background: `${base.background === 'none' ? 'var(--surface)' : base.background} padding-box, ${NOW_FRAME} border-box` }
+                : base;
               return (
-                <div key={p} style={{ display: 'flex', alignItems: 'stretch', gap: '0.6em' }}>
-                  <div style={{ ...labelStyle, flexShrink: 0, width: '2.6em', fontSize: '1.05em', lineHeight: 1.2 }}>{p}限</div>
+                <div key={p} style={{ display: 'flex', alignItems: 'stretch' }}>
+                  <div style={{ ...labelStyle, flexShrink: 0, boxSizing: 'border-box', width: '2.6em', fontSize: '1.05em', lineHeight: 1.2, paddingRight: `${SP.sm}px`, marginRight: `${SP.sm}px`, borderRight: '1px solid var(--line)' }}>{p}限</div>
                   {isEditing ? (
                     <input
                       autoFocus
@@ -345,10 +345,10 @@ export default function Calendar() {
                       onChange={(e) => setEditing({ ...editing, value: e.target.value })}
                       onBlur={finishEdit}
                       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                      style={{ ...cellStyle, font: 'inherit', fontSize: '1em', padding: '0.8em 0.9em', minWidth: 0, flex: 1 }}
+                      style={{ ...cellStyle, font: 'inherit', fontSize: '1em', padding: `${SP.base}px`, minWidth: 0, flex: 1 }}
                     />
                   ) : (
-                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...pressProps(w, p)} style={{ ...base, flex: 1 }}>
+                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...pressProps(w, p)} style={{ ...cardStyle, flex: 1 }}>
                       {name && <span style={nameStyle}>{shortName(name)}</span>}
                       {name && (
                         <div style={bottomRowStyle}>
