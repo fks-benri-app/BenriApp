@@ -40,7 +40,7 @@ const rootStyle = {
 
 const cellStyle = {
   position: 'relative',
-  borderRadius: '0.7cqi',
+  borderRadius: '0.9em',
   display: 'flex',
   flexDirection: 'column',
   justifyContent: 'space-between', // 上に授業名、下に教室と時間(Canva の見本)
@@ -49,33 +49,50 @@ const cellStyle = {
   outlineOffset: '-1px',
   minWidth: 0,
   overflow: 'hidden',
-  padding: '1cqi',
+  padding: '0.8em 0.9em',
   boxSizing: 'border-box',
   textAlign: 'left',
-  aspectRatio: '1.95 / 1', // 紙の時間割と同じ比率(画像の実測。幅に対して高さが約半分)
-  fontSize: '1.19cqi', // 紙の時間割と同じ大きさ(表の幅に比例する。cqi は表の幅の1%)
+  minHeight: '4.2em',
+  fontSize: '1em',
   color: 'var(--text-strong)',
-  lineHeight: 1.2,
+  lineHeight: 1.25,
   border: 'none',
   WebkitTouchCallout: 'none', // 長押しで、メニューや文字選択を出さない
   userSelect: 'none',
 };
 
-// 空の枠は、面の白の上に何も描かない(+ は置かない)
-const emptyCellStyle = { ...cellStyle, background: 'none', outline: 'none' };
+// 空の枠は、面の白の上に何も描かない(+ は置かない)。枠線だけ残して、長押しできる場所を示す
+const emptyCellStyle = { ...cellStyle, background: 'none' };
 
 const nameStyle = {
-  fontSize: '2.65cqi',
+  fontSize: '1.3em',
   fontWeight: 700,
-  lineHeight: 1.15,
+  lineHeight: 1.2,
+  display: '-webkit-box',
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: 'vertical',
   overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
+  overflowWrap: 'anywhere',
 };
 
-const bottomRowStyle = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5cqi', minWidth: 0 };
-const roomStyle = { fontSize: '1.78cqi', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-const timeStyle = { fontSize: '1.54cqi', fontWeight: 400, opacity: 0.9, marginLeft: 'auto', whiteSpace: 'nowrap' };
+const bottomRowStyle = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.6em', minWidth: 0 };
+const roomStyle = { fontSize: '1.05em', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+const timeStyle = { fontSize: '1em', fontWeight: 400, opacity: 0.9, marginLeft: 'auto', whiteSpace: 'nowrap' };
+
+const dayTabStyle = {
+  flex: 1,
+  minHeight: '2.8em', // 指で押せる大きさ
+  padding: 0,
+  border: 'none',
+  borderRadius: '0.8em',
+  background: 'none',
+  color: 'var(--text-muted)',
+  fontFamily: 'inherit',
+  fontSize: '1.15em',
+  fontWeight: 600,
+  cursor: 'pointer',
+};
+const dayTabSelectedStyle = { ...dayTabStyle, background: 'var(--text-strong)', color: 'var(--surface)' };
 
 const labelStyle = {
   color: 'var(--text-muted)',
@@ -90,8 +107,8 @@ const todayStyle = {
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  width: '2em',
-  height: '2em',
+  width: '1.9em',
+  height: '1.9em',
   borderRadius: '50%',
   background: shaded(THEMES.orangeRed.gradient),
   color: '#fff',
@@ -148,6 +165,7 @@ export default function Calendar() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // { day, period, value }
+  const [day, setDay] = useState(() => COLUMNS[todayIdx] || '月'); // 表示している曜日(タブで切り替え)
   const uploadRef = useRef(null);
   const cameraRef = useRef(null);
   const pressTimer = useRef(null);
@@ -293,47 +311,44 @@ export default function Calendar() {
 
         {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0 }}>{error}</p>}
 
-        {/* 授業表(曜日・1〜7限)。カードを長押しすると、授業名を直せる */}
-        <div style={{ flexShrink: 0, background: 'var(--surface-2, var(--surface))', borderRadius: '1.714em', outline: '1px var(--line) solid', outlineOffset: '-1px', padding: '1em' }}>
-          <div
-            style={{
-              display: 'grid',
-              containerType: 'inline-size', // 中の大きさを、表の幅に比例させる
-              gridTemplateColumns: '0.46fr repeat(6, 1fr)', // 時限の列は、曜日の列の約0.46倍(紙と同じ)
-              gap: 0,
-            }}
-          >
-            <div />
+        {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。カードを長押しすると、授業名を直せる */}
+        <div style={{ flexShrink: 0, background: 'var(--surface-2, var(--surface))', borderRadius: '1.714em', outline: '1px var(--line) solid', outlineOffset: '-1px', padding: '0.8em' }}>
+          <div role="tablist" style={{ display: 'flex', gap: '0.3em', marginBottom: '0.8em' }}>
             {COLUMNS.map((w, i) => (
-              <div key={w} style={{ ...labelStyle, aspectRatio: '6.5 / 1', fontSize: '0.98cqi', color: w === '土' ? 'var(--text-strong)' : 'var(--text-muted)' }}>
-                {i === todayIdx ? <span style={todayStyle}>{w}</span> : w}
-              </div>
+              <button
+                key={w}
+                type="button"
+                role="tab"
+                aria-selected={w === day}
+                onClick={() => setDay(w)}
+                style={w === day ? dayTabSelectedStyle : dayTabStyle}
+              >
+                {i === todayIdx ? <span style={{ ...todayStyle, color: w === day ? 'var(--surface)' : '#fff' }}>{w}</span> : w}
+              </button>
             ))}
+          </div>
 
-            {PERIODS.map((p) => (
-              <React.Fragment key={p}>
-                <div style={{ ...labelStyle, flexDirection: 'column', fontSize: '1.19cqi', lineHeight: 1.2 }}>
-                  <span>{p}限</span>
-                </div>
-                {COLUMNS.map((w) => {
-                  const { name, room } = cellValue(table?.[w]?.[p]);
-                  const theme = name ? courseThemeOrNull(name) : null; // 授業ごとの色(courseThemes.json)
-                  if (editing && editing.day === w && editing.period === p) {
-                    return (
-                      <input
-                        key={`${w}${p}`}
-                        autoFocus
-                        value={editing.value}
-                        onChange={(e) => setEditing({ ...editing, value: e.target.value })}
-                        onBlur={finishEdit}
-                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                        style={{ ...cellStyle, font: 'inherit', fontSize: '1.19cqi', padding: '0.7cqi', minWidth: 0 }}
-                      />
-                    );
-                  }
-                  const base = theme ? { ...cellStyle, background: shaded(theme.gradient), color: theme.textColor } : name ? cellStyle : emptyCellStyle;
-                  return (
-                    <div key={`${w}${p}`} role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...pressProps(w, p)} style={base}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
+            {PERIODS.map((p) => {
+              const w = day;
+              const { name, room } = cellValue(table?.[w]?.[p]);
+              const theme = name ? courseThemeOrNull(name) : null; // 授業ごとの色(courseThemes.json)
+              const isEditing = editing && editing.day === w && editing.period === p;
+              const base = theme ? { ...cellStyle, background: shaded(theme.gradient), color: theme.textColor } : name ? cellStyle : emptyCellStyle;
+              return (
+                <div key={p} style={{ display: 'flex', alignItems: 'stretch', gap: '0.6em' }}>
+                  <div style={{ ...labelStyle, flexShrink: 0, width: '2.6em', fontSize: '1.05em', lineHeight: 1.2 }}>{p}限</div>
+                  {isEditing ? (
+                    <input
+                      autoFocus
+                      value={editing.value}
+                      onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+                      onBlur={finishEdit}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                      style={{ ...cellStyle, font: 'inherit', fontSize: '1em', padding: '0.8em 0.9em', minWidth: 0, flex: 1 }}
+                    />
+                  ) : (
+                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...pressProps(w, p)} style={{ ...base, flex: 1 }}>
                       {name && <span style={nameStyle}>{shortName(name)}</span>}
                       {name && (
                         <div style={bottomRowStyle}>
@@ -342,10 +357,10 @@ export default function Calendar() {
                         </div>
                       )}
                     </div>
-                  );
-                })}
-              </React.Fragment>
-            ))}
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
