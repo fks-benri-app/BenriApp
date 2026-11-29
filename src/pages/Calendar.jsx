@@ -14,7 +14,7 @@ import timeTemplates from '../data/timeTemplates.json';
 import subjectShort from '../data/subjectShort.json';
 import { THEMES } from '../lib/ui/themes';
 
-const COLUMNS = [...WEEKDAYS, '土']; // 土: 土曜日の列
+const COLUMNS = WEEKDAYS; // 土曜は表示しない(特曜日は、運営のスプレッドシートで決めて、後から「特」の列として出す)
 const LONG_PRESS_MS = 500; // カードを長押ししたら、授業名を直せる
 const TEMPLATE = timeTemplates.templates[timeTemplates.default]; // 時程(仮。運営が番号で管理する予定)
 const rangeOf = (p) => {
