@@ -22,8 +22,7 @@
     "choiceClose": "閉じる",
     "choiceCount": "{n}人が選んでいます",
     "reload": "再読み込み",
-    "edit": "修正",
-    "proposalSoon": "修正の案は、次の段階で作ります。"
+    "resetConfirm": "今の授業表は消えます。作り直しますか？"
   },
   "link": {
     "gasUrlMissing": "src/config.js の GAS_URL がまだ設定されていません。",

@@ -353,6 +353,13 @@ export default function Calendar() {
     }
   }
 
+  // 今の授業表を消して、入口の画面(画像・手入力)からやり直す
+  const redo = () => {
+    if (!window.confirm(t('calendar.resetConfirm'))) return;
+    clearTimetable(key);
+    setTable(null);
+  };
+
   return (
     <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
       <TitleHeader
@@ -362,7 +369,7 @@ export default function Calendar() {
             <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
               <Icon name="refresh" size="1.571em" />
             </button>
-            <button type="button" aria-label={t('calendar.edit')} onClick={() => setError(t('calendar.proposalSoon'))} style={HEADER_BUTTON}>
+            <button type="button" aria-label={t('calendar.reset')} onClick={redo} style={HEADER_BUTTON}>
               <Icon name="edit" size="1.571em" />
             </button>
             <span style={HEADER_BUTTON}>
