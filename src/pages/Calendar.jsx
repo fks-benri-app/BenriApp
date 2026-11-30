@@ -17,7 +17,7 @@ import { THEMES } from '../lib/ui/themes';
 import { fetchSheetTab, fetchTimetableBlock } from '../lib/timetable/timetableSheet';
 import { resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
-import { voteTimetable } from '../lib/timetable/timetableVote';
+import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
 import bellIcon from '../assets/images/icons/bell.svg';
 import Icon from '../components/Icon';
 import ModalDialog, { DialogButton } from '../components/ModalDialog';
@@ -188,6 +188,8 @@ export default function Calendar() {
   const [sheet, setSheet] = useState(() => (key ? peekLive(sheetCacheKey(key)) : null));
   const [tick, setTick] = useState(0); // 再読み込み
   const [choiceOpen, setChoiceOpen] = useState(false);
+  const [editDraft, setEditDraft] = useState(null); // 修正の下書き(決定版の表のコピー)。null なら閉じている
+  const [editCol, setEditCol] = useState(1); // 編集中の曜日の列
   useEffect(() => {
     if (!key) return undefined;
     let alive = true;
@@ -366,7 +368,20 @@ export default function Calendar() {
     if (!window.confirm(t('calendar.resetConfirm'))) return;
     clearTimetable(key);
     setTable(null);
+    setEditDraft(null);
   };
+
+  // 修正: 決定版の表を下書きに写し、直した表を提案版に出す(同じ案は GAS でまとめる)
+  const openEdit = () => { if (sheet?.base) { setEditDraft(sheet.base.map((r) => [...r])); setEditCol(1); } };
+  const submitEdit = async () => {
+    try {
+      await proposeTimetable({ date: 'base', key, candidate: editDraft });
+      setEditDraft(null);
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+  const setCell = (p, value) => setEditDraft((d) => d.map((row, i) => (i === p ? row.map((c, j) => (j === editCol ? value : c)) : row)));
 
   return (
     <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
@@ -377,7 +392,7 @@ export default function Calendar() {
             <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
               <Icon name="refresh" size="1.95em" strokeWidth={1.74} />
             </button>
-            <button type="button" aria-label={t('calendar.reset')} onClick={redo} style={HEADER_BUTTON}>
+            <button type="button" aria-label={t('calendar.edit')} onClick={openEdit} style={HEADER_BUTTON}>
               <Icon name="edit" size="1.95em" strokeWidth={1.74} />
             </button>
             <span style={HEADER_BUTTON}>
@@ -480,6 +495,30 @@ export default function Calendar() {
                 <div style={{ fontWeight: 600 }}>{describeChange(r[2])}</div>
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.choiceCount').replace('{n}', r[3] || 0)}</div>
               </button>
+            ))}
+          </div>
+        </ModalDialog>
+      )}
+
+      {editDraft && (
+        <ModalDialog zIndex={70} onClose={() => setEditDraft(null)} title={t('calendar.edit')}
+          actions={(
+            <>
+              <DialogButton onClick={redo}>{t('calendar.reset')}</DialogButton>
+              <DialogButton onClick={submitEdit}>{t('calendar.proposeSubmit')}</DialogButton>
+            </>
+          )}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5em', marginBottom: '0.8em' }}>
+            {editDraft[0].map((h, i) => (i > 0 && h ? (
+              <button key={i} type="button" onClick={() => setEditCol(i)} style={{ padding: '0.4em 0.9em', border: 'none', borderRadius: '999px', background: i === editCol ? ACCENT : 'var(--surface-2, var(--surface))', color: i === editCol ? '#fff' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{h}</button>
+            ) : null))}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
+            {[1, 2, 3, 4, 5, 6, 7].map((p) => (
+              <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
+                <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{p}限</span>
+                <input value={editDraft[p][editCol] ?? ''} onChange={(e) => setCell(p, e.target.value)} style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }} />
+              </label>
             ))}
           </div>
         </ModalDialog>
