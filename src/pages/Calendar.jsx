@@ -16,6 +16,7 @@ import subjectShort from '../data/subjectShort.json';
 import { THEMES } from '../lib/ui/themes';
 import { fetchSheetTab, fetchTimetableBlock } from '../lib/timetable/timetableSheet';
 import { resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
+import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable } from '../lib/timetable/timetableVote';
 import bellIcon from '../assets/images/icons/bell.svg';
 import Icon from '../components/Icon';
@@ -41,6 +42,8 @@ const describeChange = (json) => {
     return '(読めない案)';
   }
 };
+const sheetCacheKey = (k) => 'timetableSheet:' + k;
+
 const HEADER_BUTTON = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '1.571em', height: '1.571em', padding: 0, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-body)' }; // 右上の操作(大きさをそろえる)
 const isConfirmed = (r) => String(r[4]).toLowerCase() === 'true';
 const BANNER_STYLE = { display: 'flex', alignItems: 'center', gap: '0.8em', flexWrap: 'wrap', padding: '0.8em 1em', background: 'var(--warn-bg)', borderRadius: '0.6em', color: 'var(--warn-fg)', fontSize: '0.9em', lineHeight: '1.5em' };
@@ -180,20 +183,25 @@ export default function Calendar() {
   const studentId = identity?.id;
   const profile = useProfile(studentId);
   const key = studentId ? timetableKeyOf(studentId, profile.courseLetter) : null;
-  const [sheetLoad, setSheetLoad] = useState('loading'); // 'loading' | 'ready' | 'failed'(失敗したら、端末の表を使う)
-  const [sheet, setSheet] = useState(null);
+  // 前に読んだシートを端末に残し、次はそれを先に出す(読み込みが終わったら差し替える)
+  const [sheetLoad, setSheetLoad] = useState(() => (key && peekLive(sheetCacheKey(key)) ? 'ready' : 'loading')); // 'loading' | 'ready' | 'failed'(失敗したら、端末の表を使う)
+  const [sheet, setSheet] = useState(() => (key ? peekLive(sheetCacheKey(key)) : null));
   const [tick, setTick] = useState(0); // 再読み込み
   const [choiceOpen, setChoiceOpen] = useState(false);
   useEffect(() => {
     if (!key) return undefined;
     let alive = true;
+    const cached = peekLive(sheetCacheKey(key));
+    if (cached) { setSheet(cached); setSheetLoad('ready'); }
     Promise.all([fetchTimetableBlock(key), fetchSheetTab('年間予定表'), fetchSheetTab('特曜日日程'), fetchSheetTab('時程テンプレート'), fetchSheetTab('臨時版')])
       .then(([base, annual, special, tpl, temp]) => {
         if (!alive) return;
-        setSheet({ base, annual, special, templates: parseTemplates(tpl), temp: temp.slice(1).filter((r) => r[1] === key) });
+        const next = { base, annual, special, templates: parseTemplates(tpl), temp: temp.slice(1).filter((r) => r[1] === key) };
+        rememberValue(sheetCacheKey(key), next);
+        setSheet(next);
         setSheetLoad('ready');
       })
-      .catch(() => { if (alive) setSheetLoad('failed'); });
+      .catch(() => { if (alive && !cached) setSheetLoad('failed'); });
     return () => { alive = false; };
   }, [key, tick]);
 
@@ -367,10 +375,10 @@ export default function Calendar() {
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
             <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
-              <Icon name="refresh" size="1.571em" />
+              <Icon name="refresh" size="1.95em" />
             </button>
             <button type="button" aria-label={t('calendar.reset')} onClick={redo} style={HEADER_BUTTON}>
-              <Icon name="edit" size="1.571em" />
+              <Icon name="edit" size="1.95em" />
             </button>
             <span style={HEADER_BUTTON}>
               <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
