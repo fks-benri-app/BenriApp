@@ -1,4 +1,4 @@
-// 臨時版の投票: 生徒が案を選ぶ。記録に残し、登録者の25%(切り上げ)がそろったら、その案を確定する。
+// 臨時版の投票と、修正・案の出し方。本人確認と登録者数はここで行い、シートへの書き込みは書き込み専用の GAS(gas-writer/)に任せる。
 const VOTE_RATIO_ = 0.25;
 
 function voteResponse_(p) {
@@ -31,35 +31,8 @@ function voterOf_(wantedKey) {
 function castTimetableVote_(p) {
   const { me, grade, letter, key } = voterOf_(p.key);
   const candidate = JSON.stringify(JSON.parse(p.candidate)); // 形をそろえて比べる
-
-  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID'));
-  const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
-  log.appendRow([new Date().toISOString(), me, p.date, key, candidate]);
-
-  // 同じ人は、最新の1票だけを数える
-  const latest = {};
-  log.getDataRange().getValues().forEach((r) => {
-    if (r[2] === p.date && r[3] === key) latest[r[1]] = JSON.stringify(JSON.parse(r[4]));
-  });
-  const counts = {};
-  Object.keys(latest).forEach((id) => { counts[latest[id]] = (counts[latest[id]] || 0) + 1; });
-
   const total = countRegistrants_(letter, grade);
-  const threshold = Math.ceil(total * VOTE_RATIO_);
-  const temp = ss.getSheetByName(p.date === BASE_DATE_ ? '提案版' : '臨時版');
-  const rows = temp.getDataRange().getValues();
-  let winner = null;
-  rows.forEach((r, i) => {
-    if (i === 0 || r[0] !== p.date || r[1] !== key) return;
-    const c = JSON.stringify(JSON.parse(r[2]));
-    if ((counts[c] || 0) >= threshold && (counts[c] || 0) > 0) winner = c;
-  });
-  rows.forEach((r, i) => {
-    if (i === 0 || r[0] !== p.date || r[1] !== key) return;
-    const c = JSON.stringify(JSON.parse(r[2]));
-    temp.getRange(i + 1, 4, 1, 2).setValues([[counts[c] || 0, c === winner]]); // D: 件数、E: 確定
-  });
-  return { counts, total, threshold, confirmed: winner };
+  return writerCall_('vote', { me, date: p.date, key, candidate, total, threshold: Math.ceil(total * VOTE_RATIO_) });
 }
 
 // 修正の案(提案版: クラス1つ分のブロック)と、授業変更の案(臨時版: 1つの変更につき最大3つ)を出す。同じ案は1つにまとめる
@@ -76,15 +49,19 @@ function proposeResponse_(p) {
 function saveProposal_(p) {
   const { key } = voterOf_(p.key);
   const candidate = JSON.stringify(JSON.parse(p.candidate));
-  const base = p.date === BASE_DATE_;
-  if (base && !Array.isArray(JSON.parse(candidate))) throw new Error('提案の形が違います');
-  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID'));
-  const sheet = ss.getSheetByName(base ? '提案版' : '臨時版');
-  const rows = sheet.getDataRange().getValues().slice(1).filter((r) => r[0] === p.date && r[1] === key);
-  if (rows.some((r) => JSON.stringify(JSON.parse(r[2] || 'null')) === candidate)) return { added: false };
-  if (!base && rows.length >= 3) throw new Error('この変更の案は3つまでです');
-  sheet.appendRow([p.date, key, candidate, 0, false]); // D: 件数、E: 確定
-  return { added: true };
+  if (p.date === BASE_DATE_ && !Array.isArray(JSON.parse(candidate))) throw new Error('提案の形が違います');
+  return writerCall_('propose', { date: p.date, key, candidate });
+}
+
+// 書き込み専用の GAS(ボットのアカウントの持ち物)を呼ぶ。合言葉は、この GAS のスクリプトプロパティだけに置く
+function writerCall_(op, args) {
+  const props = PropertiesService.getScriptProperties();
+  const url = props.getProperty('WRITER_URL');
+  const secret = props.getProperty('WRITER_SECRET');
+  if (!url || !secret) throw new Error('書き込みの設定がありません(WRITER_URL / WRITER_SECRET)');
+  const res = JSON.parse(UrlFetchApp.fetch(url, { method: 'post', contentType: 'text/plain', payload: JSON.stringify({ secret, op, args }), muteHttpExceptions: true }).getContentText());
+  if (res.error) throw new Error(res.error);
+  return res;
 }
 
 // 学籍番号の先頭2桁が入学年度。アプリの gradeOf と同じ計算
