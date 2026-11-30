@@ -118,7 +118,7 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
             >
               <img className="icon-ink" src={devicePushOn ? bellIcon : bellOffIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
             </button>
-            <img className="icon-ink" src={searchIcon} alt="検索" />
+            <img className="icon-ink" src={searchIcon} alt="検索" style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
           </div>
         </>
       )}

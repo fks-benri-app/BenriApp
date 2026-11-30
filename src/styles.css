@@ -162,7 +162,7 @@ html[data-theme="dark"] {
 .home-grid .react-grid-placeholder { display: none !important; }
 
 /* 画像として読むアイコン(ベルなど)は、CSS の色を変えられない。ダークでは反転して明るくする */
-html[data-theme="dark"] img.icon-ink { filter: invert(1) hue-rotate(180deg) brightness(0.8); }
+html[data-theme="dark"] img.icon-ink { filter: brightness(0) invert(0.84); }
 /* 選択中の色付きアイコンは、タグと同じ程度に少し暗くする */
 html[data-theme="dark"] img.icon-active { filter: brightness(0.78); }
 

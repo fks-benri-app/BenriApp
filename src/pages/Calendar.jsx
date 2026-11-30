@@ -366,7 +366,7 @@ export default function Calendar() {
               <Icon name="edit" size="1.571em" />
             </button>
             <span style={HEADER_BUTTON}>
-              <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.3em', height: '1.3em', objectFit: 'contain', display: 'block' }} />
+              <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
             </span>
           </div>
         )}
