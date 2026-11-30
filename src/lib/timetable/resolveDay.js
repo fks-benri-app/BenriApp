@@ -1,0 +1,61 @@
+// 1日の時間割を決める。順に当たったものを使う: 年間予定表 → 特曜日日程 → (臨時版・未実装) → 決定版。
+const DAY_COL = { 1: '月', 2: '火', 3: '水', 4: '木', 5: '金' }; // getDay() の値 → 列の見出し
+const GRADE_FLAG_COL = { 1: 2, 2: 3, 3: 4 }; // 年間予定表の C・D・E 列
+
+// 「11/30」「2026/11/30」「2026-11-30」を、月/日の文字にそろえる
+const mdOf = (s) => String(s).split(/[/-]/).slice(-2).map((x) => +x).join('/');
+const findRow = (rows, date) => (rows || []).find((r) => r[0] && mdOf(r[0]) === mdOf(date));
+const nameOf = (v) => (typeof v === 'string' ? v : v?.name || '');
+
+// date: Date。key: 「1-1」「2-A」など。base: 決定版の表(見出し＋1〜7限)。annual・special: 年間予定表・特曜日日程のタブ。
+// templates: 時程テンプレート { 名前: { 限: { start, end } } }。戻り値: 1〜7限の { period, name, start, end, color }
+export function resolveDay({ date, key, base, annual, special, templates }) {
+  const wd = DAY_COL[date.getDay()];
+  const md = `${date.getMonth() + 1}/${date.getDate()}`;
+  if (!wd) return []; // 土・日は表示しない
+  const [grade] = String(key).split('-');
+  const col = base[0].indexOf(wd);
+  const tokuCol = base[0].indexOf('特');
+  const cards = {};
+  for (let p = 1; p <= 7; p++) cards[p] = { name: nameOf(base[p][col]), color: null };
+
+  // 特曜日: 午前は1〜3限を特1〜3、午後は4〜6限を特1〜3に置き換える(木曜は4・5限を特1・2)
+  const sp = findRow(special, md);
+  if (sp) {
+    const map = sp[1] === '午前' ? { 1: 1, 2: 2, 3: 3 }
+      : wd === '木' ? { 4: 1, 5: 2 } : { 4: 1, 5: 2, 6: 3 };
+    Object.entries(map).forEach(([p, toku]) => { cards[p] = { name: nameOf(base[toku][tokuCol]), color: null }; });
+  }
+
+  // 年間予定表: 時程のテンプレート(F列)と、変更内容(G列のJSON)。JSONは対象の学年だけに当てる
+  const an = findRow(annual, md);
+  let tName = wd === '木' ? '木曜日' : '通常';
+  if (an && an[5]) {
+    const flagged = String(an[GRADE_FLAG_COL[grade]]).toLowerCase() === 'true';
+    tName = an[5] === '考査' ? (flagged ? '考査_考査' : '考査_授業') : an[5];
+    if (flagged && an[6]) {
+      JSON.parse(an[6]).periods.forEach((c) => { cards[c.period] = { name: c.title, color: c.color }; });
+    }
+  }
+
+  const times = templates[tName] || {};
+  const out = [];
+  for (let p = 1; p <= 7; p++) {
+    if (!times[p] && !cards[p].name) continue; // 7限がない表で、授業もない行は出さない
+    out.push({ period: p, name: cards[p].name, start: times[p]?.start || '', end: times[p]?.end || '', color: cards[p].color });
+  }
+  return out;
+}
+
+// 時程テンプレートのタブを読む。名前の行の下に「限・開始・終了」が続き、空の行で区切る
+export function parseTemplates(rows) {
+  const out = {};
+  let cur = null;
+  (rows || []).forEach((r) => {
+    const a = String(r[0] ?? '').trim();
+    if (!a) { cur = null; return; }
+    if (/^\d+$/.test(a)) { if (cur) cur[+a] = { start: r[1] || '', end: r[2] || '' }; return; }
+    cur = out[a] = {};
+  });
+  return out;
+}
