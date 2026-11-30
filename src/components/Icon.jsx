@@ -34,7 +34,7 @@ function ShapeIcon({ def, width, height, color, style }) {
 
 // ・size: 数字なら px、文字なら CSS の長さ(例 "1.2em")。width / height で別々にも指定できる
 // ・color: 線・塗りの色。ブランドのロゴでは使わない
-export default function Icon({ name, size = 24, width, height, color = 'currentColor', style }) {
+export default function Icon({ name, size = 24, width, height, color = 'currentColor', style, strokeWidth = 2 }) {
   const w = width ?? size;
   const h = height ?? size;
   const css = { display: 'block', flexShrink: 0, width: w, height: h, ...style };
@@ -42,5 +42,5 @@ export default function Icon({ name, size = 24, width, height, color = 'currentC
   const Brand = BRAND[name] || (name === 'youtube' ? FaYoutube : null);
   if (Brand) return <Brand size={h} style={css} aria-hidden="true" focusable="false" />;
   const Line = LINE[name] || TbX;
-  return <Line size={h} color={color} style={css} aria-hidden="true" focusable="false" />;
+  return <Line size={h} color={color} strokeWidth={strokeWidth} style={css} aria-hidden="true" focusable="false" />;
 }
