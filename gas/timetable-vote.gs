@@ -11,8 +11,12 @@ function voteResponse_(p) {
   return jsonpOut_(p.callback, res);
 }
 
-function castTimetableVote_(p) {
-  // 送り主は、学校のアカウントで確かめる(appscript.json: 実行は利用者・ドメイン内のみ)
+// 提案版の行は、日付の代わりにこの値を入れる
+const BASE_DATE_ = 'base';
+
+// 送り主(学校のアカウント)と、その人の表の鍵・講座・学年。鍵が違えば投票も案出しもできない
+function voterOf_(wantedKey) {
+  // appscript.json: 実行は利用者・ドメイン内のみ
   const info = parseStudentId_(Session.getActiveUser().getEmail());
   if (!info) throw new Error('学校のアカウントではありません');
   const me = info.studentId;
@@ -20,7 +24,12 @@ function castTimetableVote_(p) {
   const user = fsGetDoc_('users/' + me);
   const letter = user && user.fields && user.fields.courseLetter ? user.fields.courseLetter.stringValue : '';
   const key = grade === 1 ? '1-' + Number(me.slice(2, 4)) : grade ? grade + '-' + letter : '';
-  if (!key || key !== p.key) throw new Error('この表には投票できません');
+  if (!key || key !== wantedKey) throw new Error('この表には投票できません');
+  return { me, grade, letter, key };
+}
+
+function castTimetableVote_(p) {
+  const { me, grade, letter, key } = voterOf_(p.key);
   const candidate = JSON.stringify(JSON.parse(p.candidate)); // 形をそろえて比べる
 
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID'));
@@ -37,7 +46,7 @@ function castTimetableVote_(p) {
 
   const total = countRegistrants_(letter, grade);
   const threshold = Math.ceil(total * VOTE_RATIO_);
-  const temp = ss.getSheetByName('臨時版');
+  const temp = ss.getSheetByName(p.date === BASE_DATE_ ? '提案版' : '臨時版');
   const rows = temp.getDataRange().getValues();
   let winner = null;
   rows.forEach((r, i) => {
@@ -51,6 +60,31 @@ function castTimetableVote_(p) {
     temp.getRange(i + 1, 4, 1, 2).setValues([[counts[c] || 0, c === winner]]); // D: 件数、E: 確定
   });
   return { counts, total, threshold, confirmed: winner };
+}
+
+// 修正の案(提案版: クラス1つ分のブロック)と、授業変更の案(臨時版: 1つの変更につき最大3つ)を出す。同じ案は1つにまとめる
+function proposeResponse_(p) {
+  let res;
+  try {
+    res = saveProposal_(p);
+  } catch (e) {
+    res = { error: String(e.message || e) };
+  }
+  return jsonpOut_(p.callback, res);
+}
+
+function saveProposal_(p) {
+  const { key } = voterOf_(p.key);
+  const candidate = JSON.stringify(JSON.parse(p.candidate));
+  const base = p.date === BASE_DATE_;
+  if (base && !Array.isArray(JSON.parse(candidate))) throw new Error('提案の形が違います');
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID'));
+  const sheet = ss.getSheetByName(base ? '提案版' : '臨時版');
+  const rows = sheet.getDataRange().getValues().slice(1).filter((r) => r[0] === p.date && r[1] === key);
+  if (rows.some((r) => JSON.stringify(JSON.parse(r[2] || 'null')) === candidate)) return { added: false };
+  if (!base && rows.length >= 3) throw new Error('この変更の案は3つまでです');
+  sheet.appendRow([p.date, key, candidate, 0, false]); // D: 件数、E: 確定
+  return { added: true };
 }
 
 // 学籍番号の先頭2桁が入学年度。アプリの gradeOf と同じ計算
