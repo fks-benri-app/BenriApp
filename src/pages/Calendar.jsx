@@ -41,6 +41,7 @@ const describeChange = (json) => {
     return '(読めない案)';
   }
 };
+const HEADER_BUTTON = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '1.571em', height: '1.571em', padding: 0, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-body)' }; // 右上の操作(大きさをそろえる)
 const isConfirmed = (r) => String(r[4]).toLowerCase() === 'true';
 const BANNER_STYLE = { display: 'flex', alignItems: 'center', gap: '0.8em', flexWrap: 'wrap', padding: '0.8em 1em', background: 'var(--warn-bg)', borderRadius: '0.6em', color: 'var(--warn-fg)', fontSize: '0.9em', lineHeight: '1.5em' };
 const shortName = (name) => subjectShort[name] || name; // 省略形(無ければ、そのまま)
@@ -357,16 +358,16 @@ export default function Calendar() {
       <TitleHeader
         title={t('calendar.title')}
         right={(
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.9em', flexShrink: 0 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '2.5em', height: '1.571em', color: 'var(--text-body)' }}>
-              <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
-            </div>
-            <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-body)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
+            <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
               <Icon name="refresh" size="1.571em" />
             </button>
-            <button type="button" aria-label={t('calendar.edit')} onClick={() => setError(t('calendar.proposalSoon'))} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-body)' }}>
+            <button type="button" aria-label={t('calendar.edit')} onClick={() => setError(t('calendar.proposalSoon'))} style={HEADER_BUTTON}>
               <Icon name="edit" size="1.571em" />
             </button>
+            <span style={HEADER_BUTTON}>
+              <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.3em', height: '1.3em', objectFit: 'contain', display: 'block' }} />
+            </span>
           </div>
         )}
       />
