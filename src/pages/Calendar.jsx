@@ -372,7 +372,11 @@ export default function Calendar() {
   };
 
   // 修正: 決定版の表を下書きに写し、直した表を提案版に出す(同じ案は GAS でまとめる)
-  const openEdit = () => { if (sheet?.base) { setEditDraft(sheet.base.map((r) => [...r])); setEditCol(1); } };
+  const openEdit = () => {
+    if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
+    setEditDraft(sheet.base.map((r) => [...r]));
+    setEditCol(1);
+  };
   const submitEdit = async () => {
     try {
       await proposeTimetable({ date: 'base', key, candidate: editDraft });
