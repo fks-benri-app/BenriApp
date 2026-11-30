@@ -1,0 +1,76 @@
+// 書き込み専用の GAS(ボットのアカウントの持ち物)。学校のアカウントの GAS からだけ呼ばれ、合言葉が合うときだけ書く。
+// 別のプロジェクトに置き、「次のユーザーとして実行: 自分」「アクセスできるユーザー: 全員」で公開する。
+// スクリプトプロパティ: TIMETABLE_SHEET_ID(ボットのシートの ID)、WRITER_SECRET(合言葉。学校の GAS と同じ値)。
+const WRITE_MAX_CANDIDATES_ = 3;
+const OPS_ = { vote: voteWrite_, propose: proposeWrite_, initBase: initBaseWrite_ };
+
+function doPost(e) {
+  let res;
+  try {
+    const body = JSON.parse(e.postData.contents);
+    const expected = PropertiesService.getScriptProperties().getProperty('WRITER_SECRET');
+    if (!expected || body.secret !== expected) throw new Error('許可されていません');
+    const op = OPS_[body.op];
+    if (!op) throw new Error('操作が違います');
+    res = op(body.args);
+  } catch (err) {
+    res = { error: String(err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function ssOf_() {
+  return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID'));
+}
+
+// 投票を記録し、件数を数える。確定は、件数が threshold 以上の案(最も多い案。同数なら先の行)
+function voteWrite_(a) {
+  const ss = ssOf_();
+  const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
+  log.appendRow([new Date().toISOString(), a.me, a.date, a.key, a.candidate]);
+
+  // 同じ人は、最新の1票だけを数える
+  const latest = {};
+  log.getDataRange().getValues().forEach((r) => {
+    if (r[2] === a.date && r[3] === a.key && r[4]) latest[r[1]] = JSON.stringify(JSON.parse(r[4]));
+  });
+  const counts = {};
+  Object.keys(latest).forEach((id) => { counts[latest[id]] = (counts[latest[id]] || 0) + 1; });
+
+  const temp = ss.getSheetByName(a.date === 'base' ? '提案版' : '臨時版');
+  const rows = temp.getDataRange().getValues();
+  const mine = (r, i) => i > 0 && r[0] === a.date && r[1] === a.key && r[2];
+  let winner = null;
+  rows.forEach((r, i) => {
+    if (!mine(r, i)) return;
+    const c = JSON.stringify(JSON.parse(r[2]));
+    if ((counts[c] || 0) >= a.threshold && (counts[c] || 0) > 0) winner = c;
+  });
+  rows.forEach((r, i) => {
+    if (!mine(r, i)) return;
+    const c = JSON.stringify(JSON.parse(r[2]));
+    temp.getRange(i + 1, 4, 1, 2).setValues([[counts[c] || 0, c === winner]]); // D: 件数、E: 確定
+  });
+  return { counts, total: a.total, threshold: a.threshold, confirmed: winner };
+}
+
+// 修正の案(提案版)と、授業変更の案(臨時版、1つの変更につき最大3つ)を保存する。同じ案は1つにまとめる
+function proposeWrite_(a) {
+  const base = a.date === 'base';
+  const sheet = ssOf_().getSheetByName(base ? '提案版' : '臨時版');
+  const rows = sheet.getDataRange().getValues().slice(1).filter((r) => r[0] === a.date && r[1] === a.key);
+  if (rows.some((r) => r[2] && JSON.stringify(JSON.parse(r[2])) === a.candidate)) return { added: false };
+  if (!base && rows.length >= WRITE_MAX_CANDIDATES_) throw new Error('この変更の案は3つまでです');
+  sheet.appendRow([a.date, a.key, a.candidate, 0, false]); // D: 件数、E: 確定
+  return { added: true };
+}
+
+// 決定版の空の表に、初めて書く。埋まっていれば書かない
+function initBaseWrite_(a) {
+  if (!/^[A-Z]{1,2}\d{1,4}:[A-Z]{1,2}\d{1,4}$/.test(a.range)) throw new Error('範囲の形式が違います');
+  if (!Array.isArray(a.block) || a.block.length !== 8 || a.block.some((r) => !Array.isArray(r) || r.length !== 7)) throw new Error('表の形が違います');
+  const range = ssOf_().getSheetByName('決定版').getRange(a.range);
+  if (range.getDisplayValues().some((r) => r.some((c) => c !== ''))) throw new Error('この表には既に授業予定表があります');
+  range.setValues(a.block.map((r) => r.map((c) => String(c ?? ''))));
+  return { written: true };
+}

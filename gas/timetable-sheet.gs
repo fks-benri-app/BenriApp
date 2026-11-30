@@ -50,10 +50,5 @@ function initBase_(p) {
   const { key } = voterOf_(p.key); // 自分の講座の表だけ
   const block = JSON.parse(p.candidate);
   if (!Array.isArray(block) || block.length !== 8 || block.some((r) => !Array.isArray(r) || r.length !== 7)) throw new Error('表の形が違います');
-  const id = PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID');
-  const sheet = SpreadsheetApp.openById(id).getSheetByName('決定版');
-  const range = sheet.getRange(blockRangeOfKey_(key));
-  if (range.getDisplayValues().some((r) => r.some((c) => c !== ''))) throw new Error('この表には既に授業予定表があります');
-  range.setValues(block.map((r) => r.map((c) => String(c ?? ''))));
-  return { written: true };
+  return writerCall_('initBase', { range: blockRangeOfKey_(key), block }); // 空かどうかは書き込み専用の GAS が確かめる
 }
