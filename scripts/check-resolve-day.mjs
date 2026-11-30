@@ -32,4 +32,11 @@ assert.equal(r[0].name, '木1');
 const tpl = parseTemplates([['通常'], [1, '8:40', '9:35'], [2, '9:45', '10:40'], [''], ['木曜日'], [7, '15:35', '16:30']]);
 assert.deepEqual(tpl['通常'][2], { start: '9:45', end: '10:40' });
 assert.deepEqual(tpl['木曜日'][7], { start: '15:35', end: '16:30' });
+// 臨時版の授業交換: 12/3の5限(木)と、12/4の2限(金)を入れ替える → 12/3の5限は「金2」になる
+r = resolveDay({ date: new Date(2026, 11, 3), key: '1-1', base, special: [], annual: [], templates, temporary: [{ date: '12/3', json: JSON.stringify({ swap: [[{ date: '12/3', period: 5 }, { date: '12/4', period: 2 }]] }) }] });
+assert.equal(r.find((x) => x.period === 5).name, '金2');
+// 臨時版の授業の変更(periods): 12/3の2限だけ変わる
+r = resolveDay({ date: new Date(2026, 11, 3), key: '1-1', base, special: [], annual: [], templates, temporary: [{ date: '12/3', json: JSON.stringify({ periods: [{ period: 2, title: '補講', color: 'blue' }] }) }] });
+assert.equal(r.find((x) => x.period === 2).name, '補講');
+assert.equal(r.find((x) => x.period === 1).name, '木1');
 console.log('resolveDay: ok');
