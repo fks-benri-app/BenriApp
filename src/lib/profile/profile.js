@@ -1,6 +1,7 @@
 // 生徒の設定(講座・選択教科は Firestore に保存、アイコン画像は端末だけに保存)。
 import { useEffect, useState } from 'react';
 import settingsOptions from '../../data/settingsOptions.json';
+import timetableLayout from '../../data/timetableLayout.json';
 import { updateUserDoc, userDoc } from '../data/firestoreLazy';
 import { peekLive, watchLive } from '../data/liveStore';
 import { storage } from '../data/storage';
@@ -22,7 +23,7 @@ export const canChooseCourse = (id) => OPTIONS.courseGrades.includes(gradeOf(id)
 // この生徒の学年で選べる講座の記号(学年ごとの一覧。学年が分からないときは空)
 export function courseLettersFor(id) {
   const grade = gradeOf(id);
-  return grade ? (OPTIONS.courseLettersByGrade[String(grade)] || []) : [];
+  return grade ? (timetableLayout.grades[String(grade)]?.letters || []) : []; // 講座の記号は時間割の並びから読む
 }
 
 // 学年の選択教科の群(例: { 社会: [...], 理科: [...] })。選択教科が無い学年は空

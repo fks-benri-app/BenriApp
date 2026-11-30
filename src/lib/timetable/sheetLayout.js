@@ -6,9 +6,9 @@ const colLetter = (n) => String.fromCharCode(64 + n);
 const STRIDE = layout.blockRows + layout.blockGap;
 
 export function blockRangeOf(key) {
-  const grade = String(key).split('-')[0];
+  const [grade, letter] = String(key).split('-');
   const g = layout.grades[grade];
-  const idx = g ? g.keys.indexOf(key) : -1;
+  const idx = g ? g.letters.indexOf(letter) : -1;
   if (idx < 0) return null;
   const top = layout.startRow + idx * STRIDE;
   const left = colIndex(g.left);
