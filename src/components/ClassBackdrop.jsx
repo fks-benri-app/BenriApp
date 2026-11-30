@@ -53,7 +53,7 @@ function FilterSelectView({ allLabel }) {
 
 // ボトムナビゲーション部分(Class.jsx と同じ。ログイン画面でも使う)
 // ヘッダー(タイトルの行だけ。Class.jsx と同じ寸法)
-export function TitleHeader({ title }) {
+export function TitleHeader({ title, right }) {
   return (
     <header style={{
       flexShrink: 0,
@@ -83,6 +83,7 @@ export function TitleHeader({ title }) {
         }}>
           {title}
         </div>
+        {right}
       </div>
     </header>
   );

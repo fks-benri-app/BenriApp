@@ -15,7 +15,11 @@ import timeTemplates from '../data/timeTemplates.json';
 import subjectShort from '../data/subjectShort.json';
 import { THEMES } from '../lib/ui/themes';
 import { fetchSheetTab, fetchTimetableBlock } from '../lib/timetable/timetableSheet';
-import { resolveDay, parseTemplates } from '../lib/timetable/resolveDay';
+import { resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
+import { voteTimetable } from '../lib/timetable/timetableVote';
+import bellIcon from '../assets/images/icons/bell.svg';
+import Icon from '../components/Icon';
+import ModalDialog, { DialogButton } from '../components/ModalDialog';
 
 const COLUMNS = WEEKDAYS; // 土曜は表示しない(特曜日は、運営のスプレッドシートで決めて、後から「特」の列として出す)
 const LONG_PRESS_MS = 500; // カードを長押ししたら、授業名を直せる
@@ -26,12 +30,25 @@ const rangeOf = (p) => {
 };
 // 表示している曜日の、今週の日付(月〜金)
 const dateOf = (wd) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + WEEKDAYS.indexOf(wd)); return d; };
+// 臨時版の案の中身を、読める文字にする
+const describeChange = (json) => {
+  try {
+    const c = JSON.parse(json);
+    const parts = (c.periods || []).map((x) => `${x.period}限 ${x.title}`);
+    (c.swap || []).forEach(([a, b]) => parts.push(`${a.date} ${a.period}限 ⇄ ${b.date} ${b.period}限`));
+    return parts.join(' / ') || '(内容なし)';
+  } catch (e) {
+    return '(読めない案)';
+  }
+};
+const isConfirmed = (r) => String(r[4]).toLowerCase() === 'true';
+const BANNER_STYLE = { display: 'flex', alignItems: 'center', gap: '0.8em', flexWrap: 'wrap', padding: '0.8em 1em', background: 'var(--warn-bg)', borderRadius: '0.6em', color: 'var(--warn-fg)', fontSize: '0.9em', lineHeight: '1.5em' };
 const shortName = (name) => subjectShort[name] || name; // 省略形(無ければ、そのまま)
 
 const SP = { xs: 4, sm: 8, md: 12, base: 16, xl: 24 }; // Apple のスペーシング(px)
 const RADIUS = { lg: 14, xl: 20, pill: 999 }; // Apple の角丸(px)。カードは lg、大きな面は xl
 const ACCENT = '#0066cc'; // Apple の Action Blue。使うのは、選んだ曜日のタブだけ
-const nowCircleStyle = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '2.3em', height: '2.3em', borderRadius: '50%', border: '1.5px solid var(--text-strong)', boxSizing: 'border-box', color: 'var(--text-strong)', fontWeight: 600 }; // 今の時限に付ける黒い丸
+const nowCircleStyle = { display: 'inline-flex', flexShrink: 0, alignItems: 'center', justifyContent: 'center', width: '2.3em', height: '2.3em', borderRadius: '50%', border: '1.5px solid var(--text-strong)', boxSizing: 'border-box', background: 'transparent', color: 'var(--text-strong)', fontWeight: 600 }; // 今の時限に付ける黒い丸
 
 const minutesOf = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const periodAt = (date) => {
@@ -164,18 +181,20 @@ export default function Calendar() {
   const key = studentId ? timetableKeyOf(studentId, profile.courseLetter) : null;
   const [sheetLoad, setSheetLoad] = useState('loading'); // 'loading' | 'ready' | 'failed'(失敗したら、端末の表を使う)
   const [sheet, setSheet] = useState(null);
+  const [tick, setTick] = useState(0); // 再読み込み
+  const [choiceOpen, setChoiceOpen] = useState(false);
   useEffect(() => {
     if (!key) return undefined;
     let alive = true;
-    Promise.all([fetchTimetableBlock(key), fetchSheetTab('年間予定表'), fetchSheetTab('特曜日日程'), fetchSheetTab('時程テンプレート')])
-      .then(([base, annual, special, tpl]) => {
+    Promise.all([fetchTimetableBlock(key), fetchSheetTab('年間予定表'), fetchSheetTab('特曜日日程'), fetchSheetTab('時程テンプレート'), fetchSheetTab('臨時版')])
+      .then(([base, annual, special, tpl, temp]) => {
         if (!alive) return;
-        setSheet({ base, annual, special, templates: parseTemplates(tpl) });
+        setSheet({ base, annual, special, templates: parseTemplates(tpl), temp: temp.slice(1).filter((r) => r[1] === key) });
         setSheetLoad('ready');
       })
       .catch(() => { if (alive) setSheetLoad('failed'); });
     return () => { alive = false; };
-  }, [key]);
+  }, [key, tick]);
 
   const [table, setTable] = useState(() => (key ? loadTimetable(key) : null)); // 最初から読み、入口の画面が一瞬出ないように
   const [busy, setBusy] = useState(false);
@@ -317,17 +336,46 @@ export default function Calendar() {
   }
 
   // 決定版の読み込みができたら、その日の時間割(年間予定表→特曜日→決定版)を使う
-  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dateOf(day), key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates }) : null;
+  const dayDate = dateOf(day);
+  const temp = sheet?.temp || [];
+  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })) }) : null;
+  // この日の案。確定したものが無く、案が2つ以上あるときだけ「更新しますか？」を出す
+  const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r));
+  const dayDecided = temp.some((r) => isConfirmed(r) && sameMd(r[0], dayDate));
+  async function choose(r) {
+    try {
+      await voteTimetable({ date: r[0], key, candidate: JSON.parse(r[2]) });
+      setChoiceOpen(false);
+      setTick((x) => x + 1);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
 
   return (
     <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
-      <TitleHeader title={t('calendar.title')} />
+      <TitleHeader
+        title={t('calendar.title')}
+        right={(
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.9em', flexShrink: 0 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '2.5em', height: '1.571em', color: 'var(--text-body)' }}>
+              <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
+            </div>
+            <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-body)' }}>
+              <Icon name="refresh" size="1.571em" />
+            </button>
+            <button type="button" aria-label={t('calendar.edit')} onClick={() => setError(t('calendar.proposalSoon'))} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-body)' }}>
+              <Icon name="edit" size="1.571em" />
+            </button>
+          </div>
+        )}
+      />
 
       <main
         style={{
           flex: 1,
           minHeight: 0,
-          overflowY: 'auto',
+          overflow: 'hidden', // 1画面に収める(スクロールしない)
           padding: '0.857em 0 1.143em',
           paddingLeft: `max(${SP.xl}px, env(safe-area-inset-left, 0px))`,
           paddingRight: `max(${SP.xl}px, env(safe-area-inset-right, 0px))`,
@@ -347,6 +395,13 @@ export default function Calendar() {
         </div>
 
         {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0 }}>{error}</p>}
+
+        {dayCands.length >= 2 && !dayDecided && (
+          <div style={BANNER_STYLE}>
+            <span style={{ flex: 1, minWidth: 0 }}>{t('calendar.choiceBanner')}</span>
+            <button type="button" onClick={() => setChoiceOpen(true)} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.choiceButton')}</button>
+          </div>
+        )}
 
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
         <div style={{ flexShrink: 0, background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
@@ -398,10 +453,21 @@ export default function Calendar() {
           </div>
         </div>
 
-        {!items && <p style={hintStyle}>{t('calendar.editHint')}</p>}
-
-        {!items && <button type="button" onClick={() => { clearTimetable(key); setTable(null); }} style={{ ...buttonStyle, alignSelf: 'center', flexShrink: 0 }}>{t('calendar.reset')}</button>}
       </main>
+
+      {choiceOpen && (
+        <ModalDialog zIndex={70} onClose={() => setChoiceOpen(false)} title={t('calendar.choiceTitle')}
+          actions={<DialogButton onClick={() => setChoiceOpen(false)}>{t('calendar.choiceClose')}</DialogButton>}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
+            {dayCands.map((r) => (
+              <button key={r[2]} type="button" onClick={() => choose(r)} style={{ textAlign: 'left', padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', outline: '1px var(--line) solid', outlineOffset: '-1px', color: 'var(--text-strong)', fontFamily: 'inherit', cursor: 'pointer' }}>
+                <div style={{ fontWeight: 600 }}>{describeChange(r[2])}</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.choiceCount').replace('{n}', r[3] || 0)}</div>
+              </button>
+            ))}
+          </div>
+        </ModalDialog>
+      )}
 
       <BottomNav active="calendar" onSelect={onSelectTab} />
     </div>

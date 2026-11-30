@@ -5,11 +5,12 @@ const GRADE_FLAG_COL = { 1: 2, 2: 3, 3: 4 }; // 年間予定表の C・D・E 列
 // 「11/30」「2026/11/30」「2026-11-30」を、月/日の文字にそろえる
 const mdOf = (s) => String(s).split(/[/-]/).slice(-2).map((x) => +x).join('/');
 const findRow = (rows, date) => (rows || []).find((r) => r[0] && mdOf(r[0]) === mdOf(date));
+export const sameMd = (s, date) => mdOf(s) === `${date.getMonth() + 1}/${date.getDate()}`;
 const nameOf = (v) => (typeof v === 'string' ? v : v?.name || '');
 
 // date: Date。key: 「1-1」「2-A」など。base: 決定版の表(見出し＋1〜7限)。annual・special: 年間予定表・特曜日日程のタブ。
 // templates: 時程テンプレート { 名前: { 限: { start, end } } }。戻り値: 1〜7限の { period, name, start, end, color }
-export function resolveDay({ date, key, base, annual, special, templates }) {
+export function resolveDay({ date, key, base, annual, special, templates, temporary = [] }) {
   const wd = DAY_COL[date.getDay()];
   const md = `${date.getMonth() + 1}/${date.getDate()}`;
   if (!wd) return []; // 土・日は表示しない
@@ -18,6 +19,21 @@ export function resolveDay({ date, key, base, annual, special, templates }) {
   const tokuCol = base[0].indexOf('特');
   const cards = {};
   for (let p = 1; p <= 7; p++) cards[p] = { name: nameOf(base[p][col]), color: null };
+
+  // 臨時版(確定したもの): 授業の変更(periods)と、授業交換(swap)。特曜日と年間予定表より下
+  temporary.forEach((e) => {
+    const c = JSON.parse(e.json);
+    if (sameMd(e.date, date)) (c.periods || []).forEach((x) => { cards[x.period] = { name: x.title, color: x.color || null }; });
+    (c.swap || []).forEach(([a, b]) => {
+      const mine = sameMd(a.date, date) ? a : sameMd(b.date, date) ? b : null;
+      if (!mine) return;
+      const other = mine === a ? b : a;
+      const [m, d] = mdOf(other.date).split('/').map(Number);
+      const od = new Date(date.getFullYear(), m - 1, d);
+      const card = resolveDay({ date: od, key, base, annual, special, templates }).find((x) => x.period === other.period);
+      cards[mine.period] = { name: card?.name || '', color: card?.color || null };
+    });
+  });
 
   // 特曜日: 午前は1〜3限を特1〜3、午後は4〜6限を特1〜3に置き換える(木曜は4・5限を特1・2)
   const sp = findRow(special, md);

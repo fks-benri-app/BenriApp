@@ -15,7 +15,15 @@
     "readFailed": "読み取りに失敗しました。",
     "saveFailed": "この端末に保存できませんでした。ページを閉じると、表は消えます。",
     "noHeading": "時間割の見出し(月曜日・1限目)が読めませんでした。撮り直すか、手入力してください。",
-    "localNote": "試作のため、この端末にだけ保存します。"
+    "localNote": "試作のため、この端末にだけ保存します。",
+    "choiceBanner": "授業変更の変更案が複数あります。更新しますか？",
+    "choiceButton": "見る",
+    "choiceTitle": "授業変更の案",
+    "choiceClose": "閉じる",
+    "choiceCount": "{n}人が選んでいます",
+    "reload": "再読み込み",
+    "edit": "修正",
+    "proposalSoon": "修正の案は、次の段階で作ります。"
   },
   "link": {
     "gasUrlMissing": "src/config.js の GAS_URL がまだ設定されていません。",
