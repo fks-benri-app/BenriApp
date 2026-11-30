@@ -227,7 +227,7 @@ export default function Settings() {
               </div>
               <div style={{ color: 'var(--text-muted)', fontSize: '0.929em' }}>
                 {studentClass ? studentClass : `生徒ID ${identity ? identity.id : '-'}`}
-                {profile.courseLetter ? `・講座 ${profile.courseLetter}` : ''}
+                {profile.courseLetter ? `・${profile.courseLetter}講座` : ''}
               </div>
             </div>
             <Chevron />
