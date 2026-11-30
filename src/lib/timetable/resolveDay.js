@@ -46,3 +46,16 @@ export function resolveDay({ date, key, base, annual, special, templates }) {
   }
   return out;
 }
+
+// 時程テンプレートのタブを読む。名前の行の下に「限・開始・終了」が続き、空の行で区切る
+export function parseTemplates(rows) {
+  const out = {};
+  let cur = null;
+  (rows || []).forEach((r) => {
+    const a = String(r[0] ?? '').trim();
+    if (!a) { cur = null; return; }
+    if (/^\d+$/.test(a)) { if (cur) cur[+a] = { start: r[1] || '', end: r[2] || '' }; return; }
+    cur = out[a] = {};
+  });
+  return out;
+}

@@ -1,6 +1,6 @@
 // resolveDay の確認(assert)。実行: node --experimental-default-type=module scripts/check-resolve-day.mjs
 import assert from 'node:assert/strict';
-import { resolveDay } from '../src/lib/timetable/resolveDay.js';
+import { resolveDay, parseTemplates } from '../src/lib/timetable/resolveDay.js';
 
 const DAYS = ['月', '火', '水', '木', '金'];
 const base = [['1-1', ...DAYS, '特'], ...[1, 2, 3, 4, 5, 6, 7].map((p) => [p, ...DAYS.map((d) => `${d}${p}`), `特${p}`])];
@@ -28,4 +28,8 @@ assert.equal(r[0].start, '8:40');
 // 対象外の学年(2年)は、JSON を当てない
 r = resolveDay({ date: new Date(2026, 11, 3), key: '2-A', base, special: [], annual, templates });
 assert.equal(r[0].name, '木1');
+// 時程テンプレート: 名前の行の下に「限・開始・終了」、空の行で区切る
+const tpl = parseTemplates([['通常'], [1, '8:40', '9:35'], [2, '9:45', '10:40'], [''], ['木曜日'], [7, '15:35', '16:30']]);
+assert.deepEqual(tpl['通常'][2], { start: '9:45', end: '10:40' });
+assert.deepEqual(tpl['木曜日'][7], { start: '15:35', end: '16:30' });
 console.log('resolveDay: ok');

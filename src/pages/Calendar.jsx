@@ -14,6 +14,8 @@ import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import subjectShort from '../data/subjectShort.json';
 import { THEMES } from '../lib/ui/themes';
+import { fetchSheetTab, fetchTimetableBlock } from '../lib/timetable/timetableSheet';
+import { resolveDay, parseTemplates } from '../lib/timetable/resolveDay';
 
 const COLUMNS = WEEKDAYS; // 土曜は表示しない(特曜日は、運営のスプレッドシートで決めて、後から「特」の列として出す)
 const LONG_PRESS_MS = 500; // カードを長押ししたら、授業名を直せる
@@ -22,6 +24,8 @@ const rangeOf = (p) => {
   const x = TEMPLATE.periods.find((y) => y.period === p);
   return x ? `${x.start}〜${x.end}` : '';
 };
+// 表示している曜日の、今週の日付(月〜金)
+const dateOf = (wd) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + WEEKDAYS.indexOf(wd)); return d; };
 const shortName = (name) => subjectShort[name] || name; // 省略形(無ければ、そのまま)
 
 const SP = { xs: 4, sm: 8, md: 12, base: 16, xl: 24 }; // Apple のスペーシング(px)
@@ -158,6 +162,20 @@ export default function Calendar() {
   const studentId = identity?.id;
   const profile = useProfile(studentId);
   const key = studentId ? timetableKeyOf(studentId, profile.courseLetter) : null;
+  const [sheetLoad, setSheetLoad] = useState('loading'); // 'loading' | 'ready' | 'failed'(失敗したら、端末の表を使う)
+  const [sheet, setSheet] = useState(null);
+  useEffect(() => {
+    if (!key) return undefined;
+    let alive = true;
+    Promise.all([fetchTimetableBlock(key), fetchSheetTab('年間予定表'), fetchSheetTab('特曜日日程'), fetchSheetTab('時程テンプレート')])
+      .then(([base, annual, special, tpl]) => {
+        if (!alive) return;
+        setSheet({ base, annual, special, templates: parseTemplates(tpl) });
+        setSheetLoad('ready');
+      })
+      .catch(() => { if (alive) setSheetLoad('failed'); });
+    return () => { alive = false; };
+  }, [key]);
 
   const [table, setTable] = useState(() => (key ? loadTimetable(key) : null)); // 最初から読み、入口の画面が一瞬出ないように
   const [busy, setBusy] = useState(false);
@@ -267,7 +285,19 @@ export default function Calendar() {
   }
 
   // 授業表がまだ無いとき: 3つの入口だけを出す
-  if (!table) {
+  if (!table && sheetLoad === 'loading') {
+    return (
+      <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
+        <TitleHeader title={t('calendar.title')} />
+        <main style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{t('calendar.reading')}</p>
+        </main>
+        <BottomNav active="calendar" onSelect={onSelectTab} />
+      </div>
+    );
+  }
+
+  if (!table && sheetLoad !== 'ready') {
     return (
       <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
         <TitleHeader title={t('calendar.title')} />
@@ -285,6 +315,9 @@ export default function Calendar() {
       </div>
     );
   }
+
+  // 決定版の読み込みができたら、その日の時間割(年間予定表→特曜日→決定版)を使う
+  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dateOf(day), key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates }) : null;
 
   return (
     <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
@@ -328,8 +361,9 @@ export default function Calendar() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: `${SP.sm}px` }}>
             {PERIODS.map((p) => {
               const w = day;
-              const { name, room } = cellValue(table?.[w]?.[p]);
-              const theme = name ? courseThemeOrNull(name) : null; // 授業ごとの色(courseThemes.json)
+              const item = items?.find((x) => x.period === p);
+              const { name, room } = items ? { name: item?.name || '', room: '' } : cellValue(table?.[w]?.[p]);
+              const theme = item?.color ? THEMES[item.color] : name ? courseThemeOrNull(name) : null; // 授業ごとの色(courseThemes.json、年間予定表の色)
               const isEditing = editing && editing.day === w && editing.period === p;
               const base = theme ? { ...cellStyle, background: shaded(theme.gradient), color: theme.textColor } : name ? cellStyle : emptyCellStyle;
               const hidden = p === 7 && !name; // 7限がない日は、行の中身を隠し、場所だけ空ける
@@ -348,12 +382,12 @@ export default function Calendar() {
                       style={{ ...cellStyle, font: 'inherit', fontSize: '1em', padding: `${SP.base}px`, minWidth: 0, flex: 1 }}
                     />
                   ) : (
-                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...pressProps(w, p)} style={{ ...base, flex: 1 }}>
+                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...(items ? {} : pressProps(w, p))} style={{ ...base, flex: 1 }}>
                       {name && <span style={nameStyle}>{shortName(name)}</span>}
                       {name && (
                         <div style={bottomRowStyle}>
                           <span style={roomStyle}>{room}</span>
-                          <span style={timeStyle}>{rangeOf(p)}</span>
+                          <span style={timeStyle}>{items ? (item?.start ? `${item.start}〜${item.end}` : '') : rangeOf(p)}</span>
                         </div>
                       )}
                     </div>
@@ -364,9 +398,9 @@ export default function Calendar() {
           </div>
         </div>
 
-        <p style={hintStyle}>{t('calendar.editHint')}</p>
+        {!items && <p style={hintStyle}>{t('calendar.editHint')}</p>}
 
-        <button type="button" onClick={() => { clearTimetable(key); setTable(null); }} style={{ ...buttonStyle, alignSelf: 'center', flexShrink: 0 }}>{t('calendar.reset')}</button>
+        {!items && <button type="button" onClick={() => { clearTimetable(key); setTable(null); }} style={{ ...buttonStyle, alignSelf: 'center', flexShrink: 0 }}>{t('calendar.reset')}</button>}
       </main>
 
       <BottomNav active="calendar" onSelect={onSelectTab} />
