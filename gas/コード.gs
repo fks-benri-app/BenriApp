@@ -25,6 +25,7 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.fileId) return materialResponse_(e.parameter); // 資料の取得(material-cache.gs)
   if (e && e.parameter && e.parameter.action === 'courses') return coursesResponse_(e.parameter); // 在籍の授業の記録(shared-notify.gs)
   if (e && e.parameter && e.parameter.action === 'timetable') return timetableResponse_(e.parameter); // 時間割のシートの表(timetable-sheet.gs)
+  if (e && e.parameter && e.parameter.action === 'vote') return voteResponse_(e.parameter); // 臨時版の投票(timetable-vote.gs)
   DriveApp.getRootFolder(); // 資料の読み取り権限(drive.readonly)を、この画面で許可してもらう
   const props = PropertiesService.getUserProperties();
   const isAlreadySet = props.getProperty('isSetup') === 'true';
