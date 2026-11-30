@@ -9,6 +9,7 @@ import { recognizeWithPaddle } from '../lib/timetable/paddleOcr';
 import { buildGridByLabels } from '../lib/timetable/timetableGrid';
 import { WEEKDAYS, PERIODS, timetableKeyOf, loadTimetable, saveTimetable, clearTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue } from '../lib/timetable/ownTimetable';
 import { t } from '../lib/ui/text';
+import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import subjectShort from '../data/subjectShort.json';
@@ -23,11 +24,10 @@ const rangeOf = (p) => {
 };
 const shortName = (name) => subjectShort[name] || name; // 省略形(無ければ、そのまま)
 
-const BASE_FONT_SIZE = 14;
 const SP = { xs: 4, sm: 8, md: 12, base: 16, xl: 24 }; // Apple のスペーシング(px)
 const RADIUS = { lg: 14, xl: 20, pill: 999 }; // Apple の角丸(px)。カードは lg、大きな面は xl
 const ACCENT = '#0066cc'; // Apple の Action Blue。使うのは、選んだ曜日のタブだけ
-const NOW_FRAME = 'linear-gradient(135deg, #FF4D4D 0%, #FF8A1B 100%)'; // 今の時間の授業の枠(未読と同じ)
+const nowCircleStyle = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '2.3em', height: '2.3em', borderRadius: '50%', border: '1.5px solid var(--text-strong)', boxSizing: 'border-box', color: 'var(--text-strong)', fontWeight: 600 }; // 今の時限に付ける黒い丸
 
 const minutesOf = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const periodAt = (date) => {
@@ -43,7 +43,6 @@ const rootStyle = {
   background: 'var(--surface)',
   boxSizing: 'border-box',
   overflow: 'hidden',
-  fontSize: `${BASE_FONT_SIZE}px`,
   display: 'flex',
   flexDirection: 'column',
 };
@@ -152,6 +151,7 @@ async function readPhoto(file, key, onStatus) {
 
 export default function Calendar() {
   const navigate = useNavigate();
+  const fontPx = useFontSize(); // 設定画面の文字の大きさ
   const [now, setNow] = useState(() => new Date());
   const todayIdx = now.getDay() - 1; // 月=0 … 金=4(土・日は -1 以上にならず、どこも光らない)
   const { identity } = useIdentity();
@@ -256,7 +256,7 @@ export default function Calendar() {
   // 学年・講座(組)がわからないときは、案内だけ出す
   if (!key) {
     return (
-      <div style={rootStyle}>
+      <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
         <TitleHeader title={t('calendar.title')} />
         <main style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.143em', boxSizing: 'border-box' }}>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{t('calendar.unavailable')}</p>
@@ -269,7 +269,7 @@ export default function Calendar() {
   // 授業表がまだ無いとき: 3つの入口だけを出す
   if (!table) {
     return (
-      <div style={rootStyle}>
+      <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
         <TitleHeader title={t('calendar.title')} />
         <main style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.857em', padding: '1.143em', boxSizing: 'border-box' }}>
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => uploadRef.current?.click()}>{t('calendar.upload')}</button>
@@ -287,7 +287,7 @@ export default function Calendar() {
   }
 
   return (
-    <div style={rootStyle}>
+    <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
       <TitleHeader title={t('calendar.title')} />
 
       <main
@@ -332,12 +332,12 @@ export default function Calendar() {
               const theme = name ? courseThemeOrNull(name) : null; // 授業ごとの色(courseThemes.json)
               const isEditing = editing && editing.day === w && editing.period === p;
               const base = theme ? { ...cellStyle, background: shaded(theme.gradient), color: theme.textColor } : name ? cellStyle : emptyCellStyle;
-              const cardStyle = p === nowPeriod
-                ? { ...base, padding: `calc(${SP.base}px - 1.5px)`, border: '1.5px solid transparent', background: `${base.background === 'none' ? 'var(--surface)' : base.background} padding-box, ${NOW_FRAME} border-box` }
-                : base;
+              const hidden = p === 7 && !name; // 7限がない日は、行の中身を隠し、場所だけ空ける
               return (
-                <div key={p} style={{ display: 'flex', alignItems: 'stretch' }}>
-                  <div style={{ ...labelStyle, flexShrink: 0, boxSizing: 'border-box', width: '2.6em', fontSize: '1.05em', lineHeight: 1.2, paddingRight: `${SP.sm}px`, marginRight: `${SP.sm}px`, borderRight: '1px solid var(--line)' }}>{p}限</div>
+                <div key={p} style={{ display: 'flex', alignItems: 'stretch', visibility: hidden ? 'hidden' : 'visible' }}>
+                  <div style={{ ...labelStyle, flexShrink: 0, boxSizing: 'border-box', width: '2.6em', fontSize: '1.05em', lineHeight: 1.2, paddingRight: `${SP.sm}px`, marginRight: `${SP.sm}px`, borderRight: '1px solid var(--line)' }}>
+                    <span style={p === nowPeriod ? nowCircleStyle : undefined}>{p}限</span>
+                  </div>
                   {isEditing ? (
                     <input
                       autoFocus
@@ -348,7 +348,7 @@ export default function Calendar() {
                       style={{ ...cellStyle, font: 'inherit', fontSize: '1em', padding: `${SP.base}px`, minWidth: 0, flex: 1 }}
                     />
                   ) : (
-                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...pressProps(w, p)} style={{ ...cardStyle, flex: 1 }}>
+                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...pressProps(w, p)} style={{ ...base, flex: 1 }}>
                       {name && <span style={nameStyle}>{shortName(name)}</span>}
                       {name && (
                         <div style={bottomRowStyle}>
