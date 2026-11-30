@@ -19,6 +19,15 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// 範囲(例 I1:O8)と、表(8行×7列)の形を確かめる。書き込み先を広げないため
+function rangeOk_(range) {
+  return /^[A-Z]{1,2}\d{1,4}:[A-Z]{1,2}\d{1,4}$/.test(range);
+}
+
+function blockOk_(block) {
+  return Array.isArray(block) && block.length === 8 && block.every((r) => Array.isArray(r) && r.length === 7);
+}
+
 function ssOf_() {
   return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID'));
 }
@@ -54,10 +63,15 @@ function voteWrite_(a) {
   return { counts, total: a.total, threshold: a.threshold, confirmed: winner };
 }
 
-// 修正の案(提案版)と、授業変更の案(臨時版、1つの変更につき最大3つ)を保存する。同じ案は1つにまとめる
+// 修正の案(提案版: 決定版と同じ表の形を、クラスごとに1つ置く)
 function proposeWrite_(a) {
-  const base = a.date === 'base';
-  const sheet = ssOf_().getSheetByName(base ? '提案版' : '臨時版');
+  if (a.date === 'base') {
+    if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
+    ssOf_().getSheetByName('提案版').getRange(a.range).setValues(a.block.map((r) => r.map((c) => String(c ?? ''))));
+    return { added: true };
+  }
+  // 授業変更の案(臨時版、1つの変更につき最大3つ)。同じ案は1つにまとめる
+  const sheet = ssOf_().getSheetByName('臨時版');
   const rows = sheet.getDataRange().getValues().slice(1).filter((r) => r[0] === a.date && r[1] === a.key);
   if (rows.some((r) => r[2] && JSON.stringify(JSON.parse(r[2])) === a.candidate)) return { added: false };
   if (!base && rows.length >= WRITE_MAX_CANDIDATES_) throw new Error('この変更の案は3つまでです');
@@ -67,8 +81,7 @@ function proposeWrite_(a) {
 
 // 決定版の空の表に、初めて書く。埋まっていれば書かない
 function initBaseWrite_(a) {
-  if (!/^[A-Z]{1,2}\d{1,4}:[A-Z]{1,2}\d{1,4}$/.test(a.range)) throw new Error('範囲の形式が違います');
-  if (!Array.isArray(a.block) || a.block.length !== 8 || a.block.some((r) => !Array.isArray(r) || r.length !== 7)) throw new Error('表の形が違います');
+  if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
   const range = ssOf_().getSheetByName('決定版').getRange(a.range);
   if (range.getDisplayValues().some((r) => r.some((c) => c !== ''))) throw new Error('この表には既に授業予定表があります');
   range.setValues(a.block.map((r) => r.map((c) => String(c ?? ''))));
