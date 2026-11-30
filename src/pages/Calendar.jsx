@@ -14,7 +14,7 @@ import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import subjectShort from '../data/subjectShort.json';
 import { THEMES } from '../lib/ui/themes';
-import { fetchSheetTab, fetchTimetableBlock } from '../lib/timetable/timetableSheet';
+import { fetchSheetTab, fetchTimetableBlock, blockFromTable, initBaseTimetable } from '../lib/timetable/timetableSheet';
 import { resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
@@ -46,6 +46,7 @@ const sheetCacheKey = (k) => 'timetableSheet:' + k;
 
 const HEADER_BUTTON = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '1.571em', height: '1.571em', padding: 0, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-strong)' }; // 右上の操作(大きさをそろえる)
 const isConfirmed = (r) => String(r[4]).toLowerCase() === 'true';
+const hasBlock = (base) => Boolean(base) && base.slice(1).some((r) => r.slice(1).some((c) => c));
 const BANNER_STYLE = { display: 'flex', alignItems: 'center', gap: '0.8em', flexWrap: 'wrap', padding: '0.8em 1em', background: 'var(--warn-bg)', borderRadius: '0.6em', color: 'var(--warn-fg)', fontSize: '0.9em', lineHeight: '1.5em' };
 const shortName = (name) => subjectShort[name] || name; // 省略形(無ければ、そのまま)
 
@@ -244,9 +245,16 @@ export default function Calendar() {
     // カレンダーは今いる画面
   }
 
+  // 決定版の表がまだ空なら、今の表を決定版に書く(クラスの初回。GAS が空かを確かめる)
+  function writeFirstBase(next) {
+    if (hasBlock(sheet?.base) || !hasBlock(blockFromTable(next))) return;
+    initBaseTimetable(key, next).then(() => setTick((x) => x + 1), (e) => setError(e.message));
+  }
+
   function commit(next) {
     setTable(next);
     if (!saveTimetable(key, next)) setError(t('calendar.saveFailed'));
+    writeFirstBase(next);
   }
 
   async function onPick(e) {
@@ -262,6 +270,7 @@ export default function Calendar() {
       const { next, saved } = await reading;
       setTable(next);
       if (!saved) setError(t('calendar.saveFailed'));
+      writeFirstBase(next);
     } catch (err) {
       setError(err?.message || t('calendar.readFailed'));
     } finally {
@@ -327,11 +336,12 @@ export default function Calendar() {
     );
   }
 
-  if (!table && sheetLoad !== 'ready') {
+  if (!table && (sheetLoad !== 'ready' || !hasBlock(sheet?.base))) {
     return (
       <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
         <TitleHeader title={t('calendar.title')} />
         <main style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.857em', padding: '1.143em', boxSizing: 'border-box' }}>
+          {sheetLoad === 'ready' && <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center' }}>{t('calendar.noTableYet')}</p>}
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => uploadRef.current?.click()}>{t('calendar.upload')}</button>
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => { setError(''); commit(emptyTable()); }}>{t('calendar.manual')}</button>
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => cameraRef.current?.click()}>{t('calendar.camera')}</button>

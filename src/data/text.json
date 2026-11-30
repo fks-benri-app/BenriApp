@@ -25,7 +25,8 @@
     "resetConfirm": "今の授業表は消えます。作り直しますか？",
     "edit": "修正",
     "proposeSubmit": "修正を出す",
-    "noSheet": "時間割のシートを読めていません。再読み込みしてください。"
+    "noSheet": "時間割のシートを読めていません。再読み込みしてください。",
+    "noTableYet": "まだ貴方の講座（クラス）には授業予定表がありません。ここから追加してください！"
   },
   "link": {
     "gasUrlMissing": "src/config.js の GAS_URL がまだ設定されていません。",
