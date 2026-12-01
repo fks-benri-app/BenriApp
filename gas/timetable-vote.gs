@@ -14,35 +14,50 @@ function voteResponse_(p) {
 // 提案版の行は、日付の代わりにこの値を入れる
 const BASE_DATE_ = 'base';
 
-// 送り主(学校のアカウント)と、その人の表の鍵・講座・学年。鍵が違えば投票も案出しもできない
+// 送り主(学校のアカウント)が、この鍵の表の名簿に入っているかを確かめる。名簿は、1日1回 refreshRoster_ が作る(投票のたびに Firestore を読まない)
 function voterOf_(wantedKey) {
   // appscript.json: 実行は利用者・ドメイン内のみ
   const info = parseStudentId_(Session.getActiveUser().getEmail());
   if (!info) throw new Error('学校のアカウントではありません');
-  const me = info.studentId;
-  const grade = gradeOfId_(me);
-  const user = fsGetDoc_('users/' + me);
-  const letter = user && user.fields && user.fields.courseLetter ? user.fields.courseLetter.stringValue : '';
-  const key = grade === 1 ? '1-' + Number(me.slice(2, 4)) : grade ? grade + '-' + letter : '';
-  if (!key || key !== wantedKey) throw new Error('この表には投票できません');
-  return { me, grade, letter, key };
+  const ids = rosterOf_(wantedKey);
+  if (!ids || ids.indexOf(info.studentId) < 0) throw new Error('この表には投票できません');
+  return { me: info.studentId, key: wantedKey, total: ids.length };
 }
 
-// 登録者数は、Firestore を数えるのが遅いので、10分だけ覚える(しきい値の誤差は少しまで)
-function registrantsCached_(letter, grade) {
-  const cache = CacheService.getScriptCache();
-  const k = 'reg:' + grade + letter;
-  const hit = cache.get(k);
-  if (hit) return Number(hit);
-  const n = countRegistrants_(letter, grade);
-  cache.put(k, String(n), 600);
-  return n;
+function rosterOf_(key) {
+  const v = PropertiesService.getScriptProperties().getProperty('roster:' + key);
+  return v ? JSON.parse(v) : null;
+}
+
+// 名簿を作る: 生徒の番号を、表の鍵(1-1 / 2-A など)ごとに分けて、Script Properties に置く。1日1回(setupRosterTrigger_ で予約)
+function refreshRoster_() {
+  const groups = {};
+  let token = '';
+  do {
+    const url = 'https://firestore.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID + '/databases/(default)/documents/users?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : '');
+    const res = JSON.parse(UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + getFirestoreToken_() }, muteHttpExceptions: true }).getContentText());
+    (res.documents || []).forEach((d) => {
+      const id = d.name.split('/').pop();
+      const grade = gradeOfId_(id);
+      const letter = d.fields && d.fields.courseLetter ? d.fields.courseLetter.stringValue : '';
+      const key = grade === 1 ? '1-' + Number(id.slice(2, 4)) : grade && letter ? grade + '-' + letter : '';
+      if (key) groups[key] = (groups[key] || []).concat([id]);
+    });
+    token = res.nextPageToken || '';
+  } while (token);
+  const props = PropertiesService.getScriptProperties();
+  Object.keys(groups).forEach((k) => props.setProperty('roster:' + k, JSON.stringify(groups[k])));
+}
+
+// 1日1回、朝4時に refreshRoster_ を動かす(一度だけ手動で実行する)
+function setupRosterTrigger_() {
+  ScriptApp.getProjectTriggers().forEach((t) => { if (t.getHandlerFunction() === 'refreshRoster_') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('refreshRoster_').timeBased().everyDays(1).atHour(4).create();
 }
 
 function castTimetableVote_(p) {
-  const { me, grade, letter, key } = voterOf_(p.key);
+  const { me, key, total } = voterOf_(p.key);
   const candidate = JSON.stringify(JSON.parse(p.candidate)); // 形をそろえて比べる
-  const total = registrantsCached_(letter, grade);
   return writerCall_('vote', { me, date: p.date, key, candidate, total, threshold: Math.ceil(total * VOTE_RATIO_) });
 }
 
@@ -86,18 +101,4 @@ function gradeOfId_(id) {
   const y = Number(Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy'));
   const grade = (month >= 4 ? y : y - 1) - entry + 1;
   return grade >= 1 && grade <= 3 ? grade : null;
-}
-
-// この講座(学年・記号)のアプリ登録者の数
-function countRegistrants_(letter, grade) {
-  const url = 'https://firestore.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID + '/databases/(default)/documents:runQuery';
-  const body = { structuredQuery: { from: [{ collectionId: 'users' }], where: { fieldFilter: { field: { fieldPath: 'courseLetter' }, op: 'EQUAL', value: { stringValue: letter } } } } };
-  const rows = JSON.parse(UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), headers: { Authorization: 'Bearer ' + getFirestoreToken_() }, muteHttpExceptions: true }).getContentText());
-  return rows.filter((r) => r.document && gradeOfId_(r.document.name.split('/').pop()) === grade).length;
-}
-
-function fsGetDoc_(path) {
-  const url = 'https://firestore.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID + '/databases/(default)/documents/' + path;
-  const res = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + getFirestoreToken_() }, muteHttpExceptions: true });
-  return res.getResponseCode() === 200 ? JSON.parse(res.getContentText()) : null;
 }
