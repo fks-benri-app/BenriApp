@@ -74,7 +74,7 @@ function voteWrite_(a) {
 function proposeWrite_(a) {
   if (a.date === 'base') {
     if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
-    ssOf_().getSheetByName('提案版').getRange(a.range).setValues(a.block.map((r) => r.map((c) => String(c ?? ''))));
+    bodyRange_(ssOf_().getSheetByName('提案版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
     return { added: true };
   }
   // 授業変更の案(臨時版、1つの変更につき最大3つ)。同じ案は1つにまとめる
@@ -98,8 +98,14 @@ function readWrite_(a) {
 // 決定版の空の表に、初めて書く。埋まっていれば書かない
 function initBaseWrite_(a) {
   if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
-  const range = ssOf_().getSheetByName('決定版').getRange(a.range);
-  if (range.getDisplayValues().some((r) => r.some((c) => c !== ''))) throw new Error('この表には既に授業予定表があります');
-  range.setValues(a.block.map((r) => r.map((c) => String(c ?? ''))));
+  const body = bodyRange_(ssOf_().getSheetByName('決定版'), a.range);
+  if (body.getDisplayValues().some((r) => r.some((c) => c !== ''))) throw new Error('この表には既に授業予定表があります');
+  body.setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
   return { written: true };
+}
+
+// 表の中身(1〜7限・月〜特)だけの範囲。見出しと限の列は、シートのものを残す
+function bodyRange_(sheet, range) {
+  const r = sheet.getRange(range);
+  return sheet.getRange(r.getRow() + 1, r.getColumn() + 1, r.getNumRows() - 1, r.getNumColumns() - 1);
 }
