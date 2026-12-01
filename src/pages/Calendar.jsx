@@ -20,7 +20,7 @@ import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
 import bellIcon from '../assets/images/icons/bell.svg';
 import Icon from '../components/Icon';
-import { buildGasLoginUrl } from '../config';
+import { buildGasAuthUrl } from '../config';
 import { openExternal } from './class/schoolEmail';
 import ModalDialog, { DialogButton } from '../components/ModalDialog';
 
@@ -256,7 +256,7 @@ export default function Calendar() {
   const permBanner = sheetPerm ? (
     <div style={BANNER_STYLE}>
       <span style={{ flex: 1, minWidth: 0 }}>{t('calendar.permission')}</span>
-      <button type="button" onClick={() => openExternal(buildGasLoginUrl())} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.permissionButton')}</button>
+      <button type="button" onClick={() => openExternal(buildGasAuthUrl())} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.permissionButton')}</button>
     </div>
   ) : null;
 

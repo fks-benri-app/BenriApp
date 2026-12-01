@@ -25,6 +25,7 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.fileId) return materialResponse_(e.parameter); // 資料の取得(material-cache.gs)
   if (e && e.parameter && e.parameter.action === 'courses') return coursesResponse_(e.parameter); // 在籍の授業の記録(shared-notify.gs)
   if (e && e.parameter && e.parameter.action === 'timetable') return timetableResponse_(e.parameter); // 時間割のシートの表(timetable-sheet.gs)
+  if (e && e.parameter && e.parameter.action === 'auth') return authPageResponse_(); // 時間割のシートの権限を、本人のブラウザで承認させる(timetable-sheet.gs)
   if (e && e.parameter && e.parameter.action === 'vote') return voteResponse_(e.parameter); // 臨時版の投票(timetable-vote.gs)
   if (e && e.parameter && e.parameter.action === 'propose') return proposeResponse_(e.parameter);
   if (e && e.parameter && e.parameter.action === 'initBase') return initBaseResponse_(e.parameter); // 決定版の空の表に初めて書く(timetable-sheet.gs)
