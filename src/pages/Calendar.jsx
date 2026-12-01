@@ -123,6 +123,7 @@ const dayTabStyle = {
   cursor: 'pointer',
 };
 const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: '#fff' };
+const dayTabTodayStyle = { ...dayTabStyle, background: 'var(--line)', color: 'var(--text-strong)' }; // 今日の曜日(選ばれていないとき灰色)
 
 const labelStyle = {
   color: 'var(--text-muted)',
@@ -448,7 +449,7 @@ export default function Calendar() {
         <div style={{ flexShrink: 0, background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
           <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => (
-              <button key={w} type="button" role="tab" aria-selected={w === day} onClick={() => setDay(w)} style={w === day ? dayTabSelectedStyle : dayTabStyle}>
+              <button key={w} type="button" role="tab" aria-selected={w === day} onClick={() => setDay(w)} style={w === day ? dayTabSelectedStyle : w === COLUMNS[todayIdx] ? dayTabTodayStyle : dayTabStyle}>
                 {w}
               </button>
             ))}
