@@ -17,6 +17,23 @@ function readTimetableSheet_(tab, range) {
   return writerCall_('read', { tab, range }).values; // シートは書き込み用の GAS(ボットの持ち物)が読む
 }
 
+// 複数のタブ・範囲を、1回で読んで返す(reads は [{tab, range}] の JSON 文字列)
+function timetableManyResponse_(p) {
+  let res;
+  try {
+    const reads = JSON.parse(p.reads || '[]');
+    if (!Array.isArray(reads)) throw new Error('読む指定の形が違います');
+    reads.forEach((r) => {
+      if (TIMETABLE_TABS_.indexOf(r.tab) < 0) throw new Error('タブの名前が違います');
+      if (r.range && !/^[A-Z]{1,2}\d{1,4}:[A-Z]{1,2}\d{1,4}$/.test(r.range)) throw new Error('範囲の形式が違います');
+    });
+    res = writerCall_('readMany', { reads }).values;
+  } catch (e) {
+    res = { error: String(e.message || e) };
+  }
+  return jsonpOut_(p.callback, res);
+}
+
 // 授業表の位置。src/data/timetableLayout.json と同じ値(変えたら両方直す)
 const TABLE_LAYOUT_ = { startRow: 1, blockRows: 8, blockGap: 1, left: { 1: 'A', 2: 'I', 3: 'Q' }, letters: { 1: ['1', '2', '3', '4', '5', '6', '7'], 2: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], 3: ['A', 'B', 'C', 'K', 'L', 'M', 'N', 'O'] } };
 

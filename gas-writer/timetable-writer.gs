@@ -2,7 +2,7 @@
 // 別のプロジェクトに置き、「次のユーザーとして実行: 自分」「アクセスできるユーザー: 全員」で公開する。
 // スクリプトプロパティ: TIMETABLE_SHEET_ID(ボットのシートの ID)、WRITER_SECRET(合言葉。学校の GAS と同じ値)。
 const WRITE_MAX_CANDIDATES_ = 3;
-const OPS_ = { vote: voteWrite_, propose: proposeWrite_, initBase: initBaseWrite_, read: readWrite_ };
+const OPS_ = { vote: voteWrite_, propose: proposeWrite_, initBase: initBaseWrite_, read: readWrite_, readMany: readManyWrite_ };
 const READ_TABS_ = ['決定版', '提案版', '臨時版', '特曜日日程', '年間予定表', '時程テンプレート'];
 
 function doPost(e) {
@@ -93,6 +93,12 @@ function readWrite_(a) {
   const sheet = ssOf_().getSheetByName(a.tab);
   if (!sheet) throw new Error('タブが見つかりません: ' + a.tab);
   return { values: (a.range ? sheet.getRange(a.range) : sheet.getDataRange()).getDisplayValues() };
+}
+
+// 複数のタブ・範囲を、1回の呼び出しで読む(読み込みの往復を減らす)
+function readManyWrite_(a) {
+  if (!Array.isArray(a.reads) || a.reads.length > 10) throw new Error('読む数が違います');
+  return { values: a.reads.map((r) => readWrite_(r).values) };
 }
 
 // 決定版の空の表に、初めて書く。埋まっていれば書かない
