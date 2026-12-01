@@ -14,7 +14,7 @@ import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import { THEMES } from '../lib/ui/themes';
 import { fetchTimetableSheets, blockFromTable, initBaseTimetable } from '../lib/timetable/timetableSheet';
-import { resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
+import { annualNoteOf, resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
 import bellIcon from '../assets/images/icons/bell.svg';
@@ -116,12 +116,13 @@ const dayTabStyle = {
   border: 'none',
   borderRadius: RADIUS.pill,
   background: 'none',
-  color: 'var(--text-muted)',
+  color: 'var(--text-body)',
   fontFamily: 'inherit',
   fontSize: '1.15em',
   fontWeight: 600,
   cursor: 'pointer',
 };
+const NOTE_STYLE = { marginTop: `${SP.md}px`, padding: `${SP.base}px`, borderRadius: `${RADIUS.xl}px`, background: 'var(--surface-2, var(--surface))', outline: '1px var(--line) solid', outlineOffset: '-1px', color: 'var(--text-strong)', fontWeight: 600 }; // 年間予定表の予定のカード
 const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: '#fff' };
 const dayTabTodayStyle = { ...dayTabStyle, background: 'var(--line)', color: 'var(--text-strong)' }; // 今日の曜日(選ばれていないとき灰色)
 
@@ -354,6 +355,7 @@ export default function Calendar() {
 
   // 決定版の読み込みができたら、その日の時間割(年間予定表→特曜日→決定版)を使う
   const dayDate = dateOf(day);
+  const note = sheetLoad === 'ready' && sheet ? annualNoteOf(sheet.annual, dayDate) : ''; // 年間予定表の予定(B列)
   const temp = sheet?.temp || [];
   const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })) }) : null;
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
@@ -455,8 +457,8 @@ export default function Calendar() {
             ))}
           </div>
 
-          <div style={{ position: 'relative', borderTop: '1px solid var(--text-faint)', paddingTop: `${SP.sm}px` }}>
-          <div aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(2.6em + ${SP.sm}px)`, width: 1, background: 'var(--text-faint)' }} />
+          <div style={{ position: 'relative', borderTop: '1.5px solid var(--text-faint)', paddingTop: `${SP.sm}px` }}>
+          <div aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(2.6em + ${SP.sm}px)`, width: 1.5, background: 'var(--text-faint)' }} />
           <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '2.6em 1fr', columnGap: `${SP.sm * 2}px`, rowGap: `${SP.sm}px` }}>
             {PERIODS.map((p) => {
               const w = day;
@@ -497,7 +499,7 @@ export default function Calendar() {
           </div>
           </div>
         </div>
-
+        {note && <div style={NOTE_STYLE}>{note}</div>}
       </main>
 
       {choiceOpen && (
