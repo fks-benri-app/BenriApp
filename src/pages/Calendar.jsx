@@ -14,7 +14,7 @@ import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import subjectShort from '../data/subjectShort.json';
 import { THEMES } from '../lib/ui/themes';
-import { fetchSheetTab, fetchTimetableBlock, blockFromTable, initBaseTimetable } from '../lib/timetable/timetableSheet';
+import { fetchTimetableSheets, blockFromTable, initBaseTimetable } from '../lib/timetable/timetableSheet';
 import { resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
@@ -53,7 +53,7 @@ const shortName = (name) => subjectShort[name] || name; // 省略形(無けれ�
 const SP = { xs: 4, sm: 8, md: 12, base: 16, xl: 24 }; // Apple のスペーシング(px)
 const RADIUS = { lg: 14, xl: 20, pill: 999 }; // Apple の角丸(px)。カードは lg、大きな面は xl
 const ACCENT = '#0066cc'; // Apple の Action Blue。使うのは、選んだ曜日のタブだけ
-const nowCircleStyle = { display: 'inline-flex', flexShrink: 0, alignItems: 'center', justifyContent: 'center', width: '2.3em', height: '2.3em', borderRadius: '50%', border: '1.5px solid var(--text-strong)', boxSizing: 'border-box', background: 'transparent', color: 'var(--text-strong)', fontWeight: 600 }; // 今の時限に付ける黒い丸
+const nowCircleStyle = { display: 'inline-flex', flexShrink: 0, alignItems: 'center', justifyContent: 'center', width: '2.3em', height: '2.3em', borderRadius: '50%', border: 'none', boxSizing: 'border-box', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600 }; // 今の時限の丸(ライトは黒丸に白文字、ダークは反転)
 
 const minutesOf = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 // 今の時刻が入る限を、この日の時程テンプレート(items)から決める
@@ -197,7 +197,7 @@ export default function Calendar() {
     let alive = true;
     const cached = peekLive(sheetCacheKey(key));
     if (cached) { setSheet(cached); setSheetLoad('ready'); }
-    Promise.all([fetchTimetableBlock(key), fetchSheetTab('年間予定表'), fetchSheetTab('特曜日日程'), fetchSheetTab('時程テンプレート'), fetchSheetTab('臨時版')])
+    fetchTimetableSheets(key)
       .then(([base, annual, special, tpl, temp]) => {
         if (!alive) return;
         const next = { base, annual, special, templates: parseTemplates(tpl), temp: temp.slice(1).filter((r) => r[1] === key) };
@@ -452,7 +452,7 @@ export default function Calendar() {
 
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
         <div style={{ flexShrink: 0, background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
-          <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px`, marginBottom: `${SP.sm}px`, borderBottom: '1px solid var(--line)' }}>
+          <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px`, marginBottom: `${SP.sm}px`, borderBottom: '2px solid var(--text-muted)' }}>
             {COLUMNS.map((w) => (
               <button key={w} type="button" role="tab" aria-selected={w === day} onClick={() => setDay(w)} style={w === day ? dayTabSelectedStyle : dayTabStyle}>
                 {w}
@@ -460,7 +460,9 @@ export default function Calendar() {
             ))}
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: `${SP.sm}px` }}>
+          <div style={{ position: 'relative' }}>
+          <div aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(2.6em + ${SP.sm}px)`, width: 2, background: 'var(--text-muted)' }} />
+          <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '2.6em 1fr', columnGap: `${SP.sm * 2}px`, rowGap: `${SP.sm}px` }}>
             {PERIODS.map((p) => {
               const w = day;
               const item = items?.find((x) => x.period === p);
@@ -470,8 +472,8 @@ export default function Calendar() {
               const base = theme ? { ...cellStyle, background: shaded(theme.gradient), color: theme.textColor } : name ? cellStyle : emptyCellStyle;
               const hidden = p === 7 && !name; // 7限がない日は、行の中身を隠し、場所だけ空ける
               return (
-                <div key={p} style={{ display: 'flex', alignItems: 'stretch', visibility: hidden ? 'hidden' : 'visible' }}>
-                  <div style={{ ...labelStyle, flexShrink: 0, boxSizing: 'border-box', width: '2.6em', fontSize: '1.05em', lineHeight: 1.2, paddingRight: `${SP.sm}px`, marginRight: `${SP.sm}px`, borderRight: '1px solid var(--line)' }}>
+                <React.Fragment key={p}>
+                  <div style={{ ...labelStyle, boxSizing: 'border-box', fontSize: '1.05em', lineHeight: 1.2, visibility: hidden ? 'hidden' : 'visible' }}>
                     <span style={p === nowPeriod ? nowCircleStyle : undefined}>{p}限</span>
                   </div>
                   {isEditing ? (
@@ -484,7 +486,7 @@ export default function Calendar() {
                       style={{ ...cellStyle, font: 'inherit', fontSize: '1em', padding: `${SP.base}px`, minWidth: 0, flex: 1 }}
                     />
                   ) : (
-                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...(items ? {} : pressProps(w, p))} style={{ ...base, flex: 1 }}>
+                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...(items ? {} : pressProps(w, p))} style={{ ...base, visibility: hidden ? 'hidden' : 'visible' }}>
                       {name && <span style={nameStyle}>{shortName(name)}</span>}
                       {name && (
                         <div style={bottomRowStyle}>
@@ -494,9 +496,10 @@ export default function Calendar() {
                       )}
                     </div>
                   )}
-                </div>
+                </React.Fragment>
               );
             })}
+          </div>
           </div>
         </div>
 
