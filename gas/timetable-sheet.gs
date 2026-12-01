@@ -52,3 +52,15 @@ function initBase_(p) {
   if (!Array.isArray(block) || block.length !== 8 || block.some((r) => !Array.isArray(r) || r.length !== 7)) throw new Error('表の形が違います');
   return writerCall_('initBase', { range: blockRangeOfKey_(key), block }); // 空かどうかは書き込み専用の GAS が確かめる
 }
+
+// 権限の承認用のページ。本人のブラウザで開くと、シートを開く処理が走り、足りない権限は Google が承認の画面で求める
+function authPageResponse_() {
+  let msg;
+  try {
+    SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID')).getName();
+    msg = '権限を確認しました。アプリに戻って、再読み込みしてください。';
+  } catch (err) {
+    msg = '権限を承認できませんでした: ' + String(err.message || err);
+  }
+  return ContentService.createTextOutput('<!doctype html><meta charset="utf-8"><p>' + msg + '</p>').setMimeType(ContentService.MimeType.HTML);
+}
