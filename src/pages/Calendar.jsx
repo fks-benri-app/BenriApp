@@ -188,6 +188,7 @@ export default function Calendar() {
   const [choiceOpen, setChoiceOpen] = useState(false);
   const [editDraft, setEditDraft] = useState(null); // 修正の下書き(決定版の表のコピー)。null なら閉じている
   const [editCol, setEditCol] = useState(1); // 編集中の曜日の列
+  const [editMenu, setEditMenu] = useState(false); // 鉛筆を押したときの「編集しますか？」
   useEffect(() => {
     if (!key) return undefined;
     let alive = true;
@@ -383,6 +384,10 @@ export default function Calendar() {
   // 修正: 決定版の表を下書きに写し、直した表を提案版に出す(同じ案は GAS でまとめる)
   const openEdit = () => {
     if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
+    setEditMenu(true);
+  };
+  const startFix = () => {
+    setEditMenu(false);
     setEditDraft(sheet.base.map((r) => [...r]));
     setEditCol(1);
   };
@@ -516,6 +521,16 @@ export default function Calendar() {
         </ModalDialog>
       )}
 
+      {editMenu && (
+        <ModalDialog zIndex={70} onClose={() => setEditMenu(false)} title={t('calendar.editChoiceTitle')}
+          actions={<DialogButton onClick={() => setEditMenu(false)}>{t('calendar.choiceClose')}</DialogButton>}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
+            <button type="button" onClick={startFix} style={{ padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: ACCENT, color: '#fff', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.editFix')}</button>
+            <button type="button" disabled style={{ padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', color: 'var(--text-muted)', fontWeight: 600 }}>{t('calendar.editSwap')}({t('calendar.editSwapSoon')})</button>
+          </div>
+        </ModalDialog>
+      )}
+
       {editDraft && (
         <ModalDialog zIndex={70} onClose={() => setEditDraft(null)} title={t('calendar.edit')}
           actions={(
@@ -533,7 +548,10 @@ export default function Calendar() {
             {[1, 2, 3, 4, 5, 6, 7].map((p) => (
               <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
                 <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{p}限</span>
-                <input value={editDraft[p][editCol] ?? ''} onChange={(e) => setCell(p, e.target.value)} style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }} />
+                <select value={editDraft[p][editCol] ?? ''} onChange={(e) => setCell(p, e.target.value)} style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}>
+                  <option value="">（なし）</option>
+                  {[...new Set([...subjectsFor(key), editDraft[p][editCol] ?? ''])].filter(Boolean).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
               </label>
             ))}
           </div>
