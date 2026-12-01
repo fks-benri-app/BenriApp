@@ -43,12 +43,12 @@ function ssOf_() {
 function voteWrite_(a) {
   const ss = ssOf_();
   const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
-  log.appendRow([new Date().toISOString(), a.me, a.date, a.key, a.candidate]);
+  log.appendRow([new Date().toISOString(), a.me, a.date, a.key, a.candidate, '投票']);
 
   // 同じ人は、最新の1票だけを数える
   const latest = {};
   log.getDataRange().getValues().forEach((r) => {
-    if (r[2] === a.date && r[3] === a.key && r[4]) latest[r[1]] = JSON.stringify(JSON.parse(r[4]));
+    if (r[2] === a.date && r[3] === a.key && r[4] && (r[5] || '投票') === '投票') latest[r[1]] = JSON.stringify(JSON.parse(r[4]));
   });
   const counts = {};
   Object.keys(latest).forEach((id) => { counts[latest[id]] = (counts[latest[id]] || 0) + 1; });
@@ -75,6 +75,7 @@ function proposeWrite_(a) {
   if (a.date === 'base') {
     if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
     bodyRange_(ssOf_().getSheetByName('提案版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
+    logProposal_(a);
     return { added: true };
   }
   // 授業変更の案(臨時版、1つの変更につき最大3つ)。同じ案は1つにまとめる
@@ -83,7 +84,15 @@ function proposeWrite_(a) {
   if (rows.some((r) => r[2] && JSON.stringify(JSON.parse(r[2])) === a.candidate)) return { added: false };
   if (rows.length >= WRITE_MAX_CANDIDATES_) throw new Error('この変更の案は3つまでです');
   sheet.appendRow([a.date, a.key, a.candidate, 0, false]); // D: 件数、E: 確定
+  logProposal_(a);
   return { added: true };
+}
+
+// 修正・交換の案を、記録に1行足す(誰が、いつ、何を出したか)。投票と同じ列で、種類だけ「案」
+function logProposal_(a) {
+  const ss = ssOf_();
+  const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
+  log.appendRow([new Date().toISOString(), a.me, a.date, a.key, a.candidate, '案']);
 }
 
 // 時間割の表を読んで返す(生徒の権限では開けないので、この GAS が読む)。タブ名と範囲は、許可したものだけ
