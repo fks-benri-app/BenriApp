@@ -246,7 +246,7 @@ export default function Calendar() {
   function writeFirstBase(next) {
     if (hasBlock(sheet?.base) || !hasBlock(blockFromTable(next))) return;
     // 保存できたら、読み直しを待たずに表を出す(読み直しは後から合わせる)
-    initBaseTimetable(key, next).then(() => { setSheet((s) => (s ? { ...s, base: blockFromTable(next) } : s)); setTick((x) => x + 1); }, (e) => setError(e.message));
+    initBaseTimetable(key, next).then(() => { setSheet((s) => (s ? { ...s, base: blockFromTable(next) } : s)); }, (e) => setError(e.message));
   }
 
   function commit(next) {
@@ -363,11 +363,17 @@ export default function Calendar() {
   // この日の案。確定したものが無く、案が2つ以上あるときだけ「更新しますか？」を出す
   const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r));
   const dayDecided = temp.some((r) => isConfirmed(r) && sameMd(r[0], dayDate));
+  // 送った後の表示は、待たずに先に変える。返った件数と確定で、臨時版の表の写しだけを直す(全体の読み直しはしない)
+  const putTemp = (temp) => { const next = { ...sheet, temp }; rememberValue(sheetCacheKey(key), next); setSheet(next); };
   async function choose(r) {
+    setChoiceOpen(false);
     try {
-      await voteTimetable({ date: r[0], key, candidate: JSON.parse(r[2]) });
-      setChoiceOpen(false);
-      setTick((x) => x + 1);
+      const res = await voteTimetable({ date: r[0], key, candidate: JSON.parse(r[2]) });
+      putTemp((sheet.temp || []).map((x) => {
+        if (x[0] !== r[0] || x[1] !== key || !x[2]) return x;
+        const c = JSON.stringify(JSON.parse(x[2]));
+        return [x[0], x[1], x[2], res.counts?.[c] || 0, res.confirmed === c];
+      }));
     } catch (e) {
       setError(e.message);
     }
@@ -392,9 +398,10 @@ export default function Calendar() {
     setEditCol(1);
   };
   const submitEdit = async () => {
+    const draft = editDraft;
+    setEditDraft(null);
     try {
-      await proposeTimetable({ date: 'base', key, candidate: editDraft });
-      setEditDraft(null);
+      await proposeTimetable({ date: 'base', key, candidate: draft });
     } catch (e) {
       setError(e.message);
     }
@@ -444,9 +451,12 @@ export default function Calendar() {
   // shortcut: 入れ替えは、出した時点の表の順に、resolveDay が元の表から当てる(入れ替えが連なるとずれることがある)
   const submitSwap = async () => {
     if (!swap?.pairs.length) return;
+    const candidate = { swap: swap.pairs };
+    const date = swap.pairs[0][0].date;
+    setSwap(null);
     try {
-      await proposeTimetable({ date: swap.pairs[0][0].date, key, candidate: { swap: swap.pairs } });
-      setSwap(null);
+      await proposeTimetable({ date, key, candidate });
+      putTemp([...(sheet.temp || []), [date, key, JSON.stringify(candidate), 0, false]]);
     } catch (e) {
       setError(e.message);
     }

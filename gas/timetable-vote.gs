@@ -28,10 +28,21 @@ function voterOf_(wantedKey) {
   return { me, grade, letter, key };
 }
 
+// 登録者数は、Firestore を数えるのが遅いので、10分だけ覚える(しきい値の誤差は少しまで)
+function registrantsCached_(letter, grade) {
+  const cache = CacheService.getScriptCache();
+  const k = 'reg:' + grade + letter;
+  const hit = cache.get(k);
+  if (hit) return Number(hit);
+  const n = countRegistrants_(letter, grade);
+  cache.put(k, String(n), 600);
+  return n;
+}
+
 function castTimetableVote_(p) {
   const { me, grade, letter, key } = voterOf_(p.key);
   const candidate = JSON.stringify(JSON.parse(p.candidate)); // 形をそろえて比べる
-  const total = countRegistrants_(letter, grade);
+  const total = registrantsCached_(letter, grade);
   return writerCall_('vote', { me, date: p.date, key, candidate, total, threshold: Math.ceil(total * VOTE_RATIO_) });
 }
 
