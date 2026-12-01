@@ -282,3 +282,5 @@ iPhone で、再連携の画面から戻れないときは、左下の「←」�
 
 その他
 - ログイン画面のイラスト: [unDraw](https://undraw.co/)(`src/assets/images/other_svgs/login.svg`)
+
+追記:進捗Pちゃんによって編集されました
