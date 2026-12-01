@@ -60,7 +60,8 @@ function initBaseResponse_(p) {
 }
 
 function initBase_(p) {
-  const { key } = voterOf_(p.key); // 自分の講座の表だけ
+  const key = p.key;
+  voterOf_(); // 学校のアカウントだけ(講座は本人の申告なので、ここでは照らさない)
   const block = JSON.parse(p.candidate);
   if (!Array.isArray(block) || block.length !== 8 || block.some((r) => !Array.isArray(r) || r.length !== 7)) throw new Error('表の形が違います');
   return writerCall_('initBase', { range: blockRangeOfKey_(key), block }); // 空かどうかは書き込み専用の GAS が確かめる
