@@ -19,7 +19,7 @@ export async function fetchTimetableBlock(key) {
 // 授業表(曜日×限)を、決定版の形(見出し＋1〜7限、名前だけ)にする
 export function blockFromTable(table) {
   const head = ['', ...WEEKDAYS, '特'];
-  return [head, ...PERIODS.map((p) => [String(p), ...WEEKDAYS.map((w) => cellValue(table?.[w]?.[p]).name), ''])];
+  return [head, ...PERIODS.map((p) => [String(p), ...[...WEEKDAYS, '特'].map((w) => cellValue(table?.[w]?.[p]).name)])];
 }
 
 // 決定版の表がまだ空のときだけ、書き込む(GAS が空かどうかを確かめる)
