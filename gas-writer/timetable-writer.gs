@@ -28,6 +28,12 @@ function blockOk_(block) {
   return Array.isArray(block) && block.length === 8 && block.every((r) => Array.isArray(r) && r.length === 7);
 }
 
+// 公開の確認用。ブラウザで開いて ok が出れば、公開設定と設定値の有無が正しい(合言葉の中身は出さない)
+function doGet() {
+  const props = PropertiesService.getScriptProperties();
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, sheetSet: Boolean(props.getProperty('TIMETABLE_SHEET_ID')), secretSet: Boolean(props.getProperty('WRITER_SECRET')) })).setMimeType(ContentService.MimeType.JSON);
+}
+
 function ssOf_() {
   return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID'));
 }
