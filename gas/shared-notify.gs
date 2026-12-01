@@ -272,18 +272,17 @@ function saveAnnouncementsFor_(ids, docId, rec, opts) {
     if (r.getResponseCode() < 300) ok.push(ids[i]);
     else console.error('お知らせの保存失敗(' + ids[i] + '): ' + r.getContentText());
   });
-  rtdbSetSeq_(ok, Date.now());
   return ok;
 }
 
-// 生徒ごとの「最後に変わった時刻」を Realtime Database に置く。アプリは、これが変わったときだけ Firestore を読む
-function rtdbSetSeq_(ids, value) {
-  if (ids.length === 0) return;
+// Realtime Database の値を書く(paths は "courseSeq/授業ID" のような、書く場所の一覧)。失敗しても保存は済んでいるので続ける
+function rtdbPut_(paths, value) {
+  if (paths.length === 0) return;
   try {
     const token = getServiceToken_('RTDB_TOKEN', 'https://www.googleapis.com/auth/firebase.database');
-    UrlFetchApp.fetchAll(ids.map(function (id) {
+    UrlFetchApp.fetchAll(paths.map(function (p) {
       return {
-        url: RTDB_URL_ + '/seq/' + encodeURIComponent(id) + '.json',
+        url: RTDB_URL_ + '/' + p + '.json',
         method: 'put',
         contentType: 'application/json',
         headers: { Authorization: 'Bearer ' + token },
@@ -292,7 +291,7 @@ function rtdbSetSeq_(ids, value) {
       };
     }));
   } catch (e) {
-    console.error('最後の時刻の保存に失敗: ' + e); // 失敗しても保存は済んでいる(アプリは保険の時間で読み直す)
+    console.error('最後の時刻の保存に失敗: ' + e); // アプリは保険の時間で読み直す
   }
 }
 
@@ -324,6 +323,7 @@ function notifyShared_(studentId, item) {
   if (claim === 'won' && USE_COURSE_STORE) {
     try {
       saveCoursePost_(ref.courseId, ref.postId, item.rec, Date.now(), false);
+      rtdbPut_(['courseSeq/' + encodeURIComponent(ref.courseId)], Date.now()); // 授業の投稿が保存できたあとで、授業の時刻を変える
     } catch (e) {
       console.error('授業の投稿の保存に失敗: ' + e); // 個人宛ての保存と通知は、これまでどおり続ける
     }
