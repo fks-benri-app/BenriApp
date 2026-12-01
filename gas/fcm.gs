@@ -108,7 +108,7 @@ function fcmUnsubscribeTopic_(token, topic) {
 }
 
 // ----- 購読の同期(生徒の GAS が、所属授業に合わせて端末をトピックへ入れる) -----
-const FCM_SYNC_INTERVAL_MS = 60 * 60 * 1000; // 同期は1時間に1回まで(確認は1分ごとに走るため)
+const FCM_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000; // 同期は1日1回まで(毎時の同期は、読み取りの大半を占めていたため)
 const FCM_TOKEN_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000; // 60日、アプリが開かれていない端末は消す
 
 // Firestore のコレクションの文書を、すべて取る(ページを分けて読む)

@@ -295,18 +295,16 @@ function notifyShared_(studentId, item) {
   const ref = parsePostLink_(item.info.link);
   if (!ref || item.docId !== ref.postKey || !item.rec) return false;
 
-  // 授業単位の投稿は、見つけた人なら誰でも書く(同じIDに上書きするだけなので2回書かれても平気)。
-  // 送る役が古い版の生徒だと書かれず、アプリに出ないため。
-  if (USE_COURSE_STORE) {
+  // 授業単位の投稿は、送る役を取った1人だけが書く(全員が書くと、1件で人数ぶんの書き込みになるため)。
+  const claim = claimPost_(ref.postKey, studentId);
+  if (claim === 'error') return false;
+  if (claim === 'won' && USE_COURSE_STORE) {
     try {
       saveCoursePost_(ref.courseId, ref.postId, item.rec, Date.now(), false);
     } catch (e) {
       console.error('授業の投稿の保存に失敗: ' + e); // 個人宛ての保存と通知は、これまでどおり続ける
     }
   }
-
-  const claim = claimPost_(ref.postKey, studentId);
-  if (claim === 'error') return false;
   if (claim === 'won') return sendToCourse_(studentId, item, ref);
 
   // 先に、ほかの人が送る役を取っていた。送られたかは、次の見回り(flushPendingShared_)で1回だけ確かめる。
