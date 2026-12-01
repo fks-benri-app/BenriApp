@@ -20,6 +20,8 @@ import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
 import bellIcon from '../assets/images/icons/bell.svg';
 import Icon from '../components/Icon';
+import { buildGasLoginUrl } from '../config';
+import { openExternal } from './class/schoolEmail';
 import ModalDialog, { DialogButton } from '../components/ModalDialog';
 
 const COLUMNS = WEEKDAYS; // 土曜は表示しない(特曜日は、運営のスプレッドシートで決めて、後から「特」の列として出す)
@@ -187,6 +189,7 @@ export default function Calendar() {
   // 前に読んだシートを端末に残し、次はそれを先に出す(読み込みが終わったら差し替える)
   const [sheetLoad, setSheetLoad] = useState(() => (key && peekLive(sheetCacheKey(key)) ? 'ready' : 'loading')); // 'loading' | 'ready' | 'failed'(失敗したら、端末の表を使う)
   const [sheet, setSheet] = useState(() => (key ? peekLive(sheetCacheKey(key)) : null));
+  const [sheetPerm, setSheetPerm] = useState(false); // 表を読む権限が無いとき(再設定の案内を出す)
   const [tick, setTick] = useState(0); // 再読み込み
   const [choiceOpen, setChoiceOpen] = useState(false);
   const [editDraft, setEditDraft] = useState(null); // 修正の下書き(決定版の表のコピー)。null なら閉じている
@@ -201,10 +204,15 @@ export default function Calendar() {
         if (!alive) return;
         const next = { base, annual, special, templates: parseTemplates(tpl), temp: temp.slice(1).filter((r) => r[1] === key) };
         rememberValue(sheetCacheKey(key), next);
+        setSheetPerm(false);
         setSheet(next);
         setSheetLoad('ready');
       })
-      .catch(() => { if (alive && !cached) setSheetLoad('failed'); });
+      .catch((e) => {
+        if (!alive) return;
+        if (!cached) setSheetLoad('failed');
+        setSheetPerm(/権限/.test(e?.message || ''));
+      });
     return () => { alive = false; };
   }, [key, tick]);
 
@@ -244,6 +252,13 @@ export default function Calendar() {
     else if (id === 'settings') navigate('/settings');
     // カレンダーは今いる画面
   }
+
+  const permBanner = sheetPerm ? (
+    <div style={BANNER_STYLE}>
+      <span style={{ flex: 1, minWidth: 0 }}>{t('calendar.permission')}</span>
+      <button type="button" onClick={() => openExternal(buildGasLoginUrl())} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.permissionButton')}</button>
+    </div>
+  ) : null;
 
   // 決定版の表がまだ空なら、今の表を決定版に書く(クラスの初回。GAS が空かを確かめる)
   function writeFirstBase(next) {
@@ -348,6 +363,7 @@ export default function Calendar() {
           <input ref={uploadRef} type="file" accept="image/*,application/pdf" onChange={onPick} style={{ display: 'none' }} />
           <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={onPick} style={{ display: 'none' }} />
           {status && <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{status}</p>}
+          {permBanner}
           {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{error}</p>}
           <p style={{ color: 'var(--text-faint)', fontSize: '0.786em', margin: 0, textAlign: 'center' }}>{t('calendar.localNote')}</p>
         </main>
@@ -439,6 +455,7 @@ export default function Calendar() {
           </select>
         </div>
 
+        {permBanner}
         {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0 }}>{error}</p>}
 
         {dayCands.length >= 2 && !dayDecided && (
