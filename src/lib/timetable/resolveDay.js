@@ -6,6 +6,8 @@ const GRADE_FLAG_COL = { 1: 2, 2: 3, 3: 4 }; // 年間予定表の C・D・E 列
 const mdOf = (s) => String(s).split(/[/-]/).slice(-2).map((x) => +x).join('/');
 const findRow = (rows, date) => (rows || []).find((r) => r[0] && mdOf(r[0]) === mdOf(date));
 export const sameMd = (s, date) => mdOf(s) === `${date.getMonth() + 1}/${date.getDate()}`;
+// 年間予定表の B 列の予定の文言(「通常」や空なら、空の文字)
+export const annualNoteOf = (annual, date) => { const t = findRow(annual, `${date.getMonth() + 1}/${date.getDate()}`)?.[1]; return t && t !== '通常' ? String(t) : ''; };
 const nameOf = (v) => (typeof v === 'string' ? v : v?.name || '');
 
 // date: Date。key: 「1-1」「2-A」など。base: 決定版の表(見出し＋1〜7限)。annual・special: 年間予定表・特曜日日程のタブ。
