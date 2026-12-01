@@ -12,7 +12,6 @@ import { t } from '../lib/ui/text';
 import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
-import subjectShort from '../data/subjectShort.json';
 import { THEMES } from '../lib/ui/themes';
 import { fetchTimetableSheets, blockFromTable, initBaseTimetable } from '../lib/timetable/timetableSheet';
 import { resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
@@ -48,7 +47,6 @@ const HEADER_BUTTON = { display: 'inline-flex', alignItems: 'center', justifyCon
 const isConfirmed = (r) => String(r[4]).toLowerCase() === 'true';
 const hasBlock = (base) => Boolean(base) && base.slice(1).some((r) => r.slice(1).some((c) => c));
 const BANNER_STYLE = { display: 'flex', alignItems: 'center', gap: '0.8em', flexWrap: 'wrap', padding: '0.8em 1em', background: 'var(--warn-bg)', borderRadius: '0.6em', color: 'var(--warn-fg)', fontSize: '0.9em', lineHeight: '1.5em' };
-const shortName = (name) => subjectShort[name] || name; // 省略形(無ければ、そのまま)
 
 const SP = { xs: 4, sm: 8, md: 12, base: 16, xl: 24 }; // Apple のスペーシング(px)
 const RADIUS = { lg: 14, xl: 20, pill: 999 }; // Apple の角丸(px)。カードは lg、大きな面は xl
@@ -104,10 +102,6 @@ const nameStyle = {
   fontSize: '1.3em',
   fontWeight: 700,
   lineHeight: 1.2,
-  display: '-webkit-box',
-  WebkitLineClamp: 2,
-  WebkitBoxOrient: 'vertical',
-  overflow: 'hidden',
   overflowWrap: 'anywhere',
 };
 
@@ -129,6 +123,7 @@ const dayTabStyle = {
   cursor: 'pointer',
 };
 const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: '#fff' };
+const dayTabTodayStyle = { ...dayTabStyle, background: 'var(--line)', color: 'var(--text-strong)' }; // 今日の曜日(選ばれていないとき灰色)
 
 const labelStyle = {
   color: 'var(--text-muted)',
@@ -452,16 +447,16 @@ export default function Calendar() {
 
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
         <div style={{ flexShrink: 0, background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
-          <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px`, marginBottom: `${SP.sm}px`, borderBottom: '2px solid var(--text-muted)' }}>
+          <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => (
-              <button key={w} type="button" role="tab" aria-selected={w === day} onClick={() => setDay(w)} style={w === day ? dayTabSelectedStyle : dayTabStyle}>
+              <button key={w} type="button" role="tab" aria-selected={w === day} onClick={() => setDay(w)} style={w === day ? dayTabSelectedStyle : w === COLUMNS[todayIdx] ? dayTabTodayStyle : dayTabStyle}>
                 {w}
               </button>
             ))}
           </div>
 
-          <div style={{ position: 'relative' }}>
-          <div aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(2.6em + ${SP.sm}px)`, width: 2, background: 'var(--text-muted)' }} />
+          <div style={{ position: 'relative', borderTop: '1px solid var(--text-faint)', paddingTop: `${SP.sm}px` }}>
+          <div aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(2.6em + ${SP.sm}px)`, width: 1, background: 'var(--text-faint)' }} />
           <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '2.6em 1fr', columnGap: `${SP.sm * 2}px`, rowGap: `${SP.sm}px` }}>
             {PERIODS.map((p) => {
               const w = day;
@@ -487,7 +482,7 @@ export default function Calendar() {
                     />
                   ) : (
                     <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...(items ? {} : pressProps(w, p))} style={{ ...base, visibility: hidden ? 'hidden' : 'visible' }}>
-                      {name && <span style={nameStyle}>{shortName(name)}</span>}
+                      {name && <span style={nameStyle}>{name}</span>}
                       {name && (
                         <div style={bottomRowStyle}>
                           <span style={roomStyle}>{room}</span>
