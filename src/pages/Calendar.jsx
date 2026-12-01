@@ -399,6 +399,58 @@ export default function Calendar() {
       setError(e.message);
     }
   };
+  // 授業交換: 月〜金の5×7を並べ、長押しで授業を持ち上げて、入れ替えたい枠で離す。入れ替えは臨時版の案(swap)として出す
+  const [swap, setSwap] = useState(null); // { names: 7行×5列, orig, pairs: [[a, b]], drag: 持ち上げている授業 }
+  const pressRef = useRef(null);
+  const mdOfDate = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+  const startSwap = () => {
+    if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
+    setEditMenu(false);
+    const temporary = temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] }));
+    const days = WEEKDAYS.map((w) => resolveDay({ date: dateOf(w), key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary }));
+    const names = PERIODS.map((p) => WEEKDAYS.map((_, di) => days[di].find((x) => x.period === p)?.name || ''));
+    setSwap({ names, orig: names, pairs: [], drag: null });
+  };
+  const pressStart = (e, p, di) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rec = { x: e.clientX, y: e.clientY };
+    rec.timer = setTimeout(() => setSwap((s) => ({ ...s, drag: { from: { p, di }, name: s.names[p - 1][di], x: rec.x, y: rec.y } })), 350);
+    pressRef.current = rec;
+  };
+  const pressMove = (e) => {
+    const rec = pressRef.current;
+    if (!rec) return;
+    if (swap?.drag) { setSwap((s) => ({ ...s, drag: { ...s.drag, x: e.clientX, y: e.clientY } })); return; }
+    if (Math.hypot(e.clientX - rec.x, e.clientY - rec.y) > 8) { clearTimeout(rec.timer); pressRef.current = null; } // 動かしたら、ただのスクロール
+  };
+  const pressEnd = (e) => {
+    clearTimeout(pressRef.current?.timer);
+    pressRef.current = null;
+    if (!swap?.drag) return;
+    const from = swap.drag.from;
+    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-cell]');
+    const [p2, di2] = hit ? hit.dataset.cell.split('-').map(Number) : [];
+    if (hit && (p2 !== from.p || di2 !== from.di)) {
+      setSwap((s) => {
+        const names = s.names.map((row) => [...row]);
+        [names[from.p - 1][from.di], names[p2 - 1][di2]] = [names[p2 - 1][di2], names[from.p - 1][from.di]];
+        const pair = [{ date: mdOfDate(dateOf(WEEKDAYS[from.di])), period: from.p }, { date: mdOfDate(dateOf(WEEKDAYS[di2])), period: p2 }];
+        return { ...s, names, pairs: [...s.pairs, pair], drag: null };
+      });
+      return;
+    }
+    setSwap((s) => ({ ...s, drag: null }));
+  };
+  // shortcut: 入れ替えは、出した時点の表の順に、resolveDay が元の表から当てる(入れ替えが連なるとずれることがある)
+  const submitSwap = async () => {
+    if (!swap?.pairs.length) return;
+    try {
+      await proposeTimetable({ date: swap.pairs[0][0].date, key, candidate: { swap: swap.pairs } });
+      setSwap(null);
+    } catch (e) {
+      setError(e.message);
+    }
+  };
   const setCell = (p, value) => setEditDraft((d) => d.map((row, i) => (i === p ? row.map((c, j) => (j === editCol ? value : c)) : row)));
 
   return (
@@ -526,7 +578,7 @@ export default function Calendar() {
           actions={<DialogButton onClick={() => setEditMenu(false)}>{t('calendar.choiceClose')}</DialogButton>}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
             <button type="button" onClick={startFix} style={{ padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: ACCENT, color: '#fff', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.editFix')}</button>
-            <button type="button" disabled style={{ padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', color: 'var(--text-muted)', fontWeight: 600 }}>{t('calendar.editSwap')}({t('calendar.editSwapSoon')})</button>
+            <button type="button" onClick={startSwap} style={{ padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', color: 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.editSwap')}</button>
           </div>
         </ModalDialog>
       )}
@@ -555,6 +607,39 @@ export default function Calendar() {
               </label>
             ))}
           </div>
+        </ModalDialog>
+      )}
+
+      {swap && (
+        <ModalDialog zIndex={70} onClose={() => setSwap(null)} title={t('calendar.editSwap')}
+          actions={(
+            <>
+              <DialogButton onClick={() => setSwap({ ...swap, names: swap.orig.map((r) => [...r]), pairs: [], drag: null })}>{t('calendar.swapReset')}</DialogButton>
+              <DialogButton onClick={submitSwap}>{t('calendar.swapSubmit')}</DialogButton>
+            </>
+          )}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: '0 0 0.8em' }}>{t('calendar.swapHint')}</p>
+          <div style={{ display: 'grid', gridTemplateColumns: '2em repeat(5, 1fr)', gap: '0.3em', userSelect: 'none' }}>
+            <div />
+            {WEEKDAYS.map((w) => <div key={w} style={{ textAlign: 'center', fontWeight: 600 }}>{w}</div>)}
+            {PERIODS.map((p) => (
+              <React.Fragment key={p}>
+                <div style={{ color: 'var(--text-muted)', alignSelf: 'center' }}>{p}</div>
+                {WEEKDAYS.map((w, di) => {
+                  const from = swap.drag?.from;
+                  return (
+                    <div key={w} data-cell={`${p}-${di}`} onPointerDown={(e) => pressStart(e, p, di)} onPointerMove={pressMove} onPointerUp={pressEnd} onPointerCancel={pressEnd}
+                      style={{ minHeight: '3.4em', borderRadius: '0.5em', background: swap.names[p - 1][di] ? 'var(--surface-2, var(--surface))' : 'transparent', outline: '1px var(--line) solid', outlineOffset: '-1px', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, color: 'var(--text-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
+                      {swap.names[p - 1][di]}
+                    </div>
+                  );
+                })}
+              </React.Fragment>
+            ))}
+          </div>
+          {swap.drag && (
+            <div style={{ position: 'fixed', left: swap.drag.x, top: swap.drag.y, transform: 'translate(-50%, -50%)', pointerEvents: 'none', padding: '0.4em 0.8em', borderRadius: '0.5em', background: ACCENT, color: '#fff', fontWeight: 600, zIndex: 90 }}>{swap.drag.name}</div>
+          )}
         </ModalDialog>
       )}
 
