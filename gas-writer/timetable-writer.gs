@@ -2,7 +2,8 @@
 // 別のプロジェクトに置き、「次のユーザーとして実行: 自分」「アクセスできるユーザー: 全員」で公開する。
 // スクリプトプロパティ: TIMETABLE_SHEET_ID(ボットのシートの ID)、WRITER_SECRET(合言葉。学校の GAS と同じ値)。
 const WRITE_MAX_CANDIDATES_ = 3;
-const OPS_ = { vote: voteWrite_, propose: proposeWrite_, initBase: initBaseWrite_ };
+const OPS_ = { vote: voteWrite_, propose: proposeWrite_, initBase: initBaseWrite_, read: readWrite_ };
+const READ_TABS_ = ['決定版', '提案版', '臨時版', '特曜日日程', '年間予定表', '時程テンプレート'];
 
 function doPost(e) {
   let res;
@@ -83,6 +84,15 @@ function proposeWrite_(a) {
   if (!base && rows.length >= WRITE_MAX_CANDIDATES_) throw new Error('この変更の案は3つまでです');
   sheet.appendRow([a.date, a.key, a.candidate, 0, false]); // D: 件数、E: 確定
   return { added: true };
+}
+
+// 時間割の表を読んで返す(生徒の権限では開けないので、この GAS が読む)。タブ名と範囲は、許可したものだけ
+function readWrite_(a) {
+  if (READ_TABS_.indexOf(a.tab) < 0) throw new Error('タブの名前が違います');
+  if (a.range && !rangeOk_(a.range)) throw new Error('範囲の形式が違います');
+  const sheet = ssOf_().getSheetByName(a.tab);
+  if (!sheet) throw new Error('タブが見つかりません: ' + a.tab);
+  return { values: (a.range ? sheet.getRange(a.range) : sheet.getDataRange()).getDisplayValues() };
 }
 
 // 決定版の空の表に、初めて書く。埋まっていれば書かない

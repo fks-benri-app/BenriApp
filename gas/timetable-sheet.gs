@@ -14,11 +14,7 @@ function timetableResponse_(p) {
 function readTimetableSheet_(tab, range) {
   if (TIMETABLE_TABS_.indexOf(tab) < 0) throw new Error('タブの名前が違います');
   if (range && !/^[A-Z]{1,2}\d{1,4}:[A-Z]{1,2}\d{1,4}$/.test(range)) throw new Error('範囲の形式が違います');
-  const id = PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID');
-  if (!id) throw new Error('時間割のシートが未設定です(スクリプトプロパティ TIMETABLE_SHEET_ID)');
-  const sheet = SpreadsheetApp.openById(id).getSheetByName(tab);
-  if (!sheet) throw new Error('タブが見つかりません: ' + tab);
-  return (range ? sheet.getRange(range) : sheet.getDataRange()).getDisplayValues();
+  return writerCall_('read', { tab, range }).values; // シートは書き込み用の GAS(ボットの持ち物)が読む
 }
 
 // 授業表の位置。src/data/timetableLayout.json と同じ値(変えたら両方直す)
@@ -51,16 +47,4 @@ function initBase_(p) {
   const block = JSON.parse(p.candidate);
   if (!Array.isArray(block) || block.length !== 8 || block.some((r) => !Array.isArray(r) || r.length !== 7)) throw new Error('表の形が違います');
   return writerCall_('initBase', { range: blockRangeOfKey_(key), block }); // 空かどうかは書き込み専用の GAS が確かめる
-}
-
-// 権限の承認用のページ。本人のブラウザで開くと、シートを開く処理が走り、足りない権限は Google が承認の画面で求める
-function authPageResponse_() {
-  let msg;
-  try {
-    SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID')).getName();
-    msg = '権限を確認しました。アプリに戻って、再読み込みしてください。';
-  } catch (err) {
-    msg = '権限を承認できませんでした: ' + String(err.message || err);
-  }
-  return ContentService.createTextOutput('<!doctype html><meta charset="utf-8"><p>' + msg + '</p>').setMimeType(ContentService.MimeType.HTML);
 }
