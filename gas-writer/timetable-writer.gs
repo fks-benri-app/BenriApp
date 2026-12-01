@@ -81,7 +81,7 @@ function proposeWrite_(a) {
   const sheet = ssOf_().getSheetByName('臨時版');
   const rows = sheet.getDataRange().getValues().slice(1).filter((r) => r[0] === a.date && r[1] === a.key);
   if (rows.some((r) => r[2] && JSON.stringify(JSON.parse(r[2])) === a.candidate)) return { added: false };
-  if (!base && rows.length >= WRITE_MAX_CANDIDATES_) throw new Error('この変更の案は3つまでです');
+  if (rows.length >= WRITE_MAX_CANDIDATES_) throw new Error('この変更の案は3つまでです');
   sheet.appendRow([a.date, a.key, a.candidate, 0, false]); // D: 件数、E: 確定
   return { added: true };
 }
