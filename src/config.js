@@ -21,14 +21,6 @@ export function buildGasLoginUrl() {
   );
 }
 
-// 時間割のシートの権限を承認させる(GAS の ?action=auth を、本人のブラウザで開く)
-export function buildGasAuthUrl() {
-  return (
-    'https://accounts.google.com/AccountChooser?continue=' +
-    encodeURIComponent(CONFIG.GAS_URL + '?action=auth')
-  );
-}
-
 // ここで必ず export const firebaseConfig としてエクスポートします
 export const firebaseConfig = {
   apiKey: "AIzaSyB6FxgxqrCvcGQavTVJ05PIDN4wqXXWv18",
