@@ -227,6 +227,8 @@ function markClaimSent_(postKey, notifiedIds) {
 
 // 複数の生徒の users/{ID}/announcements/{docId} にまとめて保存(saveAnnouncement_ と同じ項目)。
 // 書けた生徒の ID だけを返す。opts(移行用): read=既読で書く、reminded=リマインド済みで書く、createOnly=既にあれば書かない。
+const RTDB_URL_ = 'https://fks-benri-application-default-rtdb.asia-southeast1.firebasedatabase.app';
+
 function saveAnnouncementsFor_(ids, docId, rec, opts) {
   opts = opts || {};
   if (ids.length === 0) return [];
@@ -270,7 +272,28 @@ function saveAnnouncementsFor_(ids, docId, rec, opts) {
     if (r.getResponseCode() < 300) ok.push(ids[i]);
     else console.error('お知らせの保存失敗(' + ids[i] + '): ' + r.getContentText());
   });
+  rtdbSetSeq_(ok, Date.now());
   return ok;
+}
+
+// 生徒ごとの「最後に変わった時刻」を Realtime Database に置く。アプリは、これが変わったときだけ Firestore を読む
+function rtdbSetSeq_(ids, value) {
+  if (ids.length === 0) return;
+  try {
+    const token = getServiceToken_('RTDB_TOKEN', 'https://www.googleapis.com/auth/firebase.database');
+    UrlFetchApp.fetchAll(ids.map(function (id) {
+      return {
+        url: RTDB_URL_ + '/seq/' + encodeURIComponent(id) + '.json',
+        method: 'put',
+        contentType: 'application/json',
+        headers: { Authorization: 'Bearer ' + token },
+        payload: JSON.stringify(value),
+        muteHttpExceptions: true,
+      };
+    }));
+  } catch (e) {
+    console.error('最後の時刻の保存に失敗: ' + e); // 失敗しても保存は済んでいる(アプリは保険の時間で読み直す)
+  }
 }
 
 // 通知の文面(notifyFresh_ と同じ)

@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "seq": {
+      "$studentId": {
+        ".read": "auth != null && auth.uid == $studentId",
+        ".write": false
+      }
+    }
+  }
+}

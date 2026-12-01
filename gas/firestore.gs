@@ -8,8 +8,13 @@
 const FIRESTORE_PROJECT_ID = 'fks-benri-application';
 
 function getFirestoreToken_() {
+  return getServiceToken_('FS_TOKEN', 'https://www.googleapis.com/auth/datastore');
+}
+
+// サービスアカウントのアクセストークン(scope ごとに、キャッシュの名前を分ける)
+function getServiceToken_(cacheName, scope) {
   const cache = CacheService.getScriptCache();
-  const cached = cache.get('FS_TOKEN');
+  const cached = cache.get(cacheName);
   if (cached) return cached;
 
   const sa = JSON.parse(
@@ -22,7 +27,7 @@ function getFirestoreToken_() {
     '.' +
     enc({
       iss: sa.client_email,
-      scope: 'https://www.googleapis.com/auth/datastore',
+      scope: scope,
       aud: 'https://oauth2.googleapis.com/token',
       iat: now,
       exp: now + 3600,
@@ -40,8 +45,8 @@ function getFirestoreToken_() {
     muteHttpExceptions: true,
   });
   const json = JSON.parse(res.getContentText());
-  if (!json.access_token) throw new Error('Firestoreトークン取得失敗: ' + res.getContentText());
-  cache.put('FS_TOKEN', json.access_token, 3000); // 有効期限3600秒より短く
+  if (!json.access_token) throw new Error('トークン取得失敗(' + cacheName + '): ' + res.getContentText());
+  cache.put(cacheName, json.access_token, 3000); // 有効期限3600秒より短く
   return json.access_token;
 }
 

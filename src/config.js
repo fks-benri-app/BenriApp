@@ -26,6 +26,7 @@ export const firebaseConfig = {
   apiKey: "AIzaSyB6FxgxqrCvcGQavTVJ05PIDN4wqXXWv18",
   authDomain: "fks-benri-application.firebaseapp.com",
   projectId: "fks-benri-application",
+  databaseURL: "https://fks-benri-application-default-rtdb.asia-southeast1.firebasedatabase.app",
   storageBucket: "fks-benri-application.firebasestorage.app",
   messagingSenderId: "468419846692",
   appId: "1:468419846692:web:7cadd33d2f98268cceeeb1",

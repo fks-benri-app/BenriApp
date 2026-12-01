@@ -83,3 +83,10 @@ Realtime Database の転送量: 2KB × 800 人 × 50 回 = 約 80MB/日(約 2.4G
 ## 2026-11-26 の計画(参考: 方針 A)
 
 生徒ごとの `users/{ID}/announcements` を読む方式。書き込みは、投稿 × 人数で増える(fan-out)。今も、既読の印とリマインドの一部がこの方式を使っている。移行は、「次の作業」の 5 を参照(CLAUDE.md)。
+
+## 実装メモ(2026-12-02): 生徒ごとの「最後に変わった時刻」(Realtime Database)
+
+- 場所: `seq/{生徒ID}` に、最後に変わった時刻(ミリ秒)を1つ置く。GAS が `saveAnnouncementsFor_` で書いたあとに更新する(`rtdbSetSeq_`)。
+- ルール: `database.rules.json`(本人だけ読める。書き込みは GAS だけ。Firebase コンソールに貼る)。
+- アプリ: `src/lib/data/seq.js` で見る。変わっていなければ、端末の保存をそのまま出し、Firestore を読まない。変わったときだけ、Firestore の購読を始める。覚えた時刻から6時間を過ぎたら、変わっていなくても読み直す(保険)。
+- 授業ごとの投稿は、今は読まない(`USE_COURSE_POSTS = false`)。そのため、計画の「授業ごとの番号」は「生徒ごとの時刻」に置き換えた。
