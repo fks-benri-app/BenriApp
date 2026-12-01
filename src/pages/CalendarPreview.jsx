@@ -1,0 +1,710 @@
+// カレンダー画面(試作): 自分の学年・講座(組)の授業表を表示する。まだ無いときは、画像・手入力・撮影から作る。
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import BottomNav from '../components/BottomNav';
+import { TitleHeader } from '../components/ClassBackdrop';
+import { useIdentity } from '../auth/identity';
+import { useProfile } from '../lib/profile/profile';
+import { recognizeWithPaddle } from '../lib/timetable/paddleOcr';
+import { buildGridByLabels } from '../lib/timetable/timetableGrid';
+import { WEEKDAYS, PERIODS, timetableKeyOf, loadTimetable, saveTimetable, clearTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue } from '../lib/timetable/ownTimetable';
+import { t } from '../lib/ui/text';
+import { useFontSize } from '../lib/ui/fontSize';
+import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
+import timeTemplates from '../data/timeTemplates.json';
+import { THEMES } from '../lib/ui/themes';
+import { fetchTimetableSheets, blockFromTable, initBaseTimetable } from '../lib/timetable/timetableSheet';
+import { annualNoteOf, resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
+import { peekLive, rememberValue } from '../lib/data/liveStore';
+import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
+import bellIcon from '../assets/images/icons/bell.svg';
+import Icon from '../components/Icon';
+import ModalDialog, { DialogButton } from '../components/ModalDialog';
+
+const COLUMNS = WEEKDAYS; // 土曜は表示しない(特曜日は、運営のスプレッドシートで決めて、後から「特」の列として出す)
+const LONG_PRESS_MS = 500; // カードを長押ししたら、授業名を直せる
+const TEMPLATE = timeTemplates.templates[timeTemplates.default]; // 時程(仮。運営が番号で管理する予定)
+const rangeOf = (p) => {
+  const x = TEMPLATE.periods.find((y) => y.period === p);
+  return x ? `${x.start}〜${x.end}` : '';
+};
+// 表示している曜日の、今週の日付(月〜金)
+const dateOf = (wd) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + WEEKDAYS.indexOf(wd)); return d; };
+// 臨時版の案の中身を、読める文字にする
+const describeChange = (json) => {
+  try {
+    const c = JSON.parse(json);
+    const parts = (c.periods || []).map((x) => `${x.period}限 ${x.title}`);
+    (c.swap || []).forEach(([a, b]) => parts.push(`${a.date} ${a.period}限 ⇄ ${b.date} ${b.period}限`));
+    return parts.join(' / ') || '(内容なし)';
+  } catch (e) {
+    return '(読めない案)';
+  }
+};
+const sheetCacheKey = (k) => 'timetableSheet:' + k;
+
+const HEADER_BUTTON = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '1.571em', height: '1.571em', padding: 0, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-strong)' }; // 右上の操作(大きさをそろえる)
+const isConfirmed = (r) => String(r[4]).toLowerCase() === 'true';
+const hasBlock = (base) => Boolean(base) && base.slice(1).some((r) => r.slice(1).some((c) => c));
+const BANNER_STYLE = { display: 'flex', alignItems: 'center', gap: '0.8em', flexWrap: 'wrap', padding: '0.8em 1em', background: 'var(--warn-bg)', borderRadius: '0.6em', color: 'var(--warn-fg)', fontSize: '0.9em', lineHeight: '1.5em' };
+
+const SP = { xs: 4, sm: 8, md: 12, base: 16, xl: 24 }; // Apple のスペーシング(px)
+const RADIUS = { lg: 14, xl: 20, pill: 999 }; // Apple の角丸(px)。カードは lg、大きな面は xl
+const ACCENT = '#0066cc'; // Apple の Action Blue。使うのは、選んだ曜日のタブだけ
+const nowCircleStyle = { display: 'inline-flex', flexShrink: 0, alignItems: 'center', justifyContent: 'center', width: '2.3em', height: '2.3em', borderRadius: '50%', border: 'none', boxSizing: 'border-box', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600 }; // 今の時限の丸(ライトは黒丸に白文字、ダークは反転)
+
+const minutesOf = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+// 今の時刻が入る限を、この日の時程テンプレート(items)から決める
+const periodAt = (items, date) => {
+  const m = date.getHours() * 60 + date.getMinutes();
+  return items?.find((x) => x.start && m >= minutesOf(x.start) && m <= minutesOf(x.end))?.period ?? null;
+};
+
+const rootStyle = {
+  position: 'fixed',
+  inset: 0,
+  margin: 0,
+  padding: 0,
+  background: 'var(--surface)',
+  boxSizing: 'border-box',
+  overflow: 'hidden',
+  display: 'flex',
+  flexDirection: 'column',
+};
+
+const cellStyle = {
+  position: 'relative',
+  borderRadius: RADIUS.lg,
+  display: 'flex',
+  flexDirection: 'column',
+  justifyContent: 'center', // 授業名と補足を近くに置き、1限ぶんを短く読める高さにする
+  gap: `${SP.xs}px`,
+  background: 'var(--surface-2, var(--surface))',
+  outline: '1px var(--line) solid',
+  outlineOffset: '-1px',
+  boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+  minWidth: 0,
+  overflow: 'hidden',
+  padding: `${SP.md}px ${SP.base}px`,
+  boxSizing: 'border-box',
+  textAlign: 'left',
+  minHeight: '3.6em',
+  fontSize: '1em',
+  color: 'var(--text-strong)',
+  lineHeight: 1.25,
+  border: 'none',
+  WebkitTouchCallout: 'none', // 長押しで、メニューや文字選択を出さない
+  userSelect: 'none',
+};
+
+// 空き枠は破線にして、授業のある枠と一目で分ける。時間だけは残し、1日の流れを追えるようにする
+const emptyCellStyle = { ...cellStyle, background: 'none', outline: '1px dashed var(--line)', boxShadow: 'none', color: 'var(--text-muted)' };
+
+// 今の時限は、色だけに頼らず太い枠と影でも示す
+const nowCellStyle = { outline: `2px solid ${ACCENT}`, outlineOffset: '-2px', boxShadow: '0 4px 14px rgba(0, 102, 204, 0.18)' };
+const nowChipStyle = { flexShrink: 0, padding: '0.15em 0.55em', borderRadius: RADIUS.pill, background: ACCENT, color: '#fff', fontSize: '0.72em', fontWeight: 700, lineHeight: 1.4 };
+
+const nameStyle = {
+  fontSize: '1.15em',
+  fontWeight: 700,
+  lineHeight: 1.2,
+  letterSpacing: '-0.01em',
+  overflowWrap: 'anywhere',
+};
+
+const bottomRowStyle = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: `${SP.sm}px`, minWidth: 0 };
+const roomStyle = { fontSize: '0.9em', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+const timeStyle = { fontSize: '0.85em', fontWeight: 400, opacity: 0.75, marginLeft: 'auto', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
+const emptyLabelStyle = { fontSize: '0.9em', fontWeight: 600 };
+
+const dayTabStyle = {
+  flex: 1,
+  minHeight: '52px', // 指で押せる大きさ(Apple の基準)。曜日と日付の2段を入れる
+  padding: `${SP.xs}px 0`,
+  border: 'none',
+  borderRadius: RADIUS.lg,
+  background: 'none',
+  color: 'var(--text-body)',
+  fontFamily: 'inherit',
+  fontSize: '1em',
+  fontWeight: 600,
+  cursor: 'pointer',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '1px',
+  lineHeight: 1.15,
+};
+const dayTabDateStyle = { fontSize: '0.78em', fontWeight: 500, opacity: 0.75, fontVariantNumeric: 'tabular-nums' };
+const todayDotStyle = { width: '5px', height: '5px', borderRadius: '50%', background: 'currentColor', opacity: 0.8 }; // 今日の目印(色だけに頼らない)
+const NOTE_STYLE = { marginTop: `${SP.md}px`, padding: `${SP.base}px`, borderRadius: `${RADIUS.xl}px`, background: 'var(--surface-2, var(--surface))', outline: '1px var(--line) solid', outlineOffset: '-1px', borderLeft: `4px solid ${ACCENT}`, color: 'var(--text-strong)', fontWeight: 600, lineHeight: 1.5 }; // 年間予定表の予定のカード
+const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: '#fff', boxShadow: '0 2px 8px rgba(0, 102, 204, 0.25)' };
+const dayTabTodayStyle = { ...dayTabStyle, background: 'var(--line)', color: 'var(--text-strong)' }; // 今日の曜日(選ばれていないとき灰色)
+
+const labelStyle = {
+  color: 'var(--text-muted)',
+  fontSize: '0.857em',
+  fontWeight: 600,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '2px',
+};
+const periodTimeStyle = { fontSize: '0.82em', fontWeight: 500, opacity: 0.8, fontVariantNumeric: 'tabular-nums' };
+const summaryStyle = { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 };
+const summaryTitleStyle = { color: 'var(--text-strong)', fontSize: '1.05em', fontWeight: 700, lineHeight: 1.3 };
+const summarySubStyle = { color: 'var(--text-muted)', fontSize: '0.82em', lineHeight: 1.4 };
+
+const selectStyle = {
+  font: 'inherit',
+  fontSize: '0.857em',
+  padding: '0.429em 0.857em',
+  borderRadius: '999px',
+  border: '1px var(--line) solid',
+  background: 'var(--surface)',
+  color: 'var(--text-strong)',
+};
+
+const hintStyle = { color: 'var(--text-faint)', fontSize: '0.786em', margin: 0, textAlign: 'center' };
+
+const buttonStyle = {
+  padding: '0.857em 1.143em',
+  minHeight: '48px',
+  borderRadius: '999px',
+  border: '1px var(--line) solid',
+  background: 'var(--surface)',
+  color: 'var(--text-strong)',
+  font: 'inherit',
+  fontWeight: 600,
+  cursor: 'pointer',
+  width: '100%',
+  maxWidth: '20em',
+};
+const primaryButtonStyle = { ...buttonStyle, border: 'none', background: ACCENT, color: '#fff', boxShadow: '0 2px 8px rgba(0, 102, 204, 0.25)' };
+
+// 読み取り中の処理を、画面の外で持つ(ページを離れて戻っても、読み取りの結果を受け取れるように)
+const readingByKey = new Map(); // 授業表の鍵 → 読み取りの処理
+
+// 写真を読んで、表にして、保存する。保存できたかを返す
+async function readPhoto(file, key, onStatus) {
+  const items = await recognizeWithPaddle(file, { fine: true }, onStatus);
+  const grid = buildGridByLabels(items, subjectsFor(key));
+  if (!grid) throw new Error(t('calendar.noHeading'));
+  const next = tableFromOcr(grid);
+  return { next, saved: saveTimetable(key, next) };
+}
+
+export default function Calendar() {
+  const navigate = useNavigate();
+  const fontPx = useFontSize(); // 設定画面の文字の大きさ
+  const [now, setNow] = useState(() => new Date());
+  const todayIdx = now.getDay() - 1; // 月=0 … 金=4(土・日は -1 以上にならず、どこも光らない)
+  const { identity } = useIdentity();
+  const studentId = identity?.id;
+  const profile = useProfile(studentId);
+  const key = studentId ? timetableKeyOf(studentId, profile.courseLetter) : null;
+  // 前に読んだシートを端末に残し、次はそれを先に出す(読み込みが終わったら差し替える)
+  const [sheetLoad, setSheetLoad] = useState(() => (key && peekLive(sheetCacheKey(key)) ? 'ready' : 'loading')); // 'loading' | 'ready' | 'failed'(失敗したら、端末の表を使う)
+  const [sheet, setSheet] = useState(() => (key ? peekLive(sheetCacheKey(key)) : null));
+  const [tick, setTick] = useState(0); // 再読み込み
+  const [choiceOpen, setChoiceOpen] = useState(false);
+  const [editDraft, setEditDraft] = useState(null); // 修正の下書き(決定版の表のコピー)。null なら閉じている
+  const [editCol, setEditCol] = useState(1); // 編集中の曜日の列
+  const [editMenu, setEditMenu] = useState(false); // 鉛筆を押したときの「編集しますか？」
+  useEffect(() => {
+    if (!key) return undefined;
+    let alive = true;
+    const cached = peekLive(sheetCacheKey(key));
+    if (cached) { setSheet(cached); setSheetLoad('ready'); }
+    fetchTimetableSheets(key)
+      .then(([base, annual, special, tpl, temp]) => {
+        if (!alive) return;
+        const next = { base, annual, special, templates: parseTemplates(tpl), temp: temp.slice(1).filter((r) => r[1] === key) };
+        rememberValue(sheetCacheKey(key), next);
+        setSheet(next);
+        setSheetLoad('ready');
+      })
+      .catch(() => { if (alive && !cached) setSheetLoad('failed'); });
+    return () => { alive = false; };
+  }, [key, tick]);
+
+  const [table, setTable] = useState(() => (key ? loadTimetable(key) : null)); // 最初から読み、入口の画面が一瞬出ないように
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [editing, setEditing] = useState(null); // { day, period, value }
+  const [day, setDay] = useState(() => COLUMNS[todayIdx] || '月'); // 表示している曜日(タブで切り替え)
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  const uploadRef = useRef(null);
+  const cameraRef = useRef(null);
+  const pressTimer = useRef(null);
+
+  // 前の画面で始めた読み取りが続いていれば、その結果が出るまで待つ
+  useEffect(() => {
+    setTable(key ? loadTimetable(key) : null);
+    const reading = key && readingByKey.get(key);
+    if (!reading) return;
+    setBusy(true);
+    setStatus(t('calendar.reading'));
+    const done = () => {
+      setBusy(false);
+      setStatus('');
+      setTable(loadTimetable(key));
+    };
+    reading.then(done, done);
+  }, [key]);
+
+  function onSelectTab(id) {
+    if (id === 'home') navigate('/');
+    else if (id === 'class') navigate('/class');
+    else if (id === 'settings') navigate('/settings');
+    // カレンダーは今いる画面
+  }
+
+  // 決定版の表がまだ空なら、今の表を決定版に書く(クラスの初回。GAS が空かを確かめる)
+  function writeFirstBase(next) {
+    if (hasBlock(sheet?.base) || !hasBlock(blockFromTable(next))) return;
+    // 保存できたら、読み直しを待たずに表を出す(読み直しは後から合わせる)
+    initBaseTimetable(key, next).then(() => { setSheet((s) => (s ? { ...s, base: blockFromTable(next) } : s)); }, (e) => setError(e.message));
+  }
+
+  function commit(next) {
+    setTable(next);
+    if (!saveTimetable(key, next)) setError(t('calendar.saveFailed'));
+    writeFirstBase(next);
+  }
+
+  async function onPick(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = ''; // 同じ写真を続けて選べるように空にする
+    if (!file || !key) return;
+    setBusy(true);
+    setError('');
+    setStatus(t('calendar.reading'));
+    const reading = readPhoto(file, key, setStatus).finally(() => readingByKey.delete(key));
+    readingByKey.set(key, reading);
+    try {
+      const { next, saved } = await reading;
+      setTable(next);
+      if (!saved) setError(t('calendar.saveFailed'));
+      writeFirstBase(next);
+    } catch (err) {
+      setError(err?.message || t('calendar.readFailed'));
+    } finally {
+      setBusy(false);
+      setStatus('');
+    }
+  }
+
+  function startEdit(day, period) {
+    setEditing({ day, period, value: cellValue(table?.[day]?.[period]).name });
+  }
+
+  function finishEdit() {
+    if (!editing) return;
+    const { day, period, value } = editing;
+    setEditing(null);
+    const text = value.trim();
+    const old = cellValue(table?.[day]?.[period]);
+    if (text === old.name) return;
+    const next = { ...table, [day]: { ...table[day], [period]: { name: text, room: old.room } } };
+    commit(next);
+  }
+
+  // カードの長押しで、授業名を直す(タップでは何もしない)
+  const cancelPress = () => clearTimeout(pressTimer.current);
+  function pressProps(day, period) {
+    return {
+      onPointerDown: () => {
+        cancelPress();
+        pressTimer.current = setTimeout(() => startEdit(day, period), LONG_PRESS_MS);
+      },
+      onPointerUp: cancelPress,
+      onPointerLeave: cancelPress,
+      onPointerMove: cancelPress,
+      onPointerCancel: cancelPress,
+      onContextMenu: (e) => e.preventDefault(),
+    };
+  }
+
+  // 学年・講座(組)がわからないときは、案内だけ出す
+  if (!key) {
+    return (
+      <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
+        <TitleHeader title={t('calendar.title')} />
+        <main style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.143em', boxSizing: 'border-box' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{t('calendar.unavailable')}</p>
+        </main>
+        <BottomNav active="calendar" onSelect={onSelectTab} />
+      </div>
+    );
+  }
+
+  // 授業表がまだ無いとき: 3つの入口だけを出す
+  if (!table && sheetLoad === 'loading') {
+    return (
+      <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
+        <TitleHeader title={t('calendar.title')} />
+        <main style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{t('calendar.reading')}</p>
+        </main>
+        <BottomNav active="calendar" onSelect={onSelectTab} />
+      </div>
+    );
+  }
+
+  if (!table && (sheetLoad !== 'ready' || !hasBlock(sheet?.base))) {
+    return (
+      <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
+        <TitleHeader title={t('calendar.title')} />
+        <main style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.857em', padding: '1.143em', boxSizing: 'border-box' }}>
+          {sheetLoad === 'ready' && <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center' }}>{t('calendar.noTableYet')}</p>}
+          <button type="button" style={primaryButtonStyle} disabled={busy} onClick={() => uploadRef.current?.click()}>{t('calendar.upload')}</button>
+          <button type="button" style={buttonStyle} disabled={busy} onClick={() => { setError(''); commit(emptyTable()); }}>{t('calendar.manual')}</button>
+          <button type="button" style={buttonStyle} disabled={busy} onClick={() => cameraRef.current?.click()}>{t('calendar.camera')}</button>
+          <input ref={uploadRef} type="file" accept="image/*,application/pdf" onChange={onPick} style={{ display: 'none' }} />
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={onPick} style={{ display: 'none' }} />
+          {status && <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{status}</p>}
+          {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{error}</p>}
+          <p style={{ color: 'var(--text-faint)', fontSize: '0.786em', margin: 0, textAlign: 'center' }}>{t('calendar.localNote')}</p>
+        </main>
+        <BottomNav active="calendar" onSelect={onSelectTab} />
+      </div>
+    );
+  }
+
+  // 決定版の読み込みができたら、その日の時間割(年間予定表→特曜日→決定版)を使う
+  const dayDate = dateOf(day);
+  const note = sheetLoad === 'ready' && sheet ? annualNoteOf(sheet.annual, dayDate) : ''; // 年間予定表の予定(B列)
+  const temp = sheet?.temp || [];
+  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })) }) : null;
+  const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
+  const classCount = PERIODS.filter((p) => (items ? items.find((x) => x.period === p)?.name : cellValue(table?.[day]?.[p]).name)).length; // 見出しの要約用(表示だけ)
+  // この日の案。確定したものが無く、案が2つ以上あるときだけ「更新しますか？」を出す
+  const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r));
+  const dayDecided = temp.some((r) => isConfirmed(r) && sameMd(r[0], dayDate));
+  // 送った後の表示は、待たずに先に変える。返った件数と確定で、臨時版の表の写しだけを直す(全体の読み直しはしない)
+  const putTemp = (temp) => { const next = { ...sheet, temp }; rememberValue(sheetCacheKey(key), next); setSheet(next); };
+  async function choose(r) {
+    setChoiceOpen(false);
+    try {
+      const res = await voteTimetable({ date: r[0], key, candidate: JSON.parse(r[2]) });
+      putTemp((sheet.temp || []).map((x) => {
+        if (x[0] !== r[0] || x[1] !== key || !x[2]) return x;
+        const c = JSON.stringify(JSON.parse(x[2]));
+        return [x[0], x[1], x[2], res.counts?.[c] || 0, res.confirmed === c];
+      }));
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  // 今の授業表を消して、入口の画面(画像・手入力)からやり直す
+  const redo = () => {
+    if (!window.confirm(t('calendar.resetConfirm'))) return;
+    clearTimetable(key);
+    setTable(null);
+    setEditDraft(null);
+  };
+
+  // 修正: 決定版の表を下書きに写し、直した表を提案版に出す(同じ案は GAS でまとめる)
+  const openEdit = () => {
+    if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
+    setEditMenu(true);
+  };
+  const startFix = () => {
+    setEditMenu(false);
+    setEditDraft(sheet.base.map((r) => [...r]));
+    setEditCol(1);
+  };
+  const submitEdit = async () => {
+    const draft = editDraft;
+    setEditDraft(null);
+    try {
+      await proposeTimetable({ date: 'base', key, candidate: draft });
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+  // 授業交換: 月〜金の5×7を並べ、長押しで授業を持ち上げて、入れ替えたい枠で離す。入れ替えは臨時版の案(swap)として出す
+  const [swap, setSwap] = useState(null); // { names: 7行×5列, orig, pairs: [[a, b]], drag: 持ち上げている授業 }
+  const pressRef = useRef(null);
+  const mdOfDate = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+  const startSwap = () => {
+    if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
+    setEditMenu(false);
+    const temporary = temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] }));
+    const days = WEEKDAYS.map((w) => resolveDay({ date: dateOf(w), key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary }));
+    const names = PERIODS.map((p) => WEEKDAYS.map((_, di) => days[di].find((x) => x.period === p)?.name || ''));
+    setSwap({ names, orig: names, pairs: [], drag: null });
+  };
+  const pressStart = (e, p, di) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rec = { x: e.clientX, y: e.clientY };
+    rec.timer = setTimeout(() => setSwap((s) => ({ ...s, drag: { from: { p, di }, name: s.names[p - 1][di], x: rec.x, y: rec.y } })), 350);
+    pressRef.current = rec;
+  };
+  const pressMove = (e) => {
+    const rec = pressRef.current;
+    if (!rec) return;
+    if (swap?.drag) { setSwap((s) => ({ ...s, drag: { ...s.drag, x: e.clientX, y: e.clientY } })); return; }
+    if (Math.hypot(e.clientX - rec.x, e.clientY - rec.y) > 8) { clearTimeout(rec.timer); pressRef.current = null; } // 動かしたら、ただのスクロール
+  };
+  const pressEnd = (e) => {
+    clearTimeout(pressRef.current?.timer);
+    pressRef.current = null;
+    if (!swap?.drag) return;
+    const from = swap.drag.from;
+    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-cell]');
+    const [p2, di2] = hit ? hit.dataset.cell.split('-').map(Number) : [];
+    if (hit && (p2 !== from.p || di2 !== from.di)) {
+      setSwap((s) => {
+        const names = s.names.map((row) => [...row]);
+        [names[from.p - 1][from.di], names[p2 - 1][di2]] = [names[p2 - 1][di2], names[from.p - 1][from.di]];
+        const pair = [{ date: mdOfDate(dateOf(WEEKDAYS[from.di])), period: from.p }, { date: mdOfDate(dateOf(WEEKDAYS[di2])), period: p2 }];
+        return { ...s, names, pairs: [...s.pairs, pair], drag: null };
+      });
+      return;
+    }
+    setSwap((s) => ({ ...s, drag: null }));
+  };
+  // shortcut: 入れ替えは、出した時点の表の順に、resolveDay が元の表から当てる(入れ替えが連なるとずれることがある)
+  const submitSwap = async () => {
+    if (!swap?.pairs.length) return;
+    const candidate = { swap: swap.pairs };
+    const date = swap.pairs[0][0].date;
+    setSwap(null);
+    try {
+      await proposeTimetable({ date, key, candidate });
+      putTemp([...(sheet.temp || []), [date, key, JSON.stringify(candidate), 0, false]]);
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+  const setCell = (p, value) => setEditDraft((d) => d.map((row, i) => (i === p ? row.map((c, j) => (j === editCol ? value : c)) : row)));
+
+  return (
+    <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
+      <TitleHeader
+        title={t('calendar.title')}
+        right={(
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
+            <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
+              <Icon name="refresh" size="1.95em" strokeWidth={1.74} />
+            </button>
+            <button type="button" aria-label={t('calendar.edit')} onClick={openEdit} style={HEADER_BUTTON}>
+              <Icon name="edit" size="1.95em" strokeWidth={1.74} />
+            </button>
+            <span style={HEADER_BUTTON}>
+              <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
+            </span>
+          </div>
+        )}
+      />
+
+      <main
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto', // 小さい画面や大きな文字設定では、切らずにスクロールできるようにする
+          WebkitOverflowScrolling: 'touch',
+          padding: '0.857em 0 1.143em',
+          paddingLeft: `max(${SP.base}px, env(safe-area-inset-left, 0px))`,
+          paddingRight: `max(${SP.base}px, env(safe-area-inset-right, 0px))`,
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.857em',
+        }}
+      >
+        {/* 見出し: 選んだ日の日付と授業数。表示の切り替え(今は授業表だけ。年間行事表と月のカレンダーは準備中)は右に置く */}
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: `${SP.md}px`, flexShrink: 0 }}>
+          <div style={summaryStyle}>
+            <span style={summaryTitleStyle}>{`${dayDate.getMonth() + 1}月${dayDate.getDate()}日（${day}）`}</span>
+            <span style={summarySubStyle}>{nowPeriod ? `授業 ${classCount}件 ・ ${nowPeriod}限の時間です` : `授業 ${classCount}件`}</span>
+          </div>
+          <select aria-label={t('calendar.viewLabel')} defaultValue="timetable" style={{ ...selectStyle, flexShrink: 0 }}>
+            <option value="year" disabled>{t('calendar.viewYear')}</option>
+            <option value="month" disabled>{t('calendar.viewMonth')}</option>
+            <option value="timetable">{t('calendar.viewTimetable')}</option>
+          </select>
+        </div>
+
+        {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0 }}>{error}</p>}
+
+        {dayCands.length >= 2 && !dayDecided && (
+          <div style={BANNER_STYLE}>
+            <span style={{ flex: 1, minWidth: 0 }}>{t('calendar.choiceBanner')}</span>
+            <button type="button" onClick={() => setChoiceOpen(true)} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.choiceButton')}</button>
+          </div>
+        )}
+
+        {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
+        <div style={{ flexShrink: 0, background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
+          <div role="tablist" aria-label="曜日" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
+            {COLUMNS.map((w) => {
+              const d = dateOf(w);
+              const isToday = w === COLUMNS[todayIdx];
+              return (
+                <button key={w} type="button" role="tab" aria-selected={w === day} aria-current={isToday ? 'date' : undefined} aria-label={`${w}曜 ${d.getMonth() + 1}月${d.getDate()}日`} onClick={() => setDay(w)} style={w === day ? dayTabSelectedStyle : isToday ? dayTabTodayStyle : dayTabStyle}>
+                  <span>{w}</span>
+                  <span style={dayTabDateStyle}>{d.getDate()}</span>
+                  {isToday && <span aria-hidden style={todayDotStyle} />}
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ borderTop: '1px solid var(--line)', paddingTop: `${SP.sm}px` }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '3.4em 1fr', columnGap: `${SP.sm}px`, rowGap: `${SP.sm}px` }}>
+            {PERIODS.map((p) => {
+              const w = day;
+              const item = items?.find((x) => x.period === p);
+              const { name, room } = items ? { name: item?.name || '', room: '' } : cellValue(table?.[w]?.[p]);
+              const theme = item?.color ? THEMES[item.color] : name ? courseThemeOrNull(name) : null; // 授業ごとの色(courseThemes.json、年間予定表の色)
+              const isEditing = editing && editing.day === w && editing.period === p;
+              const range = items ? (item?.start ? `${item.start}〜${item.end}` : '') : rangeOf(p);
+              const startTime = range.split('〜')[0] || '';
+              const base = theme ? { ...cellStyle, background: shaded(theme.gradient), color: theme.textColor } : name ? cellStyle : emptyCellStyle;
+              const hidden = p === 7 && !name; // 7限がない日は、行の中身を隠し、場所だけ空ける
+              return (
+                <React.Fragment key={p}>
+                  <div style={{ ...labelStyle, boxSizing: 'border-box', lineHeight: 1.2, visibility: hidden ? 'hidden' : 'visible' }}>
+                    <span style={p === nowPeriod ? nowCircleStyle : undefined}>{p}限</span>
+                    {startTime && <span style={periodTimeStyle}>{startTime}</span>}
+                  </div>
+                  {isEditing ? (
+                    <input
+                      autoFocus
+                      value={editing.value}
+                      onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+                      onBlur={finishEdit}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                      style={{ ...cellStyle, font: 'inherit', fontSize: '1em', padding: `${SP.base}px`, minWidth: 0, flex: 1 }}
+                    />
+                  ) : (
+                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限${name ? ` ${name}` : ' 空き'}${p === nowPeriod ? ' 今の時間' : ''}`} {...(items ? {} : { ...pressProps(w, p), onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startEdit(w, p); } } })} style={{ ...base, ...(p === nowPeriod ? nowCellStyle : {}), visibility: hidden ? 'hidden' : 'visible' }}>
+                      {name ? (
+                        <>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: `${SP.sm}px`, minWidth: 0 }}>
+                            <span style={nameStyle}>{name}</span>
+                            {p === nowPeriod && <span style={nowChipStyle}>今</span>}
+                          </span>
+                          {(room || range) && (
+                            <div style={bottomRowStyle}>
+                              <span style={roomStyle}>{room}</span>
+                              <span style={timeStyle}>{range}</span>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div style={bottomRowStyle}>
+                          <span style={emptyLabelStyle}>空き</span>
+                          <span style={timeStyle}>{range}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+          </div>
+          {!items && <p style={{ ...hintStyle, marginTop: `${SP.md}px` }}>授業名は長押しで直せます</p>}
+        </div>
+        {note && <div style={NOTE_STYLE}>{note}</div>}
+      </main>
+
+      {choiceOpen && (
+        <ModalDialog zIndex={70} onClose={() => setChoiceOpen(false)} title={t('calendar.choiceTitle')}
+          actions={<DialogButton onClick={() => setChoiceOpen(false)}>{t('calendar.choiceClose')}</DialogButton>}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
+            {dayCands.map((r) => (
+              <button key={r[2]} type="button" onClick={() => choose(r)} style={{ textAlign: 'left', padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', outline: '1px var(--line) solid', outlineOffset: '-1px', color: 'var(--text-strong)', fontFamily: 'inherit', cursor: 'pointer' }}>
+                <div style={{ fontWeight: 600 }}>{describeChange(r[2])}</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.choiceCount').replace('{n}', r[3] || 0)}</div>
+              </button>
+            ))}
+          </div>
+        </ModalDialog>
+      )}
+
+      {editMenu && (
+        <ModalDialog zIndex={70} onClose={() => setEditMenu(false)} title={t('calendar.editChoiceTitle')}
+          actions={<DialogButton onClick={() => setEditMenu(false)}>{t('calendar.choiceClose')}</DialogButton>}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
+            <button type="button" onClick={startFix} style={{ padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: ACCENT, color: '#fff', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.editFix')}</button>
+            <button type="button" onClick={startSwap} style={{ padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', color: 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.editSwap')}</button>
+          </div>
+        </ModalDialog>
+      )}
+
+      {editDraft && (
+        <ModalDialog zIndex={70} onClose={() => setEditDraft(null)} title={t('calendar.edit')}
+          actions={(
+            <>
+              <DialogButton onClick={redo}>{t('calendar.reset')}</DialogButton>
+              <DialogButton onClick={submitEdit}>{t('calendar.proposeSubmit')}</DialogButton>
+            </>
+          )}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5em', marginBottom: '0.8em' }}>
+            {editDraft[0].map((h, i) => (i > 0 && h ? (
+              <button key={i} type="button" onClick={() => setEditCol(i)} style={{ padding: '0.4em 0.9em', border: 'none', borderRadius: '999px', background: i === editCol ? ACCENT : 'var(--surface-2, var(--surface))', color: i === editCol ? '#fff' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{h}</button>
+            ) : null))}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
+            {[1, 2, 3, 4, 5, 6, 7].map((p) => (
+              <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
+                <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{p}限</span>
+                <select value={editDraft[p][editCol] ?? ''} onChange={(e) => setCell(p, e.target.value)} style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}>
+                  <option value="">（なし）</option>
+                  {[...new Set([...subjectsFor(key), editDraft[p][editCol] ?? ''])].filter(Boolean).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        </ModalDialog>
+      )}
+
+      {swap && (
+        <ModalDialog zIndex={70} onClose={() => setSwap(null)} title={t('calendar.editSwap')}
+          actions={(
+            <>
+              <DialogButton onClick={() => setSwap({ ...swap, names: swap.orig.map((r) => [...r]), pairs: [], drag: null })}>{t('calendar.swapReset')}</DialogButton>
+              <DialogButton onClick={submitSwap}>{t('calendar.swapSubmit')}</DialogButton>
+            </>
+          )}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: '0 0 0.8em' }}>{t('calendar.swapHint')}</p>
+          <div style={{ display: 'grid', gridTemplateColumns: '2em repeat(5, 1fr)', gap: '0.3em', userSelect: 'none' }}>
+            <div />
+            {WEEKDAYS.map((w) => <div key={w} style={{ textAlign: 'center', fontWeight: 600 }}>{w}</div>)}
+            {PERIODS.map((p) => (
+              <React.Fragment key={p}>
+                <div style={{ color: 'var(--text-muted)', alignSelf: 'center' }}>{p}</div>
+                {WEEKDAYS.map((w, di) => {
+                  const from = swap.drag?.from;
+                  return (
+                    <div key={w} data-cell={`${p}-${di}`} onPointerDown={(e) => pressStart(e, p, di)} onPointerMove={pressMove} onPointerUp={pressEnd} onPointerCancel={pressEnd}
+                      style={{ minHeight: '3.4em', borderRadius: '0.5em', background: swap.names[p - 1][di] ? 'var(--surface-2, var(--surface))' : 'transparent', outline: '1px var(--line) solid', outlineOffset: '-1px', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, color: 'var(--text-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
+                      {swap.names[p - 1][di]}
+                    </div>
+                  );
+                })}
+              </React.Fragment>
+            ))}
+          </div>
+          {swap.drag && (
+            <div style={{ position: 'fixed', left: swap.drag.x, top: swap.drag.y, transform: 'translate(-50%, -50%)', pointerEvents: 'none', padding: '0.4em 0.8em', borderRadius: '0.5em', background: ACCENT, color: '#fff', fontWeight: 600, zIndex: 90 }}>{swap.drag.name}</div>
+          )}
+        </ModalDialog>
+      )}
+
+      <BottomNav active="calendar" onSelect={onSelectTab} />
+    </div>
+  );
+}
