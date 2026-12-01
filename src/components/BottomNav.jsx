@@ -12,7 +12,7 @@ import settingsActiveIcon from '../assets/images/icons/settings-active.svg';
 
 export const TABS = [
   { id: 'home', label: 'ホーム', icon: homeIcon, activeIcon: homeActiveIcon },
-  { id: 'calendar', label: 'カレンダー', icon: calendarIcon, activeIcon: calendarActiveIcon },
+  { id: 'calendar', label: '予定表', icon: calendarIcon, activeIcon: calendarActiveIcon },
   { id: 'class', label: 'お知らせ', icon: classIcon, activeIcon: classActiveIcon },
   { id: 'settings', label: '設定', icon: settingsIcon, activeIcon: settingsActiveIcon },
 ];

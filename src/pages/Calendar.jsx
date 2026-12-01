@@ -56,9 +56,10 @@ const ACCENT = '#0066cc'; // Apple の Action Blue。使うのは、選んだ曜
 const nowCircleStyle = { display: 'inline-flex', flexShrink: 0, alignItems: 'center', justifyContent: 'center', width: '2.3em', height: '2.3em', borderRadius: '50%', border: '1.5px solid var(--text-strong)', boxSizing: 'border-box', background: 'transparent', color: 'var(--text-strong)', fontWeight: 600 }; // 今の時限に付ける黒い丸
 
 const minutesOf = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
-const periodAt = (date) => {
+// 今の時刻が入る限を、この日の時程テンプレート(items)から決める
+const periodAt = (items, date) => {
   const m = date.getHours() * 60 + date.getMinutes();
-  return TEMPLATE.periods.find((x) => m >= minutesOf(x.start) && m <= minutesOf(x.end))?.period ?? null;
+  return items?.find((x) => x.start && m >= minutesOf(x.start) && m <= minutesOf(x.end))?.period ?? null;
 };
 
 const rootStyle = {
@@ -218,7 +219,6 @@ export default function Calendar() {
     const id = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(id);
   }, []);
-  const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(now) : null; // 今の時間の授業(今日の列だけ)
   const uploadRef = useRef(null);
   const cameraRef = useRef(null);
   const pressTimer = useRef(null);
@@ -361,6 +361,7 @@ export default function Calendar() {
   const dayDate = dateOf(day);
   const temp = sheet?.temp || [];
   const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })) }) : null;
+  const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
   // この日の案。確定したものが無く、案が2つ以上あるときだけ「更新しますか？」を出す
   const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r));
   const dayDecided = temp.some((r) => isConfirmed(r) && sameMd(r[0], dayDate));
