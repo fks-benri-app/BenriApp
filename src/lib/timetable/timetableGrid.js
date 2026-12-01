@@ -84,7 +84,7 @@ export function buildGridByLabels(items, candidates) {
   const periodHeads = [];
   for (const w of usable) {
     const t = w.text.normalize('NFKC').replace(/\s+/g, '');
-    const d = t.match(/^([月火水木金土日])曜/);
+    const d = t.match(/^([月火水木金土日特])曜/) || t.match(/^(特)$/); // 特曜日の列は「特」
     if (d && t.length <= 4) { dayHeads.push({ label: d[1], x: center(w.bbox).x, y: center(w.bbox).y }); continue; }
     const p = t.match(/^(\d)限/);
     if (p && t.length <= 4) periodHeads.push({ n: Number(p[1]), x: center(w.bbox).x, y: center(w.bbox).y });

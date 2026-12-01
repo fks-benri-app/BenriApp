@@ -248,7 +248,8 @@ export default function Calendar() {
   // 決定版の表がまだ空なら、今の表を決定版に書く(クラスの初回。GAS が空かを確かめる)
   function writeFirstBase(next) {
     if (hasBlock(sheet?.base) || !hasBlock(blockFromTable(next))) return;
-    initBaseTimetable(key, next).then(() => setTick((x) => x + 1), (e) => setError(e.message));
+    // 保存できたら、読み直しを待たずに表を出す(読み直しは後から合わせる)
+    initBaseTimetable(key, next).then(() => { setSheet((s) => (s ? { ...s, base: blockFromTable(next) } : s)); setTick((x) => x + 1); }, (e) => setError(e.message));
   }
 
   function commit(next) {
