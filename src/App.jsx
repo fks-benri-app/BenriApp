@@ -35,11 +35,11 @@ function RequireIdentity({ children }) {
   return identity ? children : <Navigate to="/" replace />;
 }
 
-// 準備中のホーム。ログインしていない人には、連携画面を出す(ログインの入口を残すため)
+// 準備中は、開いたときに授業へ送る(ホームは出さない)。ログインしていない人には、連携画面を出す
 function ComingSoonHome() {
   const { identity } = useIdentity();
   if (!identity) return <LinkPage />;
-  return <ComingSoon title={t('home.title')} active="home" />;
+  return <Navigate to="/class" replace />;
 }
 
 // 「/」の画面。通知から起動した最初の1回だけ、お知らせ画面へ送る。
