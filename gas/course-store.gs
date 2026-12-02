@@ -55,6 +55,7 @@ function saveCoursePost_(courseId, postId, rec, updatedAtMs, deleted) {
 
 // GAS エディタから手動で実行する。テスト用の授業に、1件だけ書く
 function testCourseStore() {
+  assertAdmin_();
   const postId = 'test-' + Date.now();
   saveCoursePost_('test-course', postId, {
     category: '新しい課題',
