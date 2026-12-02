@@ -68,8 +68,12 @@ function ensureMember_(studentId, courseId) {
     console.error('所属の記録失敗(あとで再試行): ' + res.getContentText());
     return;
   }
-  rtdbPut_(['members/' + encodeURIComponent(courseId) + '/' + encodeURIComponent(studentId)], true); // 会員の写し(RTDB)
-  props.setProperty(flag, '1');
+  // 写しが書けたときだけ完了の印を付ける。失敗したら次回に再試行する
+  if (rtdbPut_(['members/' + encodeURIComponent(courseId) + '/' + encodeURIComponent(studentId)], true)) {
+    props.setProperty(flag, '1');
+  } else {
+    console.error('会員の写しの保存に失敗(あとで再試行): ' + studentId);
+  }
 }
 
 // 文書の joinedAt だけを書く(まとめ書きの1件分)
@@ -107,9 +111,8 @@ function syncCourses_(studentId) {
 }
 
 // アプリから呼ばれたとき、本人の権限で在籍の授業を記録する。生徒ごとの見回りが古くても、アプリを開けば揃う。
-function syncCoursesForCaller_() {
-  const info = parseStudentId_(Session.getActiveUser().getEmail());
-  if (!info) throw new Error('学校のアカウントではありません');
+function syncCoursesForCaller_(p) {
+  const studentId = requireStudent_(p);
   let token = '';
   let count = 0;
   do {
@@ -117,7 +120,7 @@ function syncCoursesForCaller_() {
     if (token) opts.pageToken = token;
     const res = Classroom.Courses.list(opts);
     (res.courses || []).forEach(function (c) {
-      try { ensureMember_(info.studentId, c.id); count++; } catch (e) { console.error(e); }
+      try { ensureMember_(studentId, c.id); count++; } catch (e) { console.error(e); }
     });
     token = res.nextPageToken || '';
   } while (token);
@@ -127,7 +130,7 @@ function syncCoursesForCaller_() {
 function coursesResponse_(p) {
   let res;
   try {
-    res = syncCoursesForCaller_();
+    res = syncCoursesForCaller_(p);
   } catch (e) {
     res = { error: String(e.message || e) };
   }
@@ -266,10 +269,10 @@ function saveAnnouncementsFor_(ids, docId, rec, opts) {
 
 // Realtime Database の値を書く(paths は "courseSeq/授業ID" のような、書く場所の一覧)。失敗しても保存は済んでいるので続ける
 function rtdbPut_(paths, value) {
-  if (paths.length === 0) return;
+  if (paths.length === 0) return true;
   try {
     const token = getServiceToken_('RTDB_TOKEN', 'https://www.googleapis.com/auth/firebase.database');
-    UrlFetchApp.fetchAll(paths.map(function (p) {
+    const responses = UrlFetchApp.fetchAll(paths.map(function (p) {
       return {
         url: RTDB_URL_ + '/' + p + '.json',
         method: 'put',
@@ -279,8 +282,12 @@ function rtdbPut_(paths, value) {
         muteHttpExceptions: true,
       };
     }));
+    const ok = responses.every(function (r) { return r.getResponseCode() < 300; });
+    if (!ok) console.error('Realtime Database の保存に失敗');
+    return ok;
   } catch (e) {
     console.error('最後の時刻の保存に失敗: ' + e); // アプリは保険の時間で読み直す
+    return false;
   }
 }
 
@@ -344,7 +351,7 @@ function sendToCourse_(studentId, item, ref) {
   if (!sent.ok) return false; // 送れなかった。自分には、これまでどおり送る(記録は未送信のまま → ほかの人は2分後に自分で送る)
 
   try {
-    markClaimSent_(ref.postKey, recipients);
+    markClaimSent_(ref.postKey, sent.sentIds); // 実際に送れた人だけを記録する
   } catch (e) {
     console.error(e); // 送信は済んでいる。記録できなかっただけなので、true を返す
   }
@@ -448,9 +455,21 @@ function getNotifyPrefs_(studentId) {
 // 読めなかった人は、対応に入らない(呼び出し側が NOTIFY_PREFS_DEFAULT として扱う)
 // 複数の生徒の設定を、RTDB の prefs を1回で読んで取り出す(読めなければ例外。設定が分からないときは送らない)
 function getNotifyPrefsMany_(ids) {
-  const all = rtdbGet_('prefs') || {};
+  // prefs 全体ではなく、必要な生徒の分だけ読む(1人の大きな書き込みで全体が重くならないように)
   const out = {};
-  ids.forEach(function (id) { out[id] = prefsFromMirror_(all[id]); });
+  if (ids.length === 0) return out;
+  const token = getServiceToken_('RTDB_TOKEN', 'https://www.googleapis.com/auth/firebase.database');
+  const responses = UrlFetchApp.fetchAll(ids.map(function (id) {
+    return {
+      url: RTDB_URL_ + '/prefs/' + encodeURIComponent(id) + '.json',
+      headers: { Authorization: 'Bearer ' + token },
+      muteHttpExceptions: true,
+    };
+  }));
+  responses.forEach(function (r, i) {
+    if (r.getResponseCode() !== 200) throw new Error('通知の設定の読み取りに失敗: ' + r.getResponseCode());
+    out[ids[i]] = prefsFromMirror_(JSON.parse(r.getContentText()));
+  });
   return out;
 }
 
