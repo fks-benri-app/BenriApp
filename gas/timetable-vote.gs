@@ -27,7 +27,11 @@ function voterOf_() {
 function castTimetableVote_(p) {
   const { me } = voterOf_();
   const candidate = JSON.stringify(JSON.parse(p.candidate)); // 形をそろえて比べる
-  return writerCall_('vote', { me, date: p.date, key: p.key, candidate, threshold: VOTE_THRESHOLD_ });
+  if (p.date !== BASE_DATE_) return writerCall_('vote', { me, date: p.date, key: p.key, candidate, threshold: VOTE_THRESHOLD_ });
+  // 提案版への投票: 閾値に届いたら、決定版へ上書きするので、表の範囲と中身も渡す
+  const block = JSON.parse(candidate);
+  if (!Array.isArray(block) || block.length !== 8 || block.some((r) => !Array.isArray(r) || r.length !== 7)) throw new Error('提案の形が違います');
+  return writerCall_('vote', { me, date: p.date, key: p.key, candidate, threshold: VOTE_THRESHOLD_, range: blockRangeOfKey_(p.key), block });
 }
 
 // 修正の案(提案版: クラス1つ分のブロック)と、授業変更の案(臨時版: 1つの変更につき最大3つ)を出す。同じ案は1つにまとめる

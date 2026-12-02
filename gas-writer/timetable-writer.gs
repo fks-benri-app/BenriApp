@@ -2,6 +2,7 @@
 // 別のプロジェクトに置き、「次のユーザーとして実行: 自分」「アクセスできるユーザー: 全員」で公開する。
 // スクリプトプロパティ: TIMETABLE_SHEET_ID(ボットのシートの ID)、WRITER_SECRET(合言葉。学校の GAS と同じ値)。
 const WRITE_MAX_CANDIDATES_ = 3;
+const BASE_DATE_ = 'base';
 const OPS_ = { vote: voteWrite_, propose: proposeWrite_, initBase: initBaseWrite_, read: readWrite_, readMany: readManyWrite_ };
 const READ_TABS_ = ['決定版', '提案版', '臨時版', '特曜日日程', '年間予定表', '時程テンプレート'];
 
@@ -39,35 +40,85 @@ function ssOf_() {
   return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID'));
 }
 
+// 日付の見た目を、「M/D」か「base」に直す。シートは「12/3」を日付として保存することがあり、そのまま比べると一致しなくなる
+function dateKey_(v) {
+  if (v === 'base') return 'base';
+  if (v instanceof Date) return (v.getMonth() + 1) + '/' + v.getDate();
+  const m = String(v || '').match(/(\d{1,2})[\/-](\d{1,2})\s*$/);
+  return m ? Number(m[1]) + '/' + Number(m[2]) : String(v || '');
+}
+
+// 候補の JSON を、比べられる形にそろえる
+function canon_(s) {
+  try { return JSON.stringify(JSON.parse(s)); } catch (e) { return ''; }
+}
+
+// シートを、見た目どおりの文字で読む(日付の変換の影響を受けない)
+function displayRows_(sheet) {
+  return sheet ? sheet.getDataRange().getDisplayValues() : [];
+}
+
 // 投票を記録し、件数を数える。確定は、件数が threshold 以上の案(最も多い案。同数なら先の行)
 function voteWrite_(a) {
   const ss = ssOf_();
   const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
-  log.appendRow([new Date().toISOString(), a.me, a.date, a.key, a.candidate, '投票']);
+  const candidate = canon_(a.candidate);
+  if (!candidate) throw new Error('案の形が違います');
+  log.appendRow([new Date().toISOString(), a.me, a.date, a.key, candidate, '投票']);
 
   // 同じ人は、最新の1票だけを数える
   const latest = {};
-  log.getDataRange().getValues().forEach((r) => {
-    if (r[2] === a.date && r[3] === a.key && r[4] && (r[5] || '投票') === '投票') latest[r[1]] = JSON.stringify(JSON.parse(r[4]));
+  displayRows_(log).slice(1).forEach((r) => {
+    if (dateKey_(r[2]) === a.date && r[3] === a.key && r[4] && (r[5] || '投票') === '投票') latest[r[1]] = canon_(r[4]);
   });
   const counts = {};
   Object.keys(latest).forEach((id) => { counts[latest[id]] = (counts[latest[id]] || 0) + 1; });
 
-  const temp = ss.getSheetByName(a.date === 'base' ? '提案版' : '臨時版');
-  const rows = temp.getDataRange().getValues();
-  const mine = (r, i) => i > 0 && r[0] === a.date && r[1] === a.key && r[2];
+  if (a.date === BASE_DATE_) return voteBase_(ss, a, candidate, counts);
+
+  // 授業変更の案(臨時版)。件数を書き、確定を付ける
+  const temp = ss.getSheetByName('臨時版');
+  const rows = displayRows_(temp);
+  const mine = (r, i) => i > 0 && dateKey_(r[0]) === a.date && r[1] === a.key && r[2];
   let winner = null;
   rows.forEach((r, i) => {
     if (!mine(r, i)) return;
-    const c = JSON.stringify(JSON.parse(r[2]));
+    const c = canon_(r[2]);
     if ((counts[c] || 0) >= a.threshold && (counts[c] || 0) > 0) winner = c;
   });
   rows.forEach((r, i) => {
     if (!mine(r, i)) return;
-    const c = JSON.stringify(JSON.parse(r[2]));
+    const c = canon_(r[2]);
     temp.getRange(i + 1, 4, 1, 2).setValues([[counts[c] || 0, c === winner]]); // D: 件数、E: 確定
   });
   return { counts, total: a.total, threshold: a.threshold, confirmed: winner };
+}
+
+// 提案版の投票。最新の提案に、閾値以上の票が入ったら、決定版へ上書きする(1回だけ)
+function voteBase_(ss, a, candidate, counts) {
+  const cur = latestOf_(ss, a.key, '案');   // いま提案版にある案
+  const done = latestOf_(ss, a.key, '確定'); // 決定版に入れた案
+  const n = counts[candidate] || 0;
+  if (n >= a.threshold && candidate === cur && candidate !== done) {
+    if (!a.range || !rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
+    if (canon_(JSON.stringify(a.block)) !== candidate) throw new Error('案と表が違います');
+    bodyRange_(ss.getSheetByName('決定版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
+    const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
+    log.appendRow([new Date().toISOString(), a.me, BASE_DATE_, a.key, candidate, '確定']);
+    return { counts, total: a.total, threshold: a.threshold, confirmed: candidate, applied: true };
+  }
+  return { counts, total: a.total, threshold: a.threshold, confirmed: done === candidate ? candidate : null, applied: false };
+}
+
+// 記録から、提案版(base)の、その種類(案・確定)の最新の案を取る。無ければ null
+function latestOf_(ss, key, kind) {
+  const log = ss.getSheetByName('記録');
+  if (!log) return null;
+  let found = null;
+  displayRows_(log).slice(1).forEach((r) => {
+    if (dateKey_(r[2]) === BASE_DATE_ && r[3] === key && r[5] === kind && r[4]) found = canon_(r[4]);
+  });
+  return found;
 }
 
 // 修正の案(提案版: 決定版と同じ表の形を、クラスごとに1つ置く)

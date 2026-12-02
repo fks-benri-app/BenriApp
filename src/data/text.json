@@ -21,6 +21,11 @@
     "choiceTitle": "授業変更の案",
     "choiceClose": "閉じる",
     "choiceCount": "{n}人が選んでいます",
+    "proposalBanner": "時間割の修正案があります。見て投票できます。",
+    "proposalTitle": "修正案",
+    "proposalVote": "この案に投票する",
+    "proposalCount": "{n}人が投票しています（3人で決定版になります）",
+    "proposalDone": "修正案が決定版になりました。",
     "reload": "再読み込み",
     "resetConfirm": "今の授業表は消えます。作り直しますか？",
     "edit": "修正",
@@ -32,6 +37,7 @@
     "swapReset": "やり直す",
     "swapHint": "授業を長押しして、入れ替えたい枠まで動かして離す",
     "noSheet": "時間割のシートを読めていません。再読み込みしてください。",
+    "savePending": "保存が終わっていません。次に開いたときに、もう一度送ります。",
     "noTableYet":"まだ貴方の講座（クラス）には授業予定表がありません。ここから追加してください！"
   },
   "link": {

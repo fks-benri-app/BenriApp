@@ -13,7 +13,7 @@ import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import { THEMES } from '../lib/ui/themes';
-import { fetchTimetableSheets, blockFromTable, initBaseTimetable } from '../lib/timetable/timetableSheet';
+import { fetchTimetableSheets, blockFromTable, initBaseBlock } from '../lib/timetable/timetableSheet';
 import { annualNoteOf, resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
@@ -42,6 +42,30 @@ const describeChange = (json) => {
   }
 };
 const sheetCacheKey = (k) => 'timetableSheet:' + k;
+// 初回の表で、まだ書き込めていない分(決定版の形)。書けたら消す
+const pendingBaseKey = (k) => 'timetablePending:' + k;
+// 修正案(提案版)を、見た印。違う案が出たら、また知らせる
+const seenProposalKey = (k) => 'timetableSeenProposal:' + k;
+
+// 修正案の表(見出し＋1〜7限)
+function ProposalGrid({ block }) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.8em' }}>
+        <thead>
+          <tr>{block[0].map((h, i) => <th key={i} style={{ padding: '0.3em', color: 'var(--text-muted)', fontWeight: 600 }}>{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {block.slice(1).map((row, i) => (
+            <tr key={i}>
+              {row.map((c, j) => <td key={j} style={{ padding: '0.3em', border: '1px solid var(--line)', color: 'var(--text-strong)', wordBreak: 'break-all', textAlign: 'center' }}>{c}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 const HEADER_BUTTON = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '1.571em', height: '1.571em', padding: 0, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-strong)' }; // 右上の操作(大きさをそろえる)
 const isConfirmed = (r) => String(r[4]).toLowerCase() === 'true';
@@ -186,6 +210,8 @@ export default function Calendar() {
   const [sheet, setSheet] = useState(() => (key ? peekLive(sheetCacheKey(key)) : null));
   const [tick, setTick] = useState(0); // 再読み込み
   const [choiceOpen, setChoiceOpen] = useState(false);
+  const [proposalOpen, setProposalOpen] = useState(false); // 修正案(提案版)の確認と投票
+  const [proposalCount, setProposalCount] = useState(0);
   const [editDraft, setEditDraft] = useState(null); // 修正の下書き(決定版の表のコピー)。null なら閉じている
   const [editCol, setEditCol] = useState(1); // 編集中の曜日の列
   const [editMenu, setEditMenu] = useState(false); // 鉛筆を押したときの「編集しますか？」
@@ -195,9 +221,16 @@ export default function Calendar() {
     const cached = peekLive(sheetCacheKey(key));
     if (cached) { setSheet(cached); setSheetLoad('ready'); }
     fetchTimetableSheets(key)
-      .then(([base, annual, special, tpl, temp]) => {
+      .then(([base, annual, special, tpl, temp, proposal]) => {
         if (!alive) return;
-        const next = { base, annual, special, templates: parseTemplates(tpl), temp: temp.slice(1).filter((r) => r[1] === key) };
+        // 書き込みがまだ反映されていない初回の表は、読み直しの結果で消さない
+        const pending = peekLive(pendingBaseKey(key));
+        let shown = base;
+        if (pending) {
+          if (hasBlock(base)) rememberValue(pendingBaseKey(key), null); // シートに入った: 待ちは終わり
+          else { shown = pending; sendFirstBase(key, pending); } // まだ空: 端末の表を使い、もう一度送る
+        }
+        const next = { base: shown, annual, special, templates: parseTemplates(tpl), temp: temp.slice(1).filter((r) => r[1] === key), proposal: hasBlock(proposal) ? proposal : null };
         rememberValue(sheetCacheKey(key), next);
         setSheet(next);
         setSheetLoad('ready');
@@ -245,8 +278,25 @@ export default function Calendar() {
   // 決定版の表がまだ空なら、今の表を決定版に書く(クラスの初回。GAS が空かを確かめる)
   function writeFirstBase(next) {
     if (hasBlock(sheet?.base) || !hasBlock(blockFromTable(next))) return;
-    // 保存できたら、読み直しを待たずに表を出す(読み直しは後から合わせる)
-    initBaseTimetable(key, next).then(() => { setSheet((s) => (s ? { ...s, base: blockFromTable(next) } : s)); }, (e) => setError(e.message));
+    const block = blockFromTable(next);
+    // 書き込みを待たずに、この端末で決定版として出す。送れなかった分は覚えておき、次に開いたとき再送する
+    rememberValue(pendingBaseKey(key), block);
+    const shown = { ...(sheet || {}), base: block };
+    rememberValue(sheetCacheKey(key), shown);
+    setSheet(shown);
+    sendFirstBase(key, block);
+  }
+
+  // 初回の表を送る。成功したら待ちを消す。失敗したら待ちを残す(次に開いたとき、また送る)
+  function sendFirstBase(k, block) {
+    initBaseBlock(k, block).then(
+      () => rememberValue(pendingBaseKey(k), null),
+      (e) => {
+        // 別の端末が先に書いていた(表が既にある)なら、待ちは終わり。それ以外は次に開いたとき再送する
+        if (/既に授業予定表/.test(String(e?.message || ''))) rememberValue(pendingBaseKey(k), null);
+        else setError(t('calendar.savePending'));
+      },
+    );
   }
 
   function commit(next) {
@@ -365,6 +415,8 @@ export default function Calendar() {
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
   // この日の案。確定したものが無く、案が2つ以上あるときだけ「更新しますか？」を出す
   const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r));
+  // 修正案があって、見た印と違うとき、バナーを出す
+  const proposalPending = Boolean(sheet?.proposal && JSON.stringify(sheet.proposal) !== JSON.stringify(sheet.base) && JSON.stringify(sheet.proposal) !== JSON.stringify(peekLive(seenProposalKey(key))));
   const dayDecided = temp.some((r) => isConfirmed(r) && sameMd(r[0], dayDate));
   // 送った後の表示は、待たずに先に変える。返った件数と確定で、臨時版の表の写しだけを直す(全体の読み直しはしない)
   const putTemp = (temp) => { const next = { ...sheet, temp }; rememberValue(sheetCacheKey(key), next); setSheet(next); };
@@ -400,6 +452,33 @@ export default function Calendar() {
     setEditDraft(sheet.base.map((r) => [...r]));
     setEditCol(1);
   };
+  // 修正案に投票する。3票（固定）になったら、GAS が決定版に入れる。その場合は、この端末の表も入れ替える
+  async function voteProposal() {
+    const cand = sheet?.proposal;
+    if (!cand) return;
+    try {
+      const res = await voteTimetable({ date: 'base', key, candidate: cand });
+      const id = JSON.stringify(cand);
+      setProposalCount(res.counts?.[id] || 0);
+      if (res.confirmed === id) {
+        const next = { ...sheet, base: cand };
+        rememberValue(sheetCacheKey(key), next);
+        setSheet(next);
+        rememberValue(seenProposalKey(key), cand);
+        setProposalOpen(false);
+        setStatus(t('calendar.proposalDone'));
+      }
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  // 修正案の確認を閉じる。閉じたら、この案は見たものとして印を付ける
+  function closeProposal() {
+    if (sheet?.proposal) rememberValue(seenProposalKey(key), sheet.proposal);
+    setProposalOpen(false);
+  }
+
   const submitEdit = async () => {
     const draft = editDraft;
     setEditDraft(null);
@@ -507,6 +586,12 @@ export default function Calendar() {
 
         {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0 }}>{error}</p>}
 
+        {proposalPending && (
+          <div style={BANNER_STYLE}>
+            <span style={{ flex: 1, minWidth: 0 }}>{t('calendar.proposalBanner')}</span>
+            <button type="button" onClick={() => setProposalOpen(true)} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.choiceButton')}</button>
+          </div>
+        )}
         {dayCands.length >= 2 && !dayDecided && (
           <div style={BANNER_STYLE}>
             <span style={{ flex: 1, minWidth: 0 }}>{t('calendar.choiceBanner')}</span>
@@ -568,6 +653,15 @@ export default function Calendar() {
         </div>
         {note && <div style={NOTE_STYLE}>{note}</div>}
       </main>
+
+      {proposalOpen && sheet?.proposal && (
+        <ModalDialog zIndex={70} onClose={closeProposal} title={t('calendar.proposalTitle')}
+          actions={<DialogButton onClick={closeProposal}>{t('calendar.choiceClose')}</DialogButton>}>
+          <ProposalGrid block={sheet.proposal} />
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: '0.8em 0' }}>{t('calendar.proposalCount').replace('{n}', proposalCount)}</p>
+          <DialogButton onClick={voteProposal}>{t('calendar.proposalVote')}</DialogButton>
+        </ModalDialog>
+      )}
 
       {choiceOpen && (
         <ModalDialog zIndex={70} onClose={() => setChoiceOpen(false)} title={t('calendar.choiceTitle')}

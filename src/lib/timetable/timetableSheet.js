@@ -9,11 +9,11 @@ export async function fetchSheetTab(tab, range = '') {
   return res; // 2次元配列(表示どおりの文字)
 }
 
-// 表の5つ(決定版の1クラス・年間・特曜日・時程テンプレート・臨時版)を、1回の要求で読む
+// 表の6つ(決定版の1クラス・年間・特曜日・時程テンプレート・臨時版・提案版の1クラス)を、1回の要求で読む
 export async function fetchTimetableSheets(key) {
   const range = blockRangeOf(key);
   if (!range) throw new Error(`この授業の表が見つかりません: ${key}`);
-  const reads = [{ tab: '決定版', range }, { tab: '年間予定表' }, { tab: '特曜日日程' }, { tab: '時程テンプレート' }, { tab: '臨時版' }];
+  const reads = [{ tab: '決定版', range }, { tab: '年間予定表' }, { tab: '特曜日日程' }, { tab: '時程テンプレート' }, { tab: '臨時版' }, { tab: '提案版', range }];
   const res = await gasJsonp({ action: 'timetableMany', reads: JSON.stringify(reads) });
   if (!res || res.error || !Array.isArray(res)) throw new Error(res?.error || '時間割を取得できませんでした');
   return res;
@@ -34,9 +34,14 @@ export function blockFromTable(table) {
 
 // 決定版の表がまだ空のときだけ、書き込む(GAS が空かどうかを確かめる)
 export async function initBaseTimetable(key, table) {
+  return initBaseBlock(key, blockFromTable(table));
+}
+
+// 決定版の形(見出し＋1〜7限)のまま、空の表に書く。空でなければ GAS は書かない(何度送っても同じ)
+export async function initBaseBlock(key, block) {
   const range = blockRangeOf(key);
   if (!range) throw new Error(`この授業の表が見つかりません: ${key}`);
-  const res = await gasJsonp({ action: 'initBase', key, range, candidate: JSON.stringify(blockFromTable(table)) });
+  const res = await gasJsonp({ action: 'initBase', key, range, candidate: JSON.stringify(block) });
   if (!res || res.error) throw new Error(res?.error || '表を保存できませんでした');
   return res;
 }
