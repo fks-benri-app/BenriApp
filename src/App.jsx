@@ -24,6 +24,7 @@ const CalendarPreview = lazy(() => import('./pages/CalendarPreview')); // 見た
 import Home from './pages/Home';
 import NotifySettings from './pages/NotifySettings';
 import ComingSoon from './pages/ComingSoon';
+import VersionHistory from './pages/settings/VersionHistory';
 import { t } from './lib/ui/text';
 
 // 公開の準備中。true の間は、ホーム(/)と予定表(/calendar)を「準備中」にする(元の画面は /dev/home・/dev/calendar から開ける)
@@ -103,6 +104,14 @@ export default function App() {
         element={
           <RequireIdentity>
             <NotifySettings />
+          </RequireIdentity>
+        }
+      />
+      <Route
+        path="/settings/version"
+        element={
+          <RequireIdentity>
+            <VersionHistory />
           </RequireIdentity>
         }
       />

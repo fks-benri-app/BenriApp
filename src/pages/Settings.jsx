@@ -292,7 +292,7 @@ export default function Settings() {
           <Section title="サポート">
             <Row label={t('settings.feedback')} disabled={!FEEDBACK_FORM_URL} onClick={FEEDBACK_FORM_URL ? openFeedback : undefined} />
             <Divider />
-            <Row label={t('settings.version')} value={`v${pkg.version}`} />
+            <Row label={t('settings.version')} value={`v${pkg.version}`} onClick={() => navigate('/settings/version')} />
           </Section>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.857em' }}>
