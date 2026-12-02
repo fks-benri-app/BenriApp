@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadFirestore, markAnnouncementReadRemote } from '../data/firestoreLazy';
 import { watchLive, peekLive, rememberValue } from '../data/liveStore';
-import { clearUnread, readKeyOf, setRead, watchCourseSeq, watchReadState } from '../data/seq';
+import { clearUnread, fetchCourseSeq, fetchReadState, readKeyOf, setRead } from '../data/seq';
 import { storage } from '../data/storage';
 import { cleanTeacher, cleanText, courseKey, courseLabel, joinTitleAndBody, kindOf, shortCourse } from './filters';
 
@@ -28,6 +28,16 @@ const COURSE_IDS_LIMIT = 30;
 const coursesKey = (studentId) => 'courses:' + studentId;
 // 既読は RTDB(state)に置く。7日より古いお知らせは、既読として出す(未読の表示は7日以内だけ)
 const READ_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+// Realtime Database は、起動時・一定時間ごと・画面に戻ったときだけ REST で読む(つながりを常時張らない)
+const RTDB_POLL_MS = 5 * 60 * 1000;
+function pollWhileVisible(run) {
+  let alive = true;
+  const go = () => { if (alive && !document.hidden) run(); };
+  go();
+  const timer = setInterval(go, RTDB_POLL_MS);
+  document.addEventListener('visibilitychange', go);
+  return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', go); };
+}
 
 // 読む元を決める。授業ごとの場合は ids(本人が入っている授業ID)で絞る。
 // key は覚えておく場所の名前、query(fs, db, after) は一覧の問い合わせ(after が無いと先頭から)
@@ -200,7 +210,7 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   // 既読(RTDB の state)を購読する
   useEffect(() => {
     if (!studentId) return undefined;
-    return watchReadState(studentId, Date.now() - READ_WINDOW_MS, (obj) => setServerReads(new Set(Object.keys(obj))), () => {});
+    return pollWhileVisible(() => fetchReadState(studentId, Date.now() - READ_WINDOW_MS).then((obj) => setServerReads(new Set(Object.keys(obj)))).catch(() => {}));
   }, [studentId]);
 
   // 自分の授業のどれかの時刻が、覚えたものと違えば Firestore の購読を始める
@@ -220,8 +230,9 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
 
   useEffect(() => {
     if (!studentId || idsKey === null) return undefined;
-    // Realtime Database に届かないときは、いつも通り Firestore を読む
-    return watchCourseSeq(idsKey ? idsKey.split(',') : [], (all) => { seqNow.current = all; checkSeq(); }, () => setAttachDb(true));
+    // 読めないときは、いつも通り Firestore を読む
+    const ids = idsKey ? idsKey.split(',') : [];
+    return pollWhileVisible(() => fetchCourseSeq(ids).then((all) => { seqNow.current = all; checkSeq(); }).catch(() => setAttachDb(true)));
   }, [studentId, idsKey, checkSeq]);
 
   useEffect(() => {
