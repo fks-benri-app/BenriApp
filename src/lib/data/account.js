@@ -10,6 +10,9 @@ const nameKey = (id) => 'user:' + id;
 export function useAccountName(studentId) {
   const [name, setName] = useState(() => (studentId ? peekLive(nameKey(studentId) + ':name') || '' : ''));
   useEffect(() => {
+    setName(studentId ? peekLive(nameKey(studentId) + ':name') || '' : ''); // 生徒が切り替わったら前の生徒の氏名を残さない
+  }, [studentId]);
+  useEffect(() => {
     if (!studentId) {
       setName('');
       return undefined;
