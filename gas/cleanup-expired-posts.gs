@@ -69,6 +69,7 @@ function cleanupExpiredPosts() {
 
 // 毎日 3 時の時間トリガーを作る。何度実行しても、トリガーは1つだけになる。
 function setupCleanupTrigger() {
+  assertAdmin_();
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'cleanupExpiredPosts') ScriptApp.deleteTrigger(t);
   });
