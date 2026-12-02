@@ -6,6 +6,7 @@ const MATERIAL_MAX_BYTES = 4 * 1024 * 1024; // shortcut: 4MB まで(base64 で�
 function materialResponse_(p) {
   let res;
   try {
+    requireStudent_(p); // 外部サイトが被害者のセッションで資料を読めないようにする
     res = fetchMaterial_(String(p.fileId || ''));
   } catch (e) {
     res = { error: String(e.message || e) };
