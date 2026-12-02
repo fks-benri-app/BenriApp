@@ -84,7 +84,7 @@ function syncCourseClaims_(studentId) {
   const res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID + '/accounts:update', {
     method: 'post',
     contentType: 'application/json',
-    headers: { Authorization: 'Bearer ' + getServiceToken_('IDT_TOKEN', 'https://www.googleapis.com/auth/firebase') },
+    headers: { Authorization: 'Bearer ' + getServiceToken_('IDT_TOKEN', 'https://www.googleapis.com/auth/cloud-platform') },
     payload: JSON.stringify({ localId: studentId, customAttributes: json }),
     muteHttpExceptions: true,
   });
