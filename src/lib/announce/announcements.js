@@ -1,8 +1,8 @@
 // お知らせの取得(liveStore 経由)と、既読の管理。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { loadFirestore, markAnnouncementReadRemote, saveReadStateRemote } from '../data/firestoreLazy';
+import { loadFirestore, markAnnouncementReadRemote } from '../data/firestoreLazy';
 import { watchLive, peekLive, rememberValue } from '../data/liveStore';
-import { clearUnread, watchCourseSeq } from '../data/seq';
+import { clearUnread, readKeyOf, setRead, watchCourseSeq, watchReadState } from '../data/seq';
 import { storage } from '../data/storage';
 import { cleanTeacher, cleanText, courseKey, courseLabel, joinTitleAndBody, kindOf, shortCourse } from './filters';
 
@@ -26,7 +26,8 @@ const USE_COURSE_POSTS = true;
 // 「where in」で指定できる授業IDの数の上限(Firestore の制限)
 const COURSE_IDS_LIMIT = 30;
 const coursesKey = (studentId) => 'courses:' + studentId;
-const readStateKey = (studentId) => 'readState:' + studentId;
+// 既読は RTDB(state)に置く。7日より古いお知らせは、既読として出す(未読の表示は7日以内だけ)
+const READ_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 // 読む元を決める。授業ごとの場合は ids(本人が入っている授業ID)で絞る。
 // key は覚えておく場所の名前、query(fs, db, after) は一覧の問い合わせ(after が無いと先頭から)
@@ -159,8 +160,8 @@ function toAnnouncement(doc) {
 export function useAnnouncements(studentId, { limitTo } = {}) {
   // 本人の授業ID(授業ごとの投稿を読むときに使う)。まだ届いていなければ null
   const [courseIds, setCourseIds] = useState(() => (studentId && USE_COURSE_POSTS ? peekLive(coursesKey(studentId)) : null));
-  // サーバーに保存された既読(授業の投稿の既読。postId の集合)
-  const [serverReads, setServerReads] = useState(() => new Set((studentId && USE_COURSE_POSTS && peekLive(readStateKey(studentId))) || []));
+  // 別の端末で読んだ既読(RTDB の state。キーは readKeyOf の形)
+  const [serverReads, setServerReads] = useState(() => new Set());
   const idsKey = courseIds === null ? null : courseIds.slice(0, COURSE_IDS_LIMIT).join(',');
   const source = useMemo(() => {
     if (!studentId) return null;
@@ -196,15 +197,10 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     );
   }, [studentId]);
 
-  // 既読(授業の投稿)を購読する
+  // 既読(RTDB の state)を購読する
   useEffect(() => {
-    if (!studentId || !USE_COURSE_POSTS) return undefined;
-    return watchLive(
-      readStateKey(studentId),
-      ({ fs, db }) => fs.doc(db, 'users', studentId, 'readState', 'main'),
-      { onValue: (ids) => setServerReads(new Set(ids)) },
-      { derive: (snap) => Object.keys((snap.exists() && snap.data().reads) || {}), toStored: (v) => v }
-    );
+    if (!studentId) return undefined;
+    return watchReadState(studentId, (obj) => setServerReads(new Set(Object.keys(obj))), () => {});
   }, [studentId]);
 
   // 自分の授業のどれかの時刻が、覚えたものと違えば Firestore の購読を始める
@@ -280,13 +276,11 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
       ids.forEach((id) => markAnnouncementReadRemote(studentId, id).catch(warn));
       return;
     }
-    // 授業の投稿の既読(readState/main に、投稿ID → 時刻)
-    const now = Date.now();
-    saveReadStateRemote(studentId, Object.fromEntries(ids.map((id) => [id, now]))).catch(warn);
-    // 未読の再通知の印を消す(Realtime Database)
     ids.forEach((id) => {
       const item = itemsRef.current.find((a) => a.id === id);
-      if (item) clearUnread(studentId, item.postKey).catch(warn);
+      if (!item) return;
+      setRead(studentId, item.postKey, item.receivedAtMs).catch(warn); // 既読の印(RTDB)
+      clearUnread(studentId, item.postKey).catch(warn); // 未読の再通知の印を消す
     });
   }, [studentId]);
 
@@ -359,7 +353,10 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   itemsRef.current = merged;
 
   const items = useMemo(
-    () => (limitTo ? merged.slice(0, limitTo) : merged).map((a) => ({ ...a, isUnread: !(readIds.has(a.id) || serverReads.has(a.id)) })),
+    () => (limitTo ? merged.slice(0, limitTo) : merged).map((a) => ({
+      ...a,
+      isUnread: !(readIds.has(a.id) || serverReads.has(readKeyOf(a.postKey)) || a.receivedAtMs < Date.now() - READ_WINDOW_MS),
+    })),
     [merged, readIds, serverReads, limitTo]
   );
 

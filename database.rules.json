@@ -11,6 +11,12 @@
         ".read": "auth != null && auth.uid == $studentId",
         ".write": "auth != null && auth.uid == $studentId"
       }
+    },
+    "state": {
+      "$studentId": {
+        ".read": "auth != null && auth.uid == $studentId",
+        ".write": "auth != null && auth.uid == $studentId"
+      }
     }
   }
 }
