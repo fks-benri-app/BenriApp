@@ -25,10 +25,6 @@ function takeLoginToken() {
   const url = new URL(window.location.href);
   const params = url.searchParams;
 
-  if (params.get('reset') === '1') {
-    storage.clearAll(); // 開発用: ?reset=1 で端末側の状態を初期化
-  }
-
   let token = null;
   const m = url.hash.match(/^#token=([A-Za-z0-9._-]+)$/);
   if (m) token = m[1];
@@ -48,12 +44,19 @@ const PENDING_TOKEN = takeLoginToken();
 
 // 端末に保存されたログインの読み込み → (トークンがあれば)ログイン。アプリ全体で1回だけ。
 const authBoot = (async () => {
-  await auth.authStateReady();
+  try {
+    await auth.authStateReady();
+  } catch (e) {
+    console.error('ログイン状態の確認に失敗しました', e);
+    return;
+  }
   if (PENDING_TOKEN) {
     try {
       await signInWithCustomToken(auth, PENDING_TOKEN);
     } catch (e) {
       console.error('ログインに失敗しました', e);
+      // 連携し直しに失敗したら、前の生徒のセッションを残さない
+      await firebaseSignOut(auth).catch(() => {});
     }
   }
 })();
@@ -98,6 +101,11 @@ export function IdentityProvider({ children }) {
       ready: state.ready,
       identity: state.id ? { id: state.id, source: 'firebase' } : null,
       async signOut() {
+        // ログアウト後も前の生徒宛ての通知がこの端末に届かないよう、認証が有効なうちに登録を消す
+        if (state.id) {
+          const { removeFcmTokenForThisDevice } = await import('../lib/push/fcm');
+          await removeFcmTokenForThisDevice(state.id).catch(() => {});
+        }
         storage.clearAll();
         await firebaseSignOut(auth);
         setState({ ready: true, id: null });
