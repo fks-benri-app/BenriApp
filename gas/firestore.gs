@@ -99,6 +99,7 @@ function saveAnnouncement_(studentId, docId, rec) {
 
 // GASエディタから手動実行して、保存の経路だけを確認する用(Classroomのメール不要)
 function testSaveAnnouncement() {
+  assertAdmin_();
   const studentId = PropertiesService.getUserProperties().getProperty('studentId');
   saveAnnouncement_(studentId, 'test-' + Date.now(), {
     category: '新しい課題',
