@@ -17,6 +17,7 @@ function prefsFromMirror_(v) {
 
 // 手で1回実行する。Firestore の users(通知の設定)と、courses/*/members(会員)を、RTDB に写す
 function backfillRtdbMirror() {
+  assertAdmin_();
   const prefs = {};
   let pageToken = '';
   do {
