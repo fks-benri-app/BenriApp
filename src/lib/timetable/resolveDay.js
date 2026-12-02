@@ -9,6 +9,8 @@ export const sameMd = (s, date) => mdOf(s) === `${date.getMonth() + 1}/${date.ge
 // 年間予定表の B 列の予定の文言(「通常」や空なら、空の文字)
 export const annualNoteOf = (annual, date) => { const t = findRow(annual, `${date.getMonth() + 1}/${date.getDate()}`)?.[1]; return t && t !== '通常' ? String(t) : ''; };
 const nameOf = (v) => (typeof v === 'string' ? v : v?.name || '');
+// シートの JSON が壊れていても画面全体を落とさない
+const safeJson = (s) => { try { return JSON.parse(s); } catch { return null; } };
 
 // date: Date。key: 「1-1」「2-A」など。base: 決定版の表(見出し＋1〜7限)。annual・special: 年間予定表・特曜日日程のタブ。
 // templates: 時程テンプレート { 名前: { 限: { start, end } } }。戻り値: 1〜7限の { period, name, start, end, color }
@@ -16,15 +18,18 @@ export function resolveDay({ date, key, base, annual, special, templates, tempor
   const wd = DAY_COL[date.getDay()];
   const md = `${date.getMonth() + 1}/${date.getDate()}`;
   if (!wd) return []; // 土・日は表示しない
+  if (!Array.isArray(base) || !Array.isArray(base[0])) return [];
+  const rowOf = (p) => (Array.isArray(base[p]) ? base[p] : []);
   const [grade] = String(key).split('-');
   const col = base[0].indexOf(wd);
   const tokuCol = base[0].indexOf('特');
   const cards = {};
-  for (let p = 1; p <= 7; p++) cards[p] = { name: nameOf(base[p][col]), color: null };
+  for (let p = 1; p <= 7; p++) cards[p] = { name: nameOf(rowOf(p)[col]), color: null };
 
   // 臨時版(確定したもの): 授業の変更(periods)と、授業交換(swap)。特曜日と年間予定表より下
   temporary.forEach((e) => {
-    const c = JSON.parse(e.json);
+    const c = safeJson(e.json);
+    if (!c) return;
     if (sameMd(e.date, date)) (c.periods || []).forEach((x) => { cards[x.period] = { name: x.title, color: x.color || null }; });
     (c.swap || []).forEach(([a, b]) => {
       const mine = sameMd(a.date, date) ? a : sameMd(b.date, date) ? b : null;
@@ -42,7 +47,7 @@ export function resolveDay({ date, key, base, annual, special, templates, tempor
   if (sp) {
     const map = sp[1] === '午前' ? { 1: 1, 2: 2, 3: 3 }
       : wd === '木' ? { 4: 1, 5: 2 } : { 4: 1, 5: 2, 6: 3 };
-    Object.entries(map).forEach(([p, toku]) => { cards[p] = { name: nameOf(base[toku][tokuCol]), color: null }; });
+    Object.entries(map).forEach(([p, toku]) => { cards[p] = { name: nameOf(rowOf(toku)[tokuCol]), color: null }; });
   }
 
   // 年間予定表: 時程のテンプレート(F列)と、変更内容(G列のJSON)。JSONは対象の学年だけに当てる
@@ -52,7 +57,7 @@ export function resolveDay({ date, key, base, annual, special, templates, tempor
     const flagged = String(an[GRADE_FLAG_COL[grade]]).toLowerCase() === 'true';
     tName = an[5] === '考査' ? (flagged ? '考査_考査' : '考査_授業') : an[5];
     if (flagged && an[6]) {
-      JSON.parse(an[6]).periods.forEach((c) => { cards[c.period] = { name: c.title, color: c.color }; });
+      (safeJson(an[6])?.periods || []).forEach((c) => { cards[c.period] = { name: c.title, color: c.color }; });
     }
   }
 
