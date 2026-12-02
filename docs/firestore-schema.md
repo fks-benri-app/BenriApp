@@ -31,7 +31,7 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 
 既定値は `NOTIFY_PREFS_DEFAULT`(GAS)と `DEFAULT_PREFS`(`notifyPrefs.js`)にある。**2つは同じ値に保つ**。
 
-### `users/{生徒ID}/announcements/{投稿ID}`(個人ごとのお知らせ。いまの本体)
+### `users/{生徒ID}/announcements/{投稿ID}`(個人ごとのお知らせ。2026-12-02 から GAS は書かない)
 
 | 項目 | 型 | 書く人 | 意味 |
 | --- | --- | --- | --- |
@@ -45,37 +45,26 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 | `read` / `readAt` | 真偽 / 時刻 | GAS が `read:false` で作る(移行の分は `read:true`)。**アプリが既読にする** | 既読 |
 | `reminded` / `unreadNotified` | 真偽 | GAS | 期限の知らせ / 未読の再通知を送った印 |
 
-- 同じ `投稿ID` に保存すると上書きになるので、重複しない。
+- 今は読まない・書かない。残っているのは移行前の分だけ。読み取りは授業の投稿(`courses/*/posts`)に移った。
 - 古い投稿の移行(`gas/migrate-personal.gs`)は、`reminded:true`・`read:true` で書く。古い投稿で通知が鳴らないようにするため。既にある文書は上書きしない(`currentDocument.exists=false`)。
-- アプリが書けるのは `read` と `readAt` だけ。
 
 ### `courses/{授業ID}/posts/{投稿ID}`(授業ごとの投稿。全員宛て)
 
 - 書くのは GAS だけ。読めるのは、その授業に所属する本人(`users/{生徒ID}/courses/{授業ID}` があるとき)。
-- 中身は `users/.../announcements` と同じ項目(表示用・本文・期限・添付など)。既読は含めない。
+- 中身は表示用・本文・期限・添付など。既読は含めない(既読は Realtime Database の `state`)。
+- `dueAt`(期限の知らせの検索用)と `expireAt`(掃除用)も入る。
 - `courseId`(文字列): 授業のID(数字)。GAS が書く。
-- GAS は `USE_COURSE_STORE`(true)で書く。アプリは、お知らせを生徒ごとの文書から読むように切り替えたため、今は読まない(`USE_COURSE_POSTS` が false)。
+- 書くのは、送る役を取れた1人の GAS(`notifyShared_`)。アプリは、この文書を読む(`USE_COURSE_POSTS` が true)。
+- 読めるのは、その授業の会員(`users/{生徒ID}/courses/{授業ID}` がある本人)。この所属の確認は、ルールで `exists()` を使う。課金の扱いは `docs/read-write-budget.md` を見る(見直し中)。
 
-### `users/{生徒ID}/readState/main`(授業単位に移ったあとの既読)
+### `users/{生徒ID}/readState/main`(廃止。2026-12-02)
 
-- `reads`: 投稿ID → 既読の時刻(ミリ秒)の map。本人だけが読み書きできる。
-- 書けるのは `reads` だけ。移行の完了後に、お知らせの既読(`announcements` の `read`)の代わりに使う。
-
-### `users/{生徒ID}/fcmTokens/{ハッシュ}`(端末の登録トークン。1端末1件)
-
-- 文書ID: トークンの SHA-256 を URL で使える Base64 にしたもの(アプリと GAS で同じ計算)。
-- `token`(文字列・512文字以下)、`updatedAt`(サーバーの時刻)。**アプリが書く**(これ以外の項目は書けない)。
-- 通知をオフにした端末は、アプリがこの文書を消す。GAS は、送れなかったトークンや60日以上古いトークンを消す。
-
-### `users/{生徒ID}/courses/{授業ID}`
-
-- `joinedAt`(時刻)。所属授業。GAS が書く(メンバー登録と同時)。本人は読める(授業の一覧に使う)。書けない。
-- GAS の購読の同期(`fcmSyncStudent_`)が、授業のトピック購読に使う。
+既読は Realtime Database の `state` に移した(下の「Realtime Database」を見る)。GAS もアプリも、この文書を書かない。旧データが残っていても使わない。
 
 ### `courses/{授業ID}/members/{生徒ID}` / `courses/{授業ID}/posts/{投稿ID}`
 
 - `members.joinedAt`: 授業のメンバー。GAS が書く。アプリは読めない。
-- `posts`: 授業ごとの保存(`USE_COURSE_STORE` が true のときだけ使う。いまは false)。
+- `posts`: 授業ごとの投稿。GAS が書き、アプリが読む(本文は `courses/{授業ID}/posts` を参照)。
 
 ### `posts/{投稿鍵}`(送信の排他ロック。目標では `claims` に改名する)
 
@@ -86,8 +75,7 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 
 | 書く場所 | 項目 | 呼び出し元 |
 | --- | --- | --- |
-| `users/{id}` | `notifyPrefs` だけ | `updateUserDoc`(`firestoreLazy.js`) |
-| `users/{id}/announcements/{id}` | `read`・`readAt` だけ | `markAnnouncementReadRemote` |
+| `users/{id}` | `notifyPrefs` だけ | `updateUserDoc`(`firestoreLazy.js`)。同じ内容を RTDB の `prefs` にも写す |
 | `users/{id}/fcmTokens/{ハッシュ}` | `token`・`updatedAt`(作成・更新・削除) | `saveFcmTokenRemote` / `deleteFcmTokenRemote` |
 
 ## GAS 側にだけある状態(Firestore の外)
@@ -95,8 +83,26 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 - ユーザープロパティ: `fcmSyncAt`(購読の同期を最後に行った時刻)、授業ごとのメンバー登録の印(`memberCourse_{授業ID}`)など。
 - スクリプトプロパティ: `FIREBASE_SERVICE_ACCOUNT`(サービスアカウントの JSON。**GitHub には置かない**)。
 
+## Realtime Database(2026-12-02 時点)
+
+データベースの場所は `src/config.js` の `databaseURL`(asia-southeast1)。ルールは `database.rules.json`(Firebase コンソールに貼る)。
+
+| 場所 | 中身 | 書く人 | 読む人 |
+| --- | --- | --- | --- |
+| `courseSeq/{授業ID}` | 授業の投稿が保存された時刻(ミリ秒) | 送る役の GAS(`rtdbPut_`) | 本人(ログイン済み。自分の授業だけ読む) |
+| `unread/{生徒ID}/{投稿の鍵}` | `{at, course, heading, title, url, notified}`。未読の再通知の材料 | 本人の GAS(メールを確かめたとき)、再通知の GAS(`notified`) | GAS(admin)。本人は既読のとき消す |
+| `state/{生徒ID}/{投稿の鍵}` | 投稿の受け取った時刻。印がある = 既読 | アプリ(既読にしたとき) | 本人(7日以内だけ購読・取得) |
+| `prefs/{生徒ID}` | 通知の設定の写し(normalizePrefs と同じ形) | アプリ(設定を保存したとき) | GAS(admin) |
+| `members/{授業ID}/{生徒ID}` | 会員(`true`) | GAS(`ensureMember_`、`backfillRtdbMirror`) | GAS(admin)。クライアントは不可 |
+
+- 投稿の鍵は `授業ID.種類.投稿ID`(授業 ID は数字。`parsePostLink_` と、アプリの `toAnnouncement` で同じ作り方)。RTDB のキーには `.` が使えないので、`encodeURIComponent` のあと `.` を `%2E` にする(`readKeyOf`)。
+- 読み書きはアプリが REST で行う(ID トークンを `?auth=` で付ける)。常時のつながりは張らない(Spark の同時接続数の上限のため)。
+- `state` の掃除: GAS が毎日3時に、7日より古い印を消す(`pruneReadState`)。
+- 通知の設定と会員は、初回だけ `backfillRtdbMirror()` で写す。
+- ルール: `unread` と `state` と `prefs` は、本人だけが読み書きできる。`courseSeq` はログイン済みなら読める。`members` は誰も読み書きできない(GAS だけ)。
+
 ## 変更のときの手順
 
-1. 項目を足す・変えるときは、**このファイル → `firestore.rules` → GAS → アプリ**の順に直す。
-2. アプリが新しく書く項目を作るときは、必ず `firestore.rules` で「書ける項目」を絞る(`hasOnly`)。
-3. 読み取りは、`liveStore.js` の `watchUser` / `watchLive` を通す(購読を端末で1つにまとめるため)。
+1. 項目を足す・変えるときは、**このファイル → `firestore.rules` / `database.rules.json` → GAS → アプリ**の順に直す。
+2. アプリが新しく書く項目を作るときは、必ず `firestore.rules` と `database.rules.json` で「書ける項目」を絞る(`hasOnly` など)。
+3. 読み取りは、`liveStore.js` の `watchUser` / `watchLive` を通す(購読を端末で1つにまとめるため)。RTDB は `src/lib/data/seq.js` を通す。
