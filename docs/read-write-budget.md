@@ -111,3 +111,11 @@ Realtime Database の転送量: 2KB × 800 人 × 50 回 = 約 80MB/日(約 2.4G
 - 掃除: 毎日3時に、7日より古い既読の印を消す(`pruneReadState`)。
 - Firestore の `readState/main` は、もう書かない。
 - 必要なルール: `state/$生徒ID` は本人だけ読み書き(`database.rules.json`)。
+
+## 実装メモ(2026-12-02): 通知の設定と会員の写し(Realtime Database)
+
+- `prefs/{生徒ID}`: 通知の設定。アプリが保存するたびに書く(`setPrefsMirror`)。GAS は、ここから読む(`prefsFromMirror_`)。
+- `members/{授業ID}/{生徒ID}`: 会員。授業に入ったとき `ensureMember_` が書く。GAS の会員の一覧は、ここから読む(`listMembersRemote_`)。
+- 初回だけ `backfillRtdbMirror()` を手で実行して、今の分を写す。実行中に会員が増えると、その分は消えることがあるので、静かなときに行う。
+- ルール: `prefs/$生徒ID` は本人だけ読み書き。`members` は読み書きとも不可(GAS だけが使う)。
+- 効果: 期限の知らせ・送り先の設定・未読の再通知の設定の読み取りが、Firestore から RTDB に移る。

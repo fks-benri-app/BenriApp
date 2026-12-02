@@ -25,6 +25,12 @@ export function watchReadState(studentId, onChange, onError) {
   return onValue(ref(db, 'state/' + studentId), (snap) => onChange(snap.val() || {}), onError);
 }
 
+// 通知の設定の写し(prefs/{生徒ID})。GAS が読む
+export function setPrefsMirror(studentId, prefs) {
+  db = db || getDatabase(app);
+  return set(ref(db, 'prefs/' + studentId), prefs);
+}
+
 // 授業ID → 時刻 の全体を、変わるたびに onChange に渡す。戻り値は購読の解除
 export function watchCourseSeq(onChange, onError) {
   db = db || getDatabase(app);
