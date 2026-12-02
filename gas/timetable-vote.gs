@@ -15,17 +15,24 @@ function voteResponse_(p) {
 const BASE_DATE_ = 'base';
 
 // 送り主(学校のアカウント)を確かめる。投票権を外した人(スクリプトプロパティ VOTE_BLOCKED の、カンマ区切りの番号)は除く
-function voterOf_() {
-  // appscript.json: 実行は利用者・ドメイン内のみ
-  const info = parseStudentId_(Session.getActiveUser().getEmail());
-  if (!info) throw new Error('学校のアカウントではありません');
+function voterOf_(p) {
+  // ID トークンと Google セッションの両方で本人を確かめる(外部サイトからの呼び出しを防ぐ)
+  const me = requireStudent_(p);
   const blocked = (PropertiesService.getScriptProperties().getProperty('VOTE_BLOCKED') || '').split(',').map((x) => x.trim());
-  if (blocked.indexOf(info.studentId) >= 0) throw new Error('この端末からは投票できません');
-  return { me: info.studentId };
+  if (blocked.indexOf(me) >= 0) throw new Error('この端末からは投票できません');
+  return { me: me };
+}
+
+// 日付と鍵の形式を確かめる(形式を変えた無制限の行追加を防ぐ)
+function assertVoteParams_(me, p) {
+  const dateOk = p.date === BASE_DATE_ || /^\d{1,2}\/\d{1,2}$/.test(p.date || '');
+  if (!dateOk || !/^[1-3]-[A-Z0-9]$/.test(p.key || '')) throw new Error('指定が違います');
+  assertOwnGrade_(me, p.key);
 }
 
 function castTimetableVote_(p) {
-  const { me } = voterOf_();
+  const { me } = voterOf_(p);
+  assertVoteParams_(me, p);
   const candidate = JSON.stringify(JSON.parse(p.candidate)); // 形をそろえて比べる
   if (p.date !== BASE_DATE_) return writerCall_('vote', { me, date: p.date, key: p.key, candidate, threshold: VOTE_THRESHOLD_ });
   // 提案版への投票: 閾値に届いたら、決定版へ上書きするので、表の範囲と中身も渡す
@@ -46,7 +53,8 @@ function proposeResponse_(p) {
 }
 
 function saveProposal_(p) {
-  const { me } = voterOf_();
+  const { me } = voterOf_(p);
+  assertVoteParams_(me, p);
   const key = p.key;
   const candidate = JSON.stringify(JSON.parse(p.candidate));
   if (p.date !== BASE_DATE_) return writerCall_('propose', { me, date: p.date, key, candidate });
