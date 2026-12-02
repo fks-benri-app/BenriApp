@@ -200,7 +200,7 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   // 既読(RTDB の state)を購読する
   useEffect(() => {
     if (!studentId) return undefined;
-    return watchReadState(studentId, (obj) => setServerReads(new Set(Object.keys(obj))), () => {});
+    return watchReadState(studentId, Date.now() - READ_WINDOW_MS, (obj) => setServerReads(new Set(Object.keys(obj))), () => {});
   }, [studentId]);
 
   // 自分の授業のどれかの時刻が、覚えたものと違えば Firestore の購読を始める
@@ -219,10 +219,10 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   }, [idsKey, checkSeq]);
 
   useEffect(() => {
-    if (!studentId) return undefined;
+    if (!studentId || idsKey === null) return undefined;
     // Realtime Database に届かないときは、いつも通り Firestore を読む
-    return watchCourseSeq((all) => { seqNow.current = all; checkSeq(); }, () => setAttachDb(true));
-  }, [studentId, checkSeq]);
+    return watchCourseSeq(idsKey ? idsKey.split(',') : [], (all) => { seqNow.current = all; checkSeq(); }, () => setAttachDb(true));
+  }, [studentId, idsKey, checkSeq]);
 
   useEffect(() => {
     if (!studentId || !source) return undefined;
