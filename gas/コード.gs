@@ -99,6 +99,57 @@ function getVerifiedEmail_() {
   return effective;
 }
 
+// 管理者だけが手動で動かす関数(移行・再生成・テスト等)の入口で呼ぶ。
+// スクリプトプロパティ ADMIN_EMAIL に管理者の学校アドレスを設定しておくこと。
+// 末尾が _ でない関数は google.script.run から生徒も呼べるため、ここで止める
+function assertAdmin_() {
+  const admin = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL');
+  if (!admin || Session.getEffectiveUser().getEmail() !== admin) {
+    throw new Error('この操作は管理者だけが実行できます');
+  }
+}
+
+// Firebase の ID トークンを検証して生徒IDを返す。JSONP は周囲の Google セッションだけでも
+// 呼べてしまう(外部サイトからの CSRF・資料の読み取り)ため、アプリだけが持つトークンを必須にする
+function studentIdFromIdToken_(idToken) {
+  if (!idToken) throw new Error('認証できません');
+  const res = UrlFetchApp.fetch(
+    'https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken),
+    { muteHttpExceptions: true }
+  );
+  if (res.getResponseCode() !== 200) throw new Error('認証できません');
+  const j = JSON.parse(res.getContentText());
+  const uid = j.user_id || j.sub || '';
+  if (j.aud !== FIRESTORE_PROJECT_ID || !/^\d{6}$/.test(uid)) throw new Error('認証できません');
+  return uid;
+}
+
+// ID トークンの生徒IDと、Google セッションの生徒IDが同じ人であることを確かめる
+function requireStudent_(p) {
+  const uid = studentIdFromIdToken_(p && p.idToken);
+  const info = parseStudentId_(Session.getActiveUser().getEmail());
+  if (!info || info.studentId !== uid) throw new Error('認証できません');
+  return uid;
+}
+
+// 生徒IDから学年(1〜3)を出す。アプリ側 profile.js の gradeOf と同じ基準
+function gradeOfStudent_(studentId) {
+  if (!/^\d{6}$/.test(studentId)) return null;
+  const entry = 2000 + Number(studentId.slice(0, 2));
+  const now = new Date(); // GAS のタイムゾーンは Asia/Tokyo
+  const year = now.getMonth() + 1 >= 4 ? now.getFullYear() : now.getFullYear() - 1;
+  const grade = year - entry + 1;
+  return grade >= 1 && grade <= 3 ? grade : null;
+}
+
+// 時間割の表は、自分の学年のものだけ操作できる(講座は本人の申告のため、学年だけ照らす)
+function assertOwnGrade_(studentId, key) {
+  const grade = gradeOfStudent_(studentId);
+  if (!grade || Number(String(key).split('-')[0]) !== grade) {
+    throw new Error('自分の学年の表だけ操作できます');
+  }
+}
+
 // メールアドレスからstudentIdを導出（旧機能）
 function parseStudentId_(email) {
   const match = email.match(EMAIL_PATTERN);
@@ -176,8 +227,10 @@ function checkNewAssignments() {
   const threads = GmailApp.search(query, 0, MAX_THREADS);
 
   const fresh = [];
+  const failedThreads = new Set(); // 解析に失敗したスレッドはラベルを付けず、次回に再試行する
   threads.forEach(thread => {
     thread.getMessages().forEach(message => {
+     try {
       const info = parseClassroomEmail_(message);
       // 授業の中で共有できる投稿は、全員で同じ鍵(postKey)を保存先のIDにする。共有できなければ、これまでどおりメールのID
       const ref = parsePostLink_(info.link);
@@ -192,17 +245,26 @@ function checkNewAssignments() {
         markUnread_(studentId, ref.postKey, message.getDate(), info);
       }
       if (!info.deleted) fresh.push({ info, docId, rec });
+     } catch (e) {
+      failedThreads.add(thread);
+      console.error('メールの解析に失敗: ' + e);
+     }
     });
   });
 
-  if (threads.length > 0) addLabelInBatches_(label, threads);
-  if (threads.length < MAX_THREADS) props.setProperty('lastCheckedMs', String(startedAt));
-
+  // 通知を送ってからラベルと確認時刻を進める。先に進めると、送信に失敗した分が
+  // 次回の検索から外れて二度と送られない。失敗時は次回に再試行する
+  // (未読の印と授業の記録は同じ内容の再書き込みになるので、重複しても壊れない)
   try {
     notifyFresh_(studentId, fresh);
   } catch (e) {
     console.error('通知の送信に失敗: ' + e);
+    return;
   }
+
+  const doneThreads = threads.filter(t => !failedThreads.has(t));
+  if (doneThreads.length > 0) addLabelInBatches_(label, doneThreads);
+  if (threads.length < MAX_THREADS && failedThreads.size === 0) props.setProperty('lastCheckedMs', String(startedAt));
 
   // 端末のトピック購読を、所属授業に合わせる(1時間に1回。USE_FCM が false の間は何もしない)
   try {
@@ -630,6 +692,7 @@ function testSend() {
 }
 
 function makePushKeySecret() {
+  assertAdmin_();
   const p = PropertiesService.getScriptProperties();
   if (p.getProperty('PUSH_KEY_SECRET')) throw new Error('既に設定済みです。再生成すると全員の通知が止まります');
   p.setProperty('PUSH_KEY_SECRET', Utilities.getUuid() + Utilities.getUuid());
