@@ -63,54 +63,35 @@ function ff_(field, op, value) {
 }
 function tsv_(ms) { return { timestampValue: new Date(ms).toISOString() }; }
 
-// 全生徒のお知らせから、条件に合うものを探す(collection group)
-function queryAnnouncements_(filters) {
+// 授業の投稿から、条件に合うものを探す(collection group)
+function queryCoursePosts_(filters) {
   const res = fsRequest_(
     'https://firestore.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID + '/databases/(default)/documents:runQuery',
     'POST',
     {
       structuredQuery: {
-        from: [{ collectionId: 'announcements', allDescendants: true }],
+        from: [{ collectionId: 'posts', allDescendants: true }],
         where: { compositeFilter: { op: 'AND', filters: filters } },
       },
     }
   );
-  if (res.getResponseCode() !== 200) throw new Error('お知らせの検索に失敗: ' + res.getContentText());
+  if (res.getResponseCode() !== 200) throw new Error('授業の投稿の検索に失敗: ' + res.getContentText());
   return JSON.parse(res.getContentText())
     .filter(function (row) { return row.document; })
     .map(function (row) {
-      // 名前の形: projects/…/documents/users/{生徒ID}/announcements/{docId}
-      const parts = row.document.name.split('/');
       const f = row.document.fields || {};
       const str = function (k) { return (f[k] && f[k].stringValue) || ''; };
-      const flag = function (k) { return !!(f[k] && f[k].booleanValue); };
-      const ts = function (k) { return f[k] && f[k].timestampValue ? Date.parse(f[k].timestampValue) : NaN; };
+      const ref = parsePostLink_(str('link'));
       return {
-        docId: parts[parts.length - 1],
-        studentId: parts[parts.length - 3],
-        title: str('title'),
+        postKey: ref ? ref.postKey : '',
+        courseId: ref ? ref.courseId : '',
         courseName: str('courseName'),
-        link: str('link'),
-        dueDate: str('dueDate'),
-        dueAtMs: ts('dueAt'),
-        receivedAtMs: ts('receivedAt'),
-        read: flag('read'),
-        reminded: flag('reminded'),
-        unreadNotified: flag('unreadNotified'),
-        deleted: flag('deleted'),
+        title: str('title'),
+        deleted: !!(f.deleted && f.deleted.booleanValue),
+        dueAtMs: f.dueAt && f.dueAt.timestampValue ? Date.parse(f.dueAt.timestampValue) : NaN,
       };
-    });
-}
-
-// 生徒のお知らせに、送った印を立てる(ほかの項目は変えない)
-function markFlag_(r, field) {
-  const res = fsRequest_(
-    fsDocUrl_('/users/' + encodeURIComponent(r.studentId) + '/announcements/' + encodeURIComponent(r.docId)) +
-      '?updateMask.fieldPaths=' + field,
-    'patch',
-    { fields: (function () { const o = {}; o[field] = { booleanValue: true }; return o; })() }
-  );
-  if (res.getResponseCode() >= 300) console.error('印を付けられませんでした(' + field + '): ' + res.getContentText());
+    })
+    .filter(function (p) { return p.postKey; });
 }
 
 // 同じ実行の中で、生徒の設定を何度も読まないための箱
@@ -119,89 +100,61 @@ function prefsCacheFor_(cache, studentId) {
   return cache[studentId];
 }
 
-// 課題の期限の知らせ。毎時のトリガーから呼ぶ。JST の18時以降に、生徒が設定した「何日前」に当たる課題を送る
+// 課題の期限の知らせ。毎日18時のトリガーから1回だけ呼ぶ(1日1回なので、送った印は付けない)。
+// 期限が「明日から3日後の0時まで」の授業の投稿について、会員のうち、設定の「何日前」に当たる人に送る
 function sendDueReminders() {
   const now = Date.now();
-  if (jstHourOf_(now) < REMIND_HOUR_JST) return;
-
   const todayStart = jstMidnight_(jstDateOf_(now));
-  // 明日から3日後の0時まで(設定できる最大は3日前)。送り済み(reminded)は検索に出さない
-  const rows = queryAnnouncements_([
-    ff_('reminded', 'EQUAL', { booleanValue: false }),
+  const posts = queryCoursePosts_([
     ff_('dueAt', 'GREATER_THAN_OR_EQUAL', tsv_(todayStart + DAY_MS)),
     ff_('dueAt', 'LESS_THAN', tsv_(todayStart + 4 * DAY_MS)),
   ]);
-  const cache = {};
-  rows.forEach(function (r) {
-    if (r.reminded || r.deleted || isNaN(r.dueAtMs)) return;
-    const prefs = prefsCacheFor_(cache, r.studentId);
-    if (!prefs.remindAssignment.on) {
-      markFlag_(r, 'reminded'); // 設定がオフの生徒には、もう読まない(オンに戻しても、この課題は対象外)
-      return;
-    }
+  posts.forEach(function (p) {
+    if (p.deleted || isNaN(p.dueAtMs)) return;
     // 期限の日の0時と、今日の0時の差(日数)が、設定の「何日前」と同じなら送る
-    const daysUntil = Math.round((jstMidnight_(jstDateOf_(r.dueAtMs)) - todayStart) / DAY_MS);
-    if (daysUntil !== prefs.remindAssignment.daysBefore) return;
-    if (!notifyAllowed_(prefs, courseIdFromLink_(r.link))) {
-      markFlag_(r, 'reminded'); // 授業をオフにしている生徒には送らない。二度と見ない
-      return;
-    }
-    try {
-      const sent = sendPushToStudent_(
-        r.studentId,
-        r.courseName || '課題',
-        '明日が期限: ' + r.title,
-        APP_URL + '?open=' + encodeURIComponent(r.docId)
-      );
-      if (sent.ok) markFlag_(r, 'reminded'); // 送れたときだけ印を立てる
-    } catch (e) {
-      console.error('期限の知らせに失敗(' + r.docId + '): ' + e);
-    }
+    const daysUntil = Math.round((jstMidnight_(jstDateOf_(p.dueAtMs)) - todayStart) / DAY_MS);
+    const members = listMembers_(p.courseId);
+    const prefsById = getNotifyPrefsMany_(members);
+    members.forEach(function (id) {
+      const prefs = prefsById[id] || NOTIFY_PREFS_DEFAULT;
+      if (!prefs.remindAssignment.on || prefs.remindAssignment.daysBefore !== daysUntil) return;
+      if (!notifyAllowed_(prefs, p.courseId)) return;
+      try {
+        sendPushToStudent_(id, p.courseName || '課題', '明日が期限: ' + p.title, APP_URL + '?open=' + encodeURIComponent(p.postKey));
+      } catch (e) {
+        console.error('期限の知らせに失敗(' + p.postKey + '): ' + e);
+      }
+    });
   });
 }
 
-// 未読のお知らせの再通知。毎時のトリガーから呼ぶ。受け取ってから、生徒が設定した時間がたった未読を送る
+// 未読のお知らせの再通知。3時間ごとのトリガーから呼ぶ。Realtime Database の未読の一覧から、設定の時間がたったものを送る。
+// 既読になると、アプリがその印を消す(消えていれば、もう送らない)
 function sendUnreadReminders() {
   const now = Date.now();
-  // 最短の12時間前から、14日前までの未読を見る(それより新しいもの・古いものは対象外)
-  // 通知済み(unreadNotified)は検索に出さない。これで、同じ未読を毎時読み直すことがなくなる
-  const rows = queryAnnouncements_([
-    ff_('read', 'EQUAL', { booleanValue: false }),
-    ff_('unreadNotified', 'EQUAL', { booleanValue: false }),
-    ff_('receivedAt', 'LESS_THAN_OR_EQUAL', tsv_(now - 12 * HOUR_MS)),
-    ff_('receivedAt', 'GREATER_THAN', tsv_(now - 14 * DAY_MS)),
-  ]);
-  const cache = {};
-  rows.forEach(function (r) {
-    if (r.read || r.unreadNotified || r.deleted || isNaN(r.receivedAtMs)) return;
-    const prefs = prefsCacheFor_(cache, r.studentId);
-    if (!prefs.remindUnread.on) {
-      markFlag_(r, 'unreadNotified'); // 設定がオフの生徒には、もう読まない
-      return;
-    }
-    if (now - r.receivedAtMs < prefs.remindUnread.afterHours * HOUR_MS) return; // まだ時間がたっていない
-    if (!notifyAllowed_(prefs, courseIdFromLink_(r.link))) {
-      markFlag_(r, 'unreadNotified');
-      return;
-    }
-    try {
-      const sent = sendPushToStudent_(
-        r.studentId,
-        r.courseName || 'お知らせ',
-        '未読のお知らせ: ' + r.title,
-        APP_URL + '?open=' + encodeURIComponent(r.docId)
-      );
-      if (sent.ok) markFlag_(r, 'unreadNotified');
-    } catch (e) {
-      console.error('未読の再通知に失敗(' + r.docId + '): ' + e);
-    }
+  const all = rtdbGet_('unread') || {};
+  const ids = Object.keys(all);
+  const prefsById = getNotifyPrefsMany_(ids);
+  ids.forEach(function (id) {
+    const items = all[id] || {};
+    const prefs = prefsById[id] || NOTIFY_PREFS_DEFAULT;
+    Object.keys(items).forEach(function (key) {
+      const u = items[key];
+      if (!u || typeof u.at !== 'number') return;
+      if (now - u.at > UNREAD_MAX_AGE_MS) return unreadRemove_(id, key);
+      if (u.notified || !prefs.remindUnread.on) return;
+      if (now - u.at < prefs.remindUnread.afterHours * HOUR_MS) return; // まだ時間がたっていない
+      if (!notifyAllowed_(prefs, String(u.course))) return;
+      try {
+        const sent = sendPushToStudent_(id, u.heading || 'お知らせ', '未読のお知らせ: ' + u.title, u.url);
+        if (sent.ok) rtdbPut_(['unread/' + encodeURIComponent(id) + '/' + key + '/notified'], true);
+      } catch (e) {
+        console.error('未読の再通知に失敗(' + key + '): ' + e);
+      }
+    });
   });
 }
 
-// 1回だけ実行する: 2つの処理の trigger を設定する(既存の trigger は作り直す)
-//   ・課題の期限: 毎日 18 時(18時台の1回だけ。1日に何度も検索しない)
-//   ・未読のお知らせ: 3時間ごと(12時間以上たった未読を送る。送る時刻は最大3時間ずれる)
-// 注意: atHour は GAS プロジェクトのタイムゾーンで解釈される。プロジェクトが Asia/Tokyo になっているか確認する
 function setupDueReminderTrigger() {
   const names = ['sendDueReminders', 'sendUnreadReminders'];
   ScriptApp.getProjectTriggers().forEach(function (t) {

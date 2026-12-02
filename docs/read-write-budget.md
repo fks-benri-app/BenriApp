@@ -92,3 +92,13 @@ Realtime Database の転送量: 2KB × 800 人 × 50 回 = 約 80MB/日(約 2.4G
 - 読むのは授業の投稿(`USE_COURSE_POSTS = true`)。既読は `readState/main`。
 - 必要な索引: コレクション グループ `posts` の `courseId`(昇順)+ `receivedAt`(降順)。初回に出るエラーのリンクから作る。
 - 注意: 移行前の投稿(`migrate-course-store.gs` で書いたもの)は、時刻を変えないので、古い端末は6時間たつまで気づかないことがある。
+
+## 実装メモ(2026-12-02): 生徒ごとのお知らせの保存をやめ、未読の印を Realtime Database へ
+
+- お知らせ本体は授業ごとに1回だけ(`courses/{授業ID}/posts`)。生徒ごとの `users/{ID}/announcements` には書かない。
+- 未読の印: `unread/{生徒ID}/{投稿の鍵}` = { at, course, heading, title, url, notified }。メールを確かめた生徒の GAS が書く(`markUnread_`)。アプリは既読にしたら消す(`clearUnread`)。
+- 未読の再通知(3時間ごと): Realtime Database の未読を読み、設定の時間がたったものを送る。送ったら `notified` を立てる。3日より古いものは消す(`UNREAD_MAX_AGE_MS`)。
+- 期限の知らせ(毎日18時): 授業の投稿の期限から、会員の中で「何日前」に当たる人に送る。1日1回なので、送った印は付けない。
+- 投稿の鍵は、数字の授業 ID を使う(`parsePostLink_` と、アプリの `toAnnouncement` で同じ作り方)。
+- 必要な索引: コレクション グループ `posts` の `dueAt`(昇順)。初回の期限の知らせの実行で出るエラーのリンクから作る。
+- 注意: 授業に入っていない(リンクが無い)メールの本文は、生徒ごとに保存しなくなった。段階1で、もともと一覧には出ない。

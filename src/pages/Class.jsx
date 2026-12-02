@@ -171,7 +171,7 @@ export default function Class() {
 
   // 一覧に無いお知らせ(通知の直後で、まだ端末に入っていない等)は、閉じずに1件だけ直接読んで開く
   const [fetched, setFetched] = useState(null); // { id, item } か { id, missing: true }
-  const listed = detailId ? items.find((a) => a.id === detailId) : null;
+  const listed = detailId ? items.find((a) => a.id === detailId || a.postKey === detailId) : null;
   const isListed = !!listed;
   const detail = listed || (fetched && fetched.id === detailId && fetched.item) || null;
   useEffect(() => {
