@@ -3,9 +3,9 @@
 Google Classroom のお知らせ・課題を、スマホのプッシュ通知で受け取り、アプリ内で一覧できる PWA です。
 画面は GitHub Pages で配信する React アプリです。新着の検知と通知の送信は、Google Apps Script(GAS)が行います。
 
-> **現在の状態**
-> 通知は FCM だけで送ります(OneSignal は撤去済み)。お知らせは生徒ごとに保存し、授業に入っている生徒に表示します。授業の投稿は GAS が授業ごとにも保存していますが、アプリは読みません。既読は生徒ごとに持ちます。
-> 計画の詳細は [通知の仕様(改訂版)](docs/notification-spec.md) を見てください。
+> **現在の状態(2026-12-02)**
+> 通知は FCM だけで送ります(OneSignal は撤去済み)。お知らせは授業ごとに1回だけ保存し、授業に入っている生徒が読みます。既読・未読の印・通知の設定・会員の写しは Realtime Database に置きます。
+> 読み取りと書き込みの見積もりは [読み取り・書き込みの見積もり](docs/read-write-budget.md)、項目の約束は [Firestore の項目の約束](docs/firestore-schema.md) を見てください。通知の仕様は [通知の仕様(改訂版)](docs/notification-spec.md) を見ますが、一部は今の実装と違います(下の注意を見る)。
 
 ## 目次
 
@@ -162,15 +162,17 @@ firestore.rules               Firestore のセキュリティルール
 GAS のコードは `gas/` にあります。ただし、GAS のプロジェクト本体は Google 側にあります。このリポジトリを push しても、自動では反映されません。反映するには、GAS エディタにコピーするか、clasp などを使います。
 
 - スクリプトプロパティ: `FIREBASE_SERVICE_ACCOUNT`(FCM と Firestore の認証)、`PUSH_KEY_SECRET`(旧・通知キーの元になる値。今の送信では使いません)
-- リマインド: `gas/assignment-reminder.gs` にあります。`setupDueReminderTrigger` を 1 回実行して、毎時の trigger を設定してください。
-  - 課題の期限: 生徒が設定した「何日前」(1〜3 日)に、JST の 18 時以降に知らせます。
-  - 未読のお知らせ: 受け取ってから、設定した時間(12 時間・1 日・3 日)がたった未読を、1 回だけ知らせます。
-- 既読は、アプリで読むと `users/{ID}/readState/main` に書きます。あわせて、生徒ごとの `announcements` の `read` / `readAt` も付けます。サーバーが未読を判断するためです。
-- 次の 2 つは、Firebase の設定が必要です。
-  - `firestore.rules` を公開し直してください。本人が書けるのは、既読(`readState`・`announcements` の `read` / `readAt`)などに限ります。
-  - 検索用の複合インデックスが要ります。`announcements` の `read` と `receivedAt`、授業の投稿(コレクション グループ `posts`)の `courseId` と `receivedAt`、期限切れ掃除用の `expireAt`。初回の実行でエラーが出たら、ログのリンクから作成してください。
-- この機能を入れる前に保存されたお知らせには、`dueAt` や `read` がありません。そのため、リマインドの対象になりません。
-- 古い授業の投稿は、中央の GAS の `migratePersonalDryRun()` で件数を確かめてから、`migratePersonalRun(from, to)` で生徒ごとの文書に移します(日数の範囲を指定。1回の書き込みは 4,000 件まで。既にある文書は上書きしません)。
+- 通知の trigger: `gas/assignment-reminder.gs` の `setupDueReminderTrigger` を 1 回実行して設定します。
+  - 期限の知らせ: 毎日 18 時に、授業の投稿の期限から、会員の「何日前」(1〜3 日)に当たる人へ送ります。
+  - 未読の再通知: 3 時間ごとに、Realtime Database の未読の印から、設定した時間(12 時間・1 日・3 日)がたったものを 1 回だけ送ります。
+  - 既読の掃除: 毎日 3 時に、7 日より古い既読の印を消します(`pruneReadState`)。
+- Firebase の設定(初回だけ):
+  - `firestore.rules` を公開し直してください。
+  - `database.rules.json` を Firebase コンソールの Realtime Database のルールに貼ってください。
+  - Realtime Database の場所は `src/config.js` の `databaseURL` と同じにします。
+  - `backfillRtdbMirror()` を 1 回実行して、通知の設定と会員を RTDB に写してください(静かなときに。実行中に会員が増えると、その分は消えることがあります)。
+  - 検索用の複合インデックス(コレクション グループ `posts`): `courseId` と `receivedAt`、`dueAt`。初回の実行でエラーが出たら、ログのリンクから作成してください。
+- 古い授業の投稿は、中央の GAS の `migratePersonalDryRun()` で件数を確かめてから、`migratePersonalRun(from, to)` で生徒ごとの文書に移せます(旧方式。今のアプリは読みません)。
 
 ## 時間割読み取り(テスト機能)
 

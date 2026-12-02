@@ -1,5 +1,12 @@
 # BenriApp 通知の仕様(改訂版)
 
+> **注意(2026-12-02)**: この仕様は設計時点(2026-11-03)のものです。今の実装との主な違いは次のとおりです。
+> - 授業の投稿は GAS が1回だけ書き、アプリはそれを読む。生徒ごとの `users/{ID}/announcements` は書かない。
+> - 既読は `readState` ではなく、Realtime Database の `state` に置く(7日の窓)。
+> - 未読の再通知・期限の知らせ・通知の設定・会員の一覧は、Realtime Database(`unread`・`prefs`・`members`)を使う。
+> - アプリは Realtime Database に常時つながらず、REST で読む(同時接続数の上限のため)。
+> 今の構造は `docs/firestore-schema.md` の「Realtime Database」と、CLAUDE.md の「お知らせの仕組み」を見てください。
+
 2026-11-03
 
 ## 目的と範囲
