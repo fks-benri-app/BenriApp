@@ -13,7 +13,9 @@ const CLASSROOM_HOME = 'https://classroom.google.com/';
 function loadSchoolEmail() {
   try {
     const p = new URLSearchParams(window.location.search).get('school');
-    if (p && /^[^\s@]+@[^\s@]+$/.test(p)) {
+    // 連携画面へ行った直後の戻りだけ受け付ける(第三者のリンクで学校メールを上書きされないため)
+    if (p && sessionStorage.getItem('expectSchoolReturn') === '1' && /^[^\s@]+@[^\s@]+$/.test(p)) {
+      sessionStorage.removeItem('expectSchoolReturn');
       localStorage.setItem(SCHOOL_KEY, p);
       // アドレスをURLに残さない
       const u = new URL(window.location.href);
@@ -77,6 +79,13 @@ export function useSchoolEmail(studentId) {
 // Classroom の投稿ページを開く。新しいタブは作らず、今の画面から移動する。
 // (Android のホーム画面アプリでは、アプリ内の表示(閉じるとアプリに戻る)で開く。タブが増えない)
 export function openExternal(url) {
+  // javascript: などの URL でスクリプトが動かないよう、http(s) だけ開く
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
+  } catch {
+    return;
+  }
   window.location.href = url;
 }
 
