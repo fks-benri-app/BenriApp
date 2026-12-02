@@ -13,7 +13,7 @@ import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import { THEMES } from '../lib/ui/themes';
-import { fetchTimetableSheets, blockFromTable, initBaseBlock } from '../lib/timetable/timetableSheet';
+import { fetchTimetableSheets, fetchTimetableBlock, blockFromTable, initBaseBlock } from '../lib/timetable/timetableSheet';
 import { annualNoteOf, resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
@@ -30,25 +30,39 @@ const rangeOf = (p) => {
 };
 // 表示している曜日の、今週の日付(月〜金)
 const dateOf = (wd) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + WEEKDAYS.indexOf(wd)); return d; };
-// 臨時版の案の中身を、読める文字にする
-const describeChange = (json) => {
-  try {
-    const c = JSON.parse(json);
-    const parts = (c.periods || []).map((x) => `${x.period}限 ${x.title}`);
-    (c.swap || []).forEach(([a, b]) => parts.push(`${a.date} ${a.period}限 ⇄ ${b.date} ${b.period}限`));
-    return parts.join(' / ') || '(内容なし)';
-  } catch (e) {
-    return '(読めない案)';
-  }
-};
 const sheetCacheKey = (k) => 'timetableSheet:' + k;
+// 自分が出した・投票した臨時版の案。確定を待たず、本人の表示にはすぐ入れる(決定版は書き換えない)
+const mineKey = (k) => 'timetableMine:' + k;
+const addMine = (k, date, json) => {
+  const list = peekLive(mineKey(k)) || [];
+  if (!list.some((x) => x.date === date && x.json === json)) rememberValue(mineKey(k), [...list, { date, json }]);
+};
+const nameOfCell = (v) => (typeof v === 'string' ? v : v?.name || '');
+// 修正案と決定版の違い(変わったコマだけ)
+function diffBlocks(base, next) {
+  const out = [];
+  if (!base || !next) return out;
+  const heads = next[0] || [];
+  next.slice(1).forEach((row, i) => {
+    row.forEach((v, j) => {
+      if (j === 0) return;
+      const from = nameOfCell(base[i + 1]?.[j]);
+      const to = nameOfCell(v);
+      if (from !== to) out.push({ col: heads[j], period: row[0], from, to });
+    });
+  });
+  return out;
+}
+const diffLabel = (d) => `${d.col}${d.period}限: ${d.from || '（なし）'} → ${d.to || '（なし）'}`;
+// 「12/3」の日付から、今年の Date
+const dateFromMd = (md) => { const [m, d] = String(md).split(/[/-]/).slice(-2).map(Number); const n = new Date(); return new Date(n.getFullYear(), m - 1, d); };
 // 初回の表で、まだ書き込めていない分(決定版の形)。書けたら消す
 const pendingBaseKey = (k) => 'timetablePending:' + k;
 // 修正案(提案版)を、見た印。違う案が出たら、また知らせる
 const seenProposalKey = (k) => 'timetableSeenProposal:' + k;
 
 // 修正案の表(見出し＋1〜7限)
-function ProposalGrid({ block }) {
+function ProposalGrid({ block, base }) {
   return (
     <div style={{ overflowX: 'auto' }}>
       <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.8em' }}>
@@ -58,7 +72,12 @@ function ProposalGrid({ block }) {
         <tbody>
           {block.slice(1).map((row, i) => (
             <tr key={i}>
-              {row.map((c, j) => <td key={j} style={{ padding: '0.3em', border: '1px solid var(--line)', color: 'var(--text-strong)', wordBreak: 'break-all', textAlign: 'center' }}>{c}</td>)}
+              {row.map((c, j) => {
+                const changed = j > 0 && base && nameOfCell(base[i + 1]?.[j]) !== nameOfCell(c);
+                return (
+                  <td key={j} style={{ padding: '0.3em', border: '1px solid var(--line)', color: changed ? '#FF8A1B' : 'var(--text-strong)', fontWeight: changed ? 700 : 400, background: changed ? 'rgba(255,138,27,0.12)' : 'transparent', wordBreak: 'break-all', textAlign: 'center' }}>{c}</td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
@@ -220,6 +239,16 @@ export default function Calendar() {
     let alive = true;
     const cached = peekLive(sheetCacheKey(key));
     if (cached) { setSheet(cached); setSheetLoad('ready'); }
+    // 決定版だけを先に取って、表を早く更新する(残りのタブは、そのあとで読む)
+    fetchTimetableBlock(key).then((block) => {
+      if (!alive || !hasBlock(block)) return;
+      setSheet((s) => {
+        if (!s || JSON.stringify(s.base) === JSON.stringify(block)) return s;
+        const n = { ...s, base: block };
+        rememberValue(sheetCacheKey(key), n);
+        return n;
+      });
+    }).catch(() => {});
     fetchTimetableSheets(key)
       .then(([base, annual, special, tpl, temp, proposal]) => {
         if (!alive) return;
@@ -411,10 +440,27 @@ export default function Calendar() {
   const dayDate = dateOf(day);
   const note = sheetLoad === 'ready' && sheet ? annualNoteOf(sheet.annual, dayDate) : ''; // 年間予定表の予定(B列)
   const temp = sheet?.temp || [];
-  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })) }) : null;
+  const mine = (key && peekLive(mineKey(key))) || [];
+  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine] }) : null;
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
   // この日の案。確定したものが無く、案が2つ以上あるときだけ「更新しますか？」を出す
   const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r));
+  // 臨時版の案の中身を「今の授業 → 変更後」で並べる
+  const curNameAt = (md, period) => {
+    if (!sheet?.base) return '';
+    const items = resolveDay({ date: dateFromMd(md), key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [] });
+    return items.find((x) => x.period === period)?.name || '';
+  };
+  const changeLinesOf = (r) => {
+    try {
+      const c = JSON.parse(r[2]);
+      const lines = (c.periods || []).map((x) => `${r[0]} ${x.period}限: ${curNameAt(r[0], x.period) || '（なし）'} → ${x.title}`);
+      (c.swap || []).forEach(([a, b]) => lines.push(`${a.date} ${a.period}限 ${curNameAt(a.date, a.period)} ⇄ ${b.date} ${b.period}限 ${curNameAt(b.date, b.period)}`));
+      return lines.length ? lines : ['（内容なし）'];
+    } catch (e) {
+      return ['（読めない案）'];
+    }
+  };
   // 修正案があって、見た印と違うとき、バナーを出す
   const proposalPending = Boolean(sheet?.proposal && JSON.stringify(sheet.proposal) !== JSON.stringify(sheet.base) && JSON.stringify(sheet.proposal) !== JSON.stringify(peekLive(seenProposalKey(key))));
   const dayDecided = temp.some((r) => isConfirmed(r) && sameMd(r[0], dayDate));
@@ -423,6 +469,7 @@ export default function Calendar() {
   async function choose(r) {
     setChoiceOpen(false);
     try {
+      addMine(key, r[0], r[2]);
       const res = await voteTimetable({ date: r[0], key, candidate: JSON.parse(r[2]) });
       putTemp((sheet.temp || []).map((x) => {
         if (x[0] !== r[0] || x[1] !== key || !x[2]) return x;
@@ -534,6 +581,7 @@ export default function Calendar() {
     const date = swap.pairs[0][0].date;
     setSwap(null);
     try {
+      addMine(key, date, JSON.stringify(candidate));
       await proposeTimetable({ date, key, candidate });
       putTemp([...(sheet.temp || []), [date, key, JSON.stringify(candidate), 0, false]]);
     } catch (e) {
@@ -657,7 +705,13 @@ export default function Calendar() {
       {proposalOpen && sheet?.proposal && (
         <ModalDialog zIndex={70} onClose={closeProposal} title={t('calendar.proposalTitle')}
           actions={<DialogButton onClick={closeProposal}>{t('calendar.choiceClose')}</DialogButton>}>
-          <ProposalGrid block={sheet.proposal} />
+          <ProposalGrid block={sheet.proposal} base={sheet.base} />
+          <div style={{ fontSize: '0.857em', margin: '0.6em 0', color: 'var(--text-strong)' }}>
+            <div style={{ color: 'var(--text-muted)' }}>{t('calendar.diffTitle')}</div>
+            {diffBlocks(sheet.base, sheet.proposal).length
+              ? diffBlocks(sheet.base, sheet.proposal).map((d) => <div key={diffLabel(d)}>{diffLabel(d)}</div>)
+              : <div>{t('calendar.diffNone')}</div>}
+          </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: '0.8em 0' }}>{t('calendar.proposalCount').replace('{n}', proposalCount)}</p>
           <DialogButton onClick={voteProposal}>{t('calendar.proposalVote')}</DialogButton>
         </ModalDialog>
@@ -669,7 +723,7 @@ export default function Calendar() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
             {dayCands.map((r) => (
               <button key={r[2]} type="button" onClick={() => choose(r)} style={{ textAlign: 'left', padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', outline: '1px var(--line) solid', outlineOffset: '-1px', color: 'var(--text-strong)', fontFamily: 'inherit', cursor: 'pointer' }}>
-                <div style={{ fontWeight: 600 }}>{describeChange(r[2])}</div>
+                {changeLinesOf(r).map((l) => <div key={l} style={{ fontWeight: 600, fontSize: '0.9em' }}>{l}</div>)}
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.choiceCount').replace('{n}', r[3] || 0)}</div>
               </button>
             ))}
@@ -699,6 +753,12 @@ export default function Calendar() {
             {editDraft[0].map((h, i) => (i > 0 && h ? (
               <button key={i} type="button" onClick={() => setEditCol(i)} style={{ padding: '0.4em 0.9em', border: 'none', borderRadius: '999px', background: i === editCol ? ACCENT : 'var(--surface-2, var(--surface))', color: i === editCol ? '#fff' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{h}</button>
             ) : null))}
+          </div>
+          <div style={{ fontSize: '0.857em', marginBottom: '0.6em', color: 'var(--text-strong)' }}>
+            <div style={{ color: 'var(--text-muted)' }}>{t('calendar.diffTitle')}</div>
+            {diffBlocks(sheet?.base, editDraft).length
+              ? diffBlocks(sheet?.base, editDraft).map((d) => <div key={diffLabel(d)}>{diffLabel(d)}</div>)
+              : <div>{t('calendar.diffNone')}</div>}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
             {[1, 2, 3, 4, 5, 6, 7].map((p) => (

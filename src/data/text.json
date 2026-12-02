@@ -26,6 +26,8 @@
     "proposalVote": "この案に投票する",
     "proposalCount": "{n}人が投票しています（3人で決定版になります）",
     "proposalDone": "修正案が決定版になりました。",
+    "diffTitle": "変わるところ",
+    "diffNone": "変わるところはありません",
     "reload": "再読み込み",
     "resetConfirm": "今の授業表は消えます。作り直しますか？",
     "edit": "修正",
