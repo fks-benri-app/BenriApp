@@ -12,11 +12,14 @@ async function rtdb(method, path, { body, query = '' } = {}) {
   const user = auth.currentUser;
   if (!user) throw new Error('未ログイン');
   const token = await user.getIdToken();
-  const qs = [query, 'auth=' + encodeURIComponent(token)].filter(Boolean).join('&');
-  const res = await fetch(firebaseConfig.databaseURL + '/' + path + '.json?' + qs, {
+  const res = await fetch(firebaseConfig.databaseURL + '/' + path + '.json' + (query ? '?' + query : ''), {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${token}`, // トークンを URL に残さない
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(15000), // 応答が返らないまま止まらないようにする
   });
   if (!res.ok) throw new Error('RTDB ' + res.status);
   return res.status === 204 ? null : res.json();
