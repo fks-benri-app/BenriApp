@@ -1,13 +1,27 @@
-// 公開の準備中に、ホームと授業の画面の代わりに出す案内。
+// 公開の準備中の画面。タイトルとタブのバーは出して、ほかの画面へ行けるようにする。
+import { useNavigate } from 'react-router-dom';
+import BottomNav from '../components/BottomNav';
+import { TitleHeader } from '../components/ClassBackdrop';
 import { t } from '../lib/ui/text';
 
-export default function ComingSoon() {
+export default function ComingSoon({ title, active }) {
+  const navigate = useNavigate();
+  const onSelect = (id) => {
+    if (id === 'home') navigate('/');
+    else if (id === 'class') navigate('/class');
+    else if (id === 'settings') navigate('/settings');
+    else if (id === 'calendar') navigate('/calendar');
+  };
   return (
-    <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: '2em max(16px, env(safe-area-inset-left, 0px))', textAlign: 'center', background: 'var(--bg)', color: 'var(--text-strong)' }}>
-      <div>
-        <h1 style={{ fontSize: '1.4em', margin: '0 0 0.6em' }}>{t('comingSoon.title')}</h1>
-        <p style={{ margin: 0, color: 'var(--text-muted)', lineHeight: 1.7 }}>{t('comingSoon.body')}</p>
-      </div>
-    </main>
+    <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--bg)', color: 'var(--text-strong)' }}>
+      <TitleHeader title={title} />
+      <main style={{ flex: 1, display: 'grid', placeItems: 'center', padding: '1.143em max(16px, env(safe-area-inset-left, 0px))', textAlign: 'center' }}>
+        <div>
+          <p style={{ margin: '0 0 0.6em', fontSize: '1.2em' }}>{t('comingSoon.title')}</p>
+          <p style={{ margin: 0, color: 'var(--text-muted)', lineHeight: 1.7 }}>{t('comingSoon.body')}</p>
+        </div>
+      </main>
+      <BottomNav active={active} onSelect={onSelect} />
+    </div>
   );
 }
