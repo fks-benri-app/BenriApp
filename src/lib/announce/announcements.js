@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadFirestore, markAnnouncementReadRemote } from '../data/firestoreLazy';
 import { watchLive, peekLive, rememberValue } from '../data/liveStore';
+import { claimedCourseIds, CLAIMS_EVENT } from '../data/claims';
 import { clearUnread, fetchCourseSeq, fetchReadState, readKeyOf, setRead } from '../data/seq';
 import { storage } from '../data/storage';
 import { cleanTeacher, cleanText, courseKey, courseLabel, joinTitleAndBody, kindOf, shortCourse } from './filters';
@@ -172,7 +173,17 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   const [courseIds, setCourseIds] = useState(() => (studentId && USE_COURSE_POSTS ? peekLive(coursesKey(studentId)) : null));
   // 別の端末で読んだ既読(RTDB の state。キーは readKeyOf の形)
   const [serverReads, setServerReads] = useState(() => new Set());
-  const idsKey = courseIds === null ? null : courseIds.slice(0, COURSE_IDS_LIMIT).join(',');
+  // 権限(クレーム)にある授業だけを読む。GAS の反映より先に届いた授業は、反映されるまで外す(読むと権限エラーになるため)
+  const [claimed, setClaimed] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => claimedCourseIds().then((c) => { if (alive) setClaimed(c); });
+    load();
+    window.addEventListener(CLAIMS_EVENT, load);
+    return () => { alive = false; window.removeEventListener(CLAIMS_EVENT, load); };
+  }, []);
+  const shown = courseIds === null || claimed === null ? null : courseIds.filter((c) => claimed.includes(c));
+  const idsKey = shown === null ? null : shown.slice(0, COURSE_IDS_LIMIT).join(',');
   const source = useMemo(() => {
     if (!studentId) return null;
     if (USE_COURSE_POSTS && idsKey === null) return null; // 授業IDがまだ届いていない

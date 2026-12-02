@@ -69,7 +69,44 @@ function ensureMember_(studentId, courseId) {
     return;
   }
   rtdbPut_(['members/' + encodeURIComponent(courseId) + '/' + encodeURIComponent(studentId)], true); // 会員の写し(RTDB)
+  syncCourseClaims_(studentId); // 失敗したら投げる(フラグを立てないので、次回また試す)
   props.setProperty(flag, '1');
+}
+
+// 所属の授業を、本人の権限(カスタムクレーム courses)に書く。投稿の読み取りは、この一覧で判定する(ルールは exists を使わない)。
+// アプリは取り直したトークンで反映される。生徒がまだ一度もログインしていないとアカウントが無く、失敗する(次回また試す)。
+function syncCourseClaims_(studentId) {
+  const courses = fsListDocs_('/users/' + encodeURIComponent(studentId) + '/courses').map(function (d) {
+    return decodeURIComponent(d.name.split('/').pop());
+  });
+  const json = JSON.stringify({ courses: courses });
+  if (json.length > 900) throw new Error('courses クレームが大きすぎます(上限 1000 バイト)');
+  const res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID + '/accounts:update', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + getServiceToken_('IDT_TOKEN', 'https://www.googleapis.com/auth/firebase') },
+    payload: JSON.stringify({ localId: studentId, customAttributes: json }),
+    muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() >= 300) throw new Error('courses クレームの設定失敗: ' + res.getContentText());
+}
+
+// 1回だけ実行する: 既存の生徒全員に、所属の授業のクレームを付ける(以前に登録ずみの生徒も含む)
+function backfillCourseClaims() {
+  const ids = {};
+  const res = fsRequest_(
+    'https://firestore.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID + '/databases/(default)/documents:runQuery',
+    'POST',
+    { structuredQuery: { from: [{ collectionId: 'courses', allDescendants: true }] } }
+  );
+  if (res.getResponseCode() !== 200) throw new Error('courses の読み取りに失敗: ' + res.getContentText());
+  JSON.parse(res.getContentText()).forEach(function (row) {
+    const m = row.document && row.document.name.match(/\/users\/([^/]+)\/courses\//);
+    if (m) ids[decodeURIComponent(m[1])] = true;
+  });
+  Object.keys(ids).forEach(function (id) {
+    try { syncCourseClaims_(id); } catch (e) { console.error(id + ': ' + e); }
+  });
 }
 
 // 文書の joinedAt だけを書く(まとめ書きの1件分)

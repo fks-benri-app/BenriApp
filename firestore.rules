@@ -28,21 +28,20 @@ service cloud.firestore {
     }
 
     // 授業ごとの投稿(全員宛て)を、授業の一覧(collection group)でまとめて読むための規則。
-    // 投稿に入っている courseId の授業に、本人が所属しているときだけ読める。
+    // 投稿の courseId が、本人のクレーム courses(GAS が書く所属の授業)に入っているときだけ読める。
+    // exists() は使わない(判定のたびに文書の読み取りが課金されるため)。
     match /{path=**}/posts/{postId} {
       allow read: if request.auth != null
         && resource.data.keys().hasAny(['courseId'])
         && resource.data.courseId is string
-        && resource.data.courseId.matches('^[0-9]+$') // 数字以外の ID は、パスを作る前に外す(判定の失敗を防ぐ)
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/courses/$(resource.data.courseId));
+        && resource.data.courseId in request.auth.token.courses;
       allow write: if false;
     }
 
-    // 授業ごとの投稿(全員宛て)。書くのは GAS だけ。読めるのは、その授業のメンバーだけ。
-    // メンバーかどうかは、本人の users/{生徒ID}/courses/{授業ID} があるかで決める(GAS が登録する)。
+    // 授業ごとの投稿(全員宛て)。書くのは GAS だけ。読めるのは、本人の所属の授業(クレーム courses)だけ。
     match /courses/{courseId}/posts/{postId} {
       allow read: if request.auth != null
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/courses/$(courseId));
+        && courseId in request.auth.token.courses;
       allow write: if false;
     }
 

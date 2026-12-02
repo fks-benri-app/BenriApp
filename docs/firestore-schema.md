@@ -50,7 +50,7 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 
 ### `courses/{授業ID}/posts/{投稿ID}`(授業ごとの投稿。全員宛て)
 
-- 書くのは GAS だけ。読めるのは、その授業に所属する本人(`users/{生徒ID}/courses/{授業ID}` があるとき)。
+- 書くのは GAS だけ。読めるのは、その授業に所属する本人(本人のクレーム `courses` に授業IDが入っているとき)。クレームは GAS が `users/{生徒ID}/courses` から書く(`syncCourseClaims_`)。ルールは exists() を使わない。
 - 中身は表示用・本文・期限・添付など。既読は含めない(既読は Realtime Database の `state`)。
 - `dueAt`(期限の知らせの検索用)と `expireAt`(掃除用)も入る。
 - `courseId`(文字列): 授業のID(数字)。GAS が書く。
