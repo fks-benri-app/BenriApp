@@ -26,13 +26,20 @@ import NotifySettings from './pages/NotifySettings';
 import ComingSoon from './pages/ComingSoon';
 import { t } from './lib/ui/text';
 
-// 公開の準備中。true の間は、予定表(/calendar)を「準備中」にする(元の画面は /dev/calendar から開ける)
+// 公開の準備中。true の間は、ホーム(/)と予定表(/calendar)を「準備中」にする(元の画面は /dev/home・/dev/calendar から開ける)
 const COMING_SOON = true;
 
 // ログイン済み(連携済み)の人だけが入れるページを包む
 function RequireIdentity({ children }) {
   const { identity } = useIdentity();
   return identity ? children : <Navigate to="/" replace />;
+}
+
+// 準備中のホーム。ログインしていない人には、連携画面を出す(ログインの入口を残すため)
+function ComingSoonHome() {
+  const { identity } = useIdentity();
+  if (!identity) return <LinkPage />;
+  return <ComingSoon title={t('home.title')} active="home" />;
 }
 
 // 「/」の画面。通知から起動した最初の1回だけ、お知らせ画面へ送る。
@@ -80,7 +87,8 @@ export default function App() {
   return (
     <Suspense fallback={null}>
     <Routes>
-      <Route path="/" element={<HomeRoute />} />
+      <Route path="/" element={COMING_SOON ? <ComingSoonHome /> : <HomeRoute />} />
+      <Route path="/dev/home" element={<HomeRoute />} />
       <Route path="/link" element={<LinkPage />} />
       <Route
         path="/class"
