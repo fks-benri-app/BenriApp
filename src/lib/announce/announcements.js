@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadFirestore, markAnnouncementReadRemote, saveReadStateRemote } from '../data/firestoreLazy';
 import { watchLive, peekLive, rememberValue } from '../data/liveStore';
-import { watchSeq } from '../data/seq';
+import { watchCourseSeq } from '../data/seq';
 import { storage } from '../data/storage';
 import { cleanTeacher, cleanText, courseKey, courseLabel, joinTitleAndBody, kindOf, shortCourse } from './filters';
 
@@ -15,14 +15,14 @@ const ANNOUNCEMENT_LIMIT = 30;
 // 端末にも保存する(新しい順に30件まで。本文の全文は保存しない)。
 const CACHE_SAVE_MAX = 30;
 const cacheKey = (studentId) => 'announcements:' + studentId;
-// 最後に変わった時刻(Realtime Database)を、前回見た値として覚える。変わっていなければ Firestore を読まない
+// 授業ごとの最後の時刻(Realtime Database)を、前回見た値として覚える。自分の授業が変わっていなければ Firestore を読まない
 const seqKey = (studentId) => 'seq:' + studentId;
 // 変わったことの知らせが届かなかったときの保険。覚えた時刻からこの時間を過ぎたら、Firestore を読み直す
 const SEQ_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
-// 授業ごとの投稿(courses/{授業ID}/posts)を読むか。false にすると、生徒ごとの announcements を読む(切り戻し用)。
+// 授業ごとの投稿(courses/{授業ID}/posts)を読む。false にすると、生徒ごとの announcements を読む(切り戻し用)。
 // 既読は授業の投稿なら users/{ID}/readState/main に書く。生徒ごとの announcements の既読(GAS の未読通知が見る)も続けて書く。
-const USE_COURSE_POSTS = false; // 生徒ごとの announcements を読む(授業ごとの投稿は読まない。読み取りの上限のため)
+const USE_COURSE_POSTS = true;
 // 「where in」で指定できる授業IDの数の上限(Firestore の制限)
 const COURSE_IDS_LIMIT = 30;
 const coursesKey = (studentId) => 'courses:' + studentId;
@@ -176,12 +176,13 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     return cached ? { status: 'ready', items: cached } : { status: 'loading', items: [] };
   });
   const [readIds, setReadIds] = useState(loadReadIds);
-  // 生徒ごとの Firestore の購読を始めてよいか。覚えた時刻と同じなら、端末の保存をそのまま出す(読み取りなし)
+  // Firestore の購読を始めてよいか。自分の授業の時刻が覚えたものと同じなら、端末の保存をそのまま出す(読み取りなし)
   const [attachDb, setAttachDb] = useState(() => {
     const saved = studentId && peekLive(seqKey(studentId));
-    return !USE_COURSE_POSTS && (!saved || Date.now() - saved.at > SEQ_MAX_AGE_MS);
+    return !saved || Date.now() - saved.at > SEQ_MAX_AGE_MS;
   });
-  const seqNow = useRef(null); // Realtime Database で届いた、いまの時刻
+  const seqNow = useRef(null); // Realtime Database で届いた、授業ID → 時刻
+  const idsRef = useRef(null); // 本人の授業ID(カンマ区切り。idsKey と同じ)
   const [older, setOlder] = useState(() => {
     const o = source && !source.empty ? olderFor(source.key) : null;
     return { items: o ? o.items : [], hasMore: o ? o.hasMore : false, loading: false };
@@ -209,24 +210,36 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     );
   }, [studentId]);
 
-  // 生徒ごとの最後の時刻を見る。変わっていたら Firestore の購読を始める
-  useEffect(() => {
-    if (!studentId || USE_COURSE_POSTS) return undefined;
-    return watchSeq(studentId, (seq) => {
-      seqNow.current = seq;
-      const saved = peekLive(seqKey(studentId));
-      const changed = !saved || saved.seq !== seq || Date.now() - saved.at > SEQ_MAX_AGE_MS;
-      if (seq == null || changed) setAttachDb(true); // 届かない(まだ無い)ときも、Firestore で確かめる
-    }, () => setAttachDb(true)); // Realtime Database に届かないときは、いつも通り Firestore を読む
+  // 自分の授業のどれかの時刻が、覚えたものと違えば Firestore の購読を始める
+  const checkSeq = useCallback(() => {
+    if (!studentId || seqNow.current === null || idsRef.current === null) return;
+    const ids = idsRef.current ? idsRef.current.split(',') : [];
+    const saved = peekLive(seqKey(studentId));
+    const savedSeq = (saved && saved.seq) || {};
+    const changed = !saved || ids.some((c) => (seqNow.current[c] || 0) !== (savedSeq[c] || 0));
+    if (changed || Date.now() - saved.at > SEQ_MAX_AGE_MS) setAttachDb(true);
   }, [studentId]);
 
   useEffect(() => {
-    if (!studentId || !source || !(USE_COURSE_POSTS || attachDb)) return undefined;
+    idsRef.current = idsKey;
+    checkSeq();
+  }, [idsKey, checkSeq]);
+
+  useEffect(() => {
+    if (!studentId) return undefined;
+    // Realtime Database に届かないときは、いつも通り Firestore を読む
+    return watchCourseSeq((all) => { seqNow.current = all; checkSeq(); }, () => setAttachDb(true));
+  }, [studentId, checkSeq]);
+
+  useEffect(() => {
+    if (!studentId || !source) return undefined;
     if (source.empty) { setState({ status: 'ready', items: [] }); return undefined; }
     const o = olderFor(source.key);
     setOlder({ items: o.items, hasMore: o.hasMore, loading: o.loading });
     const cached = peekLive(source.key, reviveItems);
     setState((prev) => (prev.items.length || prev.status === 'ready' ? prev : cached ? { status: 'ready', items: cached } : { status: 'loading', items: [] }));
+    // 変わっていなければ、端末の保存をそのまま出して読まない。端末に保存が無い授業(新しく入った授業など)は読む
+    if (!attachDb && cached) return undefined;
     // 購読は端末で1つだけ。画面を開き直しても読み直さず、覚えてある値をすぐ出す。変わったところだけ届く
     return watchLive(
       source.key,
@@ -239,7 +252,11 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
           if (!o2.cursor) o2.hasMore = snap.size >= ANNOUNCEMENT_LIMIT;
         },
         onValue: (items) => {
-          if (!USE_COURSE_POSTS && seqNow.current != null) rememberValue(seqKey(studentId), { seq: seqNow.current, at: Date.now() });
+          if (seqNow.current !== null && idsRef.current !== null) {
+            const ids = idsRef.current ? idsRef.current.split(',') : [];
+            const seq = Object.fromEntries(ids.filter((c) => seqNow.current[c] != null).map((c) => [c, seqNow.current[c]]));
+            rememberValue(seqKey(studentId), { seq, at: Date.now() });
+          }
           // 先頭の文書が届く前(端末の保存から出したとき)は、「もっと見る」の開始位置が無い。表示中の最後の時刻で代える
           const o2 = olderFor(source.key);
           if (!o2.head && !o2.cursorMs && items.length) o2.cursorMs = items[items.length - 1].receivedAtMs;

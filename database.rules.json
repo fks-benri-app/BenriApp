@@ -1,8 +1,8 @@
 {
   "rules": {
-    "seq": {
-      "$studentId": {
-        ".read": "auth != null && auth.uid == $studentId",
+    "courseSeq": {
+      ".read": "auth != null",
+      "$courseId": {
         ".write": false
       }
     }
