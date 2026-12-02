@@ -10,7 +10,7 @@ import { cleanTeacher, cleanText, courseKey, courseLabel, joinTitleAndBody, kind
 const READ_KEY = 'readIds';
 // 購読(リアルタイム)で持つのは新しい順の先頭だけ。古いものは「もっと見る」で、ページごとに1回だけ読む。
 // 起動のたびに100件読まないようにするため(読み取り回数を抑える)。
-const ANNOUNCEMENT_LIMIT = 30;
+const ANNOUNCEMENT_LIMIT = 50; // 全授業の新しい順。古いものは読まない(「もっと見る」は無し)
 
 // 前回取得したお知らせは liveStore が覚えており、開いた瞬間に表示する(あとで最新に差し替える)。
 // 端末にも保存する(新しい順に30件まで。本文の全文は保存しない)。
@@ -65,34 +65,6 @@ function sourceOf(studentId, ids) {
       fs.limit(ANNOUNCEMENT_LIMIT)
     ),
   };
-}
-
-// 古いページ(「もっと見る」で読んだもの)を、生徒ごとに、この画面のセッションの間だけ覚えておく。
-// 購読の先頭(head)は、購読が届くたびに更新する。cursor は次のページの開始位置(読んだ最後の文書)。
-const olderStore = new Map(); // 読む元の key → { head, cursor, items, hasMore, loading }
-// 「もっと見る」で読んだ古いページは端末にも残す(リロードしても読み直さないため。新しい順に OLDER_SAVE_MAX 件まで)
-const OLDER_SAVE_MAX = 90;
-const olderKey = (key) => 'older:' + key;
-function olderFor(key) {
-  let o = olderStore.get(key);
-  if (!o) {
-    const saved = peekLive(olderKey(key));
-    o = saved
-      ? { head: null, cursor: null, cursorMs: saved.cursorMs, items: reviveItems(saved.items), hasMore: saved.hasMore, loading: false }
-      : { head: null, cursor: null, cursorMs: null, items: [], hasMore: true, loading: false };
-    olderStore.set(key, o);
-  }
-  return o;
-}
-// 古いページを端末に保存する。先頭(新しい方)から残すので、残した最後の時刻から続けて読める
-function saveOlder(key, o) {
-  const kept = o.items.slice(0, OLDER_SAVE_MAX);
-  const last = kept[kept.length - 1];
-  rememberValue(olderKey(key), {
-    items: itemsToStored(kept),
-    hasMore: o.hasMore || kept.length < o.items.length,
-    cursorMs: last ? last.receivedAtMs : null,
-  });
 }
 
 // 保存した形 → 画面の形。「今日・昨日」の表示は、読んだ時点の日付で作り直す
@@ -203,10 +175,6 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   const seqNow = useRef(null); // Realtime Database で届いた、授業ID → 時刻
   const readsNow = useRef(null); // 既読(RTDB の state)を読み直す関数
   const idsRef = useRef(null); // 本人の授業ID(カンマ区切り。idsKey と同じ)
-  const [older, setOlder] = useState(() => {
-    const o = source && !source.empty ? olderFor(source.key) : null;
-    return { items: o ? o.items : [], hasMore: o ? o.hasMore : false, loading: false };
-  });
 
   // 本人の授業ID(入っている授業)を購読する。授業に入ると GAS が users/{id}/courses に書く
   useEffect(() => {
@@ -258,8 +226,6 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   useEffect(() => {
     if (!studentId || !source) return undefined;
     if (source.empty) { setState({ status: 'ready', items: [] }); return undefined; }
-    const o = olderFor(source.key);
-    setOlder({ items: o.items, hasMore: o.hasMore, loading: o.loading });
     const cached = peekLive(source.key, reviveItems);
     setState((prev) => (prev.items.length || prev.status === 'ready' ? prev : cached ? { status: 'ready', items: cached } : { status: 'loading', items: [] }));
     // 変わっていなければ、端末の保存をそのまま出して読まない。端末に保存が無い授業(新しく入った授業など)は読む
@@ -269,21 +235,12 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
       source.key,
       ({ fs, db }) => source.query(fs, db, null),
       {
-        // 購読の先頭の最後の文書を覚える(「もっと見る」の開始位置に使う)。上限より少なければ、もう古いものは無い
-        onSnap: (snap) => {
-          const o2 = olderFor(source.key);
-          o2.head = snap.docs[snap.docs.length - 1] || null;
-          if (!o2.cursor) o2.hasMore = snap.size >= ANNOUNCEMENT_LIMIT;
-        },
         onValue: (items) => {
           if (seqNow.current !== null && idsRef.current !== null) {
             const ids = idsRef.current ? idsRef.current.split(',') : [];
             const seq = Object.fromEntries(ids.filter((c) => seqNow.current[c] != null).map((c) => [c, seqNow.current[c]]));
             rememberValue(seqKey(studentId), { seq, at: Date.now() });
           }
-          // 先頭の文書が届く前(端末の保存から出したとき)は、「もっと見る」の開始位置が無い。表示中の最後の時刻で代える
-          const o2 = olderFor(source.key);
-          if (!o2.head && !o2.cursorMs && items.length) o2.cursorMs = items[items.length - 1].receivedAtMs;
           setState({ status: 'ready', items });
         },
         onError: (error) => {
@@ -339,61 +296,14 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     syncRead(ids);
   }, [syncRead]);
 
-  // 古いページを1つ読み足す。読んだ分は olderStore に残すので、画面を開き直しても読み直さない
-  const loadMore = useCallback(async () => {
-    if (!studentId || !source || source.empty) return;
-    const o = olderFor(source.key);
-    if (o.loading || !o.hasMore) return;
-    o.loading = true;
-    let failed = null;
-    setOlder((prev) => ({ ...prev, loading: true, error: null }));
-    try {
-      const { fs, db } = await loadFirestore();
-      // 端末の保存から出した一覧は、購読がまだ先頭を覚えていないことがある。そのときは先頭の位置を1回だけ読む
-      if (!o.cursor && !o.cursorMs && !o.head) {
-        const first = await fs.getDocs(source.query(fs, db, null));
-        o.head = first.docs[first.docs.length - 1] || null;
-        if (!o.head) { o.hasMore = false; return; }
-      }
-      // 続きの位置: この画面で読んだ最後の文書 → 端末に残した最後の時刻 → 先頭ページの最後
-      const after = o.cursor || (o.cursorMs ? fs.Timestamp.fromMillis(o.cursorMs) : o.head);
-      const snap = await fs.getDocs(source.query(fs, db, after));
-      const all = snap.docs.map(toAnnouncement);
-      o.items = [...o.items, ...all.filter((a) => !a.deleted)];
-      if (snap.docs.length) {
-        o.cursor = snap.docs[snap.docs.length - 1];
-        o.cursorMs = all[all.length - 1].receivedAtMs;
-      }
-      o.hasMore = snap.size >= ANNOUNCEMENT_LIMIT;
-      saveOlder(source.key, o);
-    } catch (e) {
-      console.error(e);
-      failed = String(e?.code || e?.message || e); // 画面にも出す(端末でコンソールを見なくても分かるように)
-    } finally {
-      o.loading = false;
-      setOlder({ items: o.items, hasMore: o.hasMore, loading: false, error: failed });
-    }
-  }, [studentId, source]);
-
-  // 購読の先頭と、読み足した古いページをつなぐ。同じお知らせは先頭の方(新しい版)を使う
-  const merged = useMemo(() => {
-    if (!older.items.length) return state.items;
-    const seen = new Set(state.items.map((a) => a.id));
-    const extra = [];
-    older.items.forEach((a) => {
-      if (!seen.has(a.id)) { seen.add(a.id); extra.push(a); }
-    });
-    return state.items.concat(extra);
-  }, [state.items, older.items]);
-
-  itemsRef.current = merged;
+  itemsRef.current = state.items;
 
   const items = useMemo(
-    () => (limitTo ? merged.slice(0, limitTo) : merged).map((a) => ({
+    () => (limitTo ? state.items.slice(0, limitTo) : state.items).map((a) => ({
       ...a,
       isUnread: !(readIds.has(a.id) || serverReads.has(readKeyOf(a.postKey)) || a.receivedAtMs < Date.now() - READ_WINDOW_MS),
     })),
-    [merged, readIds, serverReads, limitTo]
+    [state.items, readIds, serverReads, limitTo]
   );
 
   return {
@@ -402,10 +312,6 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     markRead,
     markAllRead,
     readIds,
-    hasMore: older.hasMore,
-    loadingMore: older.loading,
-    loadError: older.error || null,
-    loadMore,
   };
 }
 
