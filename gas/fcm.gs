@@ -108,7 +108,8 @@ function fcmUnsubscribeTopic_(token, topic) {
 }
 
 // ----- 購読の同期(生徒の GAS が、所属授業に合わせて端末をトピックへ入れる) -----
-const FCM_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000; // 同期は1日1回まで(毎時の同期は、読み取りの大半を占めていたため)
+const FCM_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000; // アプリを開いたときの同期は、1日1回まで
+const FCM_SAFETY_SYNC_MS = 7 * 24 * 60 * 60 * 1000; // 印を取りこぼしたときの保険(通常は印が付いたときだけ同期する)
 const FCM_TOKEN_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000; // 60日、アプリが開かれていない端末は消す
 
 // Firestore のコレクションの文書を、すべて取る(ページを分けて読む)
@@ -133,11 +134,17 @@ function fsListDocs_(path) {
 // 購読は冪等(すでにあれば 409 で成功扱い)なので、毎回全部を呼んでよい。
 // 所属授業のうち、通知オフ(notifyPrefs.offCourses)のものは購読を外す。
 // 無効になった端末(UNREGISTERED)は、users/{生徒ID}/fcmTokens から消す。
+// 購読を合わせ直す必要があると印を付ける(次の Gmail の確認で同期する)
+function markFcmDirty_() {
+  PropertiesService.getUserProperties().setProperty('fcmDirty', '1');
+}
+
 function fcmSyncStudent_(studentId) {
   if (!USE_FCM) return;
   const props = PropertiesService.getUserProperties();
   const last = Number(props.getProperty('fcmSyncAt') || 0);
-  if (Date.now() - last < FCM_SYNC_INTERVAL_MS) return;
+  const dirty = props.getProperty('fcmDirty') === '1'; // 所属の授業が増えた、またはアプリを開いた
+  if (!dirty && Date.now() - last < FCM_SAFETY_SYNC_MS) return;
 
   const base = '/users/' + encodeURIComponent(studentId);
   const userRes = fsRequest_(fsDocUrl_(base), 'get');
@@ -191,6 +198,7 @@ function fcmSyncStudent_(studentId) {
     });
   });
   props.setProperty('fcmSyncAt', String(Date.now()));
+  props.deleteProperty('fcmDirty');
   console.log('FCM購読の同期: 授業' + courses.length + '件 × 端末' + tokens.length + '件 / 購読' + stats.on +
     ' 解除' + stats.off + ' 削除' + stats.removed + ' 失敗' + stats.ng);
 }
