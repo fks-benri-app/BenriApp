@@ -7,11 +7,13 @@ const MIGRATE_MAX_WRITES = 4000;   // 1回の実行で書く生徒ごとの文�
 const MIGRATE_POST_LIMIT = 300;    // 投稿を読むときの1ページの件数
 
 function migratePersonalDryRun() {
+  assertAdmin_();
   return migratePersonal_(7, 0, false);
 }
 
 // fromDaysAgo 日前から toDaysAgo 日前までの投稿を移す(例: 14, 7 → 14日前〜7日前)
 function migratePersonalRun(fromDaysAgo, toDaysAgo) {
+  assertAdmin_();
   return migratePersonal_(fromDaysAgo, toDaysAgo, true);
 }
 
