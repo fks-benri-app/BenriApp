@@ -156,10 +156,11 @@ function sendUnreadReminders() {
 }
 
 function setupDueReminderTrigger() {
-  const names = ['sendDueReminders', 'sendUnreadReminders'];
+  const names = ['sendDueReminders', 'sendUnreadReminders', 'pruneReadState'];
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (names.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('sendDueReminders').timeBased().everyDays(1).atHour(REMIND_HOUR_JST).create();
   ScriptApp.newTrigger('sendUnreadReminders').timeBased().everyHours(3).create();
+  ScriptApp.newTrigger('pruneReadState').timeBased().everyDays(1).atHour(3).create();
 }
