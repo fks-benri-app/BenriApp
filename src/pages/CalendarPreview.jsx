@@ -333,6 +333,9 @@ export default function Calendar() {
   }
 
   // 学年・講座(組)がわからないときは、案内だけ出す
+  // 授業交換の状態。Hook は、早期の return より前に置く(描画のたびに数が変わるとエラーになるため)
+  const [swap, setSwap] = useState(null); // { names: 7行×5列, orig, pairs: [[a, b]], drag: 持ち上げている授業 }
+  const pressRef = useRef(null);
   if (!key) {
     return (
       <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
@@ -431,9 +434,6 @@ export default function Calendar() {
       setError(e.message);
     }
   };
-  // 授業交換: 月〜金の5×7を並べ、長押しで授業を持ち上げて、入れ替えたい枠で離す。入れ替えは臨時版の案(swap)として出す
-  const [swap, setSwap] = useState(null); // { names: 7行×5列, orig, pairs: [[a, b]], drag: 持ち上げている授業 }
-  const pressRef = useRef(null);
   const mdOfDate = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
   const startSwap = () => {
     if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
