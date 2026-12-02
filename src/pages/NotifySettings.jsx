@@ -1,5 +1,5 @@
 // 通知の設定画面。この端末のオン/オフと、授業ごとの設定。
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useIdentity } from '../auth/identity';
 import Icon from '../components/Icon';
@@ -63,6 +63,17 @@ export default function NotifySettings() {
     }
   }
 
+  // 保存は最新の設定を土台に直列化する。同時に変えても、古い設定で上書きし合わない
+  const prefsRef = useRef(prefs);
+  prefsRef.current = { ...prefs, ...(offOverride ? { offCourses: offOverride } : {}) };
+  const saveQueue = useRef(Promise.resolve());
+  function savePrefs(patch) {
+    const next = { ...prefsRef.current, ...patch };
+    prefsRef.current = next;
+    saveQueue.current = saveQueue.current.then(() => saveNotifyPrefs(studentId, next));
+    return saveQueue.current;
+  }
+
   // 1行の授業は、まとめた授業IDすべてを同じ状態にする(GAS は授業IDで判定するため)
   async function toggleCourse(ids) {
     const current = offOverride || prefs.offCourses;
@@ -71,7 +82,7 @@ export default function NotifySettings() {
     setNote('');
     setOffOverride(offCourses);
     try {
-      await saveNotifyPrefs(studentId, { ...prefs, offCourses });
+      await savePrefs({ offCourses });
     } catch (e) {
       console.error('通知設定の保存に失敗', e);
       setOffOverride(null);
@@ -84,7 +95,7 @@ export default function NotifySettings() {
   async function saveRemind(patch) {
     setNote('');
     try {
-      await saveNotifyPrefs(studentId, { ...prefs, ...patch });
+      await savePrefs(patch);
     } catch (e) {
       console.error('リマインドの設定の保存に失敗', e);
       setNote(t('notifySettings.saveFailed', { code: e && e.code ? e.code : '不明なエラー' }));
