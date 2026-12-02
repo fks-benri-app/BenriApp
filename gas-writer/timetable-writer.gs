@@ -14,11 +14,26 @@ function doPost(e) {
     if (!expected || body.secret !== expected) throw new Error('許可されていません');
     const op = OPS_[body.op];
     if (!op) throw new Error('操作が違います');
-    res = op(body.args);
+    // 書き込み系は直列化する。同時実行で「確認してから書く」処理が競合し、
+    // 案の上限超過・二重書き込み・集計の上書きが起きるのを防ぐ
+    if (body.op === 'read' || body.op === 'readMany') {
+      res = op(body.args);
+    } else {
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(30000)) throw new Error('混み合っています。少し待ってからもう一度試してください');
+      try { res = op(body.args); } finally { lock.releaseLock(); }
+    }
   } catch (err) {
     res = { error: String(err.message || err) };
   }
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
+}
+
+
+// セルの文字列が数式として解釈されないようにする(先頭が = + - @ のものは文字として書く)
+function cell_(v) {
+  const s = String(v ?? '');
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
 }
 
 // 範囲(例 I1:O8)と、表(8行×7列)の形を確かめる。書き込み先を広げないため
@@ -64,7 +79,7 @@ function voteWrite_(a) {
   const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
   const candidate = canon_(a.candidate);
   if (!candidate) throw new Error('案の形が違います');
-  log.appendRow([new Date().toISOString(), a.me, a.date, a.key, candidate, '投票']);
+  log.appendRow([new Date().toISOString(), a.me, cell_(a.date), cell_(a.key), candidate, '投票']);
 
   // 同じ人は、最新の1票だけを数える
   const latest = {};
@@ -81,10 +96,13 @@ function voteWrite_(a) {
   const rows = displayRows_(temp);
   const mine = (r, i) => i > 0 && dateKey_(r[0]) === a.date && r[1] === a.key && r[2];
   let winner = null;
+  let winnerCount = 0;
   rows.forEach((r, i) => {
     if (!mine(r, i)) return;
     const c = canon_(r[2]);
-    if ((counts[c] || 0) >= a.threshold && (counts[c] || 0) > 0) winner = c;
+    const n = counts[c] || 0;
+    // 確定は、件数が threshold 以上の案のうち最も多い案。同数なら先の行を残す
+    if (n >= a.threshold && n > winnerCount) { winner = c; winnerCount = n; }
   });
   rows.forEach((r, i) => {
     if (!mine(r, i)) return;
@@ -102,9 +120,9 @@ function voteBase_(ss, a, candidate, counts) {
   if (n >= a.threshold && candidate === cur && candidate !== done) {
     if (!a.range || !rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
     if (canon_(JSON.stringify(a.block)) !== candidate) throw new Error('案と表が違います');
-    bodyRange_(ss.getSheetByName('決定版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
+    bodyRange_(ss.getSheetByName('決定版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => cell_(c))));
     const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
-    log.appendRow([new Date().toISOString(), a.me, BASE_DATE_, a.key, candidate, '確定']);
+    log.appendRow([new Date().toISOString(), a.me, BASE_DATE_, cell_(a.key), candidate, '確定']);
     return { counts, total: a.total, threshold: a.threshold, confirmed: candidate, applied: true };
   }
   return { counts, total: a.total, threshold: a.threshold, confirmed: done === candidate ? candidate : null, applied: false };
@@ -125,7 +143,7 @@ function latestOf_(ss, key, kind) {
 function proposeWrite_(a) {
   if (a.date === 'base') {
     if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
-    bodyRange_(ssOf_().getSheetByName('提案版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
+    bodyRange_(ssOf_().getSheetByName('提案版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => cell_(c))));
     logProposal_(a);
     return { added: true };
   }
@@ -134,7 +152,7 @@ function proposeWrite_(a) {
   const rows = sheet.getDataRange().getValues().slice(1).filter((r) => r[0] === a.date && r[1] === a.key);
   if (rows.some((r) => r[2] && JSON.stringify(JSON.parse(r[2])) === a.candidate)) return { added: false };
   if (rows.length >= WRITE_MAX_CANDIDATES_) throw new Error('この変更の案は3つまでです');
-  sheet.appendRow([a.date, a.key, a.candidate, 0, false]); // D: 件数、E: 確定
+  sheet.appendRow([cell_(a.date), cell_(a.key), a.candidate, 0, false]); // D: 件数、E: 確定
   logProposal_(a);
   return { added: true };
 }
@@ -143,7 +161,7 @@ function proposeWrite_(a) {
 function logProposal_(a) {
   const ss = ssOf_();
   const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
-  log.appendRow([new Date().toISOString(), a.me, a.date, a.key, a.candidate, '案']);
+  log.appendRow([new Date().toISOString(), a.me, cell_(a.date), cell_(a.key), a.candidate, '案']);
 }
 
 // 時間割の表を読んで返す(生徒の権限では開けないので、この GAS が読む)。タブ名と範囲は、許可したものだけ
@@ -166,7 +184,7 @@ function initBaseWrite_(a) {
   if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
   const body = bodyRange_(ssOf_().getSheetByName('決定版'), a.range);
   if (body.getDisplayValues().some((r) => r.some((c) => c !== ''))) throw new Error('この表には既に授業予定表があります');
-  body.setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
+  body.setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => cell_(c))));
   return { written: true };
 }
 
