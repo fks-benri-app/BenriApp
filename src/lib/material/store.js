@@ -16,7 +16,9 @@ function openDb() {
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('IndexedDB がブロックされています'));
     });
+    dbPromise.catch(() => { dbPromise = null; }); // 失敗したら次回に再試行できるようにする
   }
   return dbPromise;
 }
