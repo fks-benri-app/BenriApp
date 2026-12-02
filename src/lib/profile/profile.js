@@ -37,6 +37,9 @@ const profileKey = (id) => 'profile:' + id;
 export function useProfile(studentId) {
   const [profile, setProfile] = useState(() => (studentId && peekLive(profileKey(studentId))) || EMPTY);
   useEffect(() => {
+    setProfile((studentId && peekLive(profileKey(studentId))) || EMPTY); // 生徒が切り替わったら前の生徒の設定を残さない
+  }, [studentId]);
+  useEffect(() => {
     if (!studentId) return undefined;
     return watchLive(
       profileKey(studentId),
@@ -82,11 +85,15 @@ export function cropToAvatar(src, area, size = 160) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      canvas.getContext('2d').drawImage(img, area.x, area.y, area.width, area.height, 0, 0, size, size);
-      resolve(canvas.toDataURL('image/jpeg', 0.85));
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        canvas.getContext('2d').drawImage(img, area.x, area.y, area.width, area.height, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      } catch (e) {
+        reject(e); // 例外で Promise が未解決のままにならないようにする
+      }
     };
     img.onerror = () => reject(new Error('画像を読み込めませんでした'));
     img.src = src;
