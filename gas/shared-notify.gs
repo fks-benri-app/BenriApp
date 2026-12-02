@@ -70,6 +70,7 @@ function ensureMember_(studentId, courseId) {
   }
   rtdbPut_(['members/' + encodeURIComponent(courseId) + '/' + encodeURIComponent(studentId)], true); // 会員の写し(RTDB)
   syncCourseClaims_(studentId); // 失敗したら投げる(フラグを立てないので、次回また試す)
+  markFcmDirty_(); // 新しく入った授業の購読を、次の確認で付ける
   props.setProperty(flag, '1');
 }
 
@@ -158,6 +159,8 @@ function syncCoursesForCaller_() {
     });
     token = res.nextPageToken || '';
   } while (token);
+  // アプリを開いたときは、端末の登録が新しくなっているかもしれないので、1日1回まで購読を合わせ直す
+  if (Date.now() - Number(PropertiesService.getUserProperties().getProperty('fcmSyncAt') || 0) > FCM_SYNC_INTERVAL_MS) markFcmDirty_();
   return { count: count };
 }
 

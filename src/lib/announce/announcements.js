@@ -201,6 +201,7 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     return !saved || Date.now() - saved.at > SEQ_MAX_AGE_MS;
   });
   const seqNow = useRef(null); // Realtime Database で届いた、授業ID → 時刻
+  const readsNow = useRef(null); // 既読(RTDB の state)を読み直す関数
   const idsRef = useRef(null); // 本人の授業ID(カンマ区切り。idsKey と同じ)
   const [older, setOlder] = useState(() => {
     const o = source && !source.empty ? olderFor(source.key) : null;
@@ -219,9 +220,12 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   }, [studentId]);
 
   // 既読(RTDB の state)を購読する
+  // 既読は、開いたときと、授業の時刻が変わったときだけ読む(5分ごとには読まない)
   useEffect(() => {
     if (!studentId) return undefined;
-    return pollWhileVisible(() => fetchReadState(studentId, Date.now() - READ_WINDOW_MS).then((obj) => setServerReads(new Set(Object.keys(obj)))).catch(() => {}));
+    readsNow.current = () => fetchReadState(studentId, Date.now() - READ_WINDOW_MS).then((obj) => setServerReads(new Set(Object.keys(obj)))).catch(() => {});
+    readsNow.current();
+    return () => { readsNow.current = null; };
   }, [studentId]);
 
   // 自分の授業のどれかの時刻が、覚えたものと違えば Firestore の購読を始める
@@ -243,7 +247,12 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     if (!studentId || idsKey === null) return undefined;
     // 読めないときは、いつも通り Firestore を読む
     const ids = idsKey ? idsKey.split(',') : [];
-    return pollWhileVisible(() => fetchCourseSeq(ids).then((all) => { seqNow.current = all; checkSeq(); }).catch(() => setAttachDb(true)));
+    return pollWhileVisible(() => fetchCourseSeq(ids).then((all) => {
+      const changed = seqNow.current !== null && JSON.stringify(all) !== JSON.stringify(seqNow.current);
+      seqNow.current = all;
+      checkSeq();
+      if (changed && readsNow.current) readsNow.current();
+    }).catch(() => setAttachDb(true)));
   }, [studentId, idsKey, checkSeq]);
 
   useEffect(() => {
