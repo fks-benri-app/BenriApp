@@ -344,12 +344,17 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     if (!studentId || !source || source.empty) return;
     const o = olderFor(source.key);
     if (o.loading || !o.hasMore) return;
-    if (!o.cursor && !o.cursorMs && !o.head) return; // 購読がまだ届いていない
     o.loading = true;
     let failed = null;
     setOlder((prev) => ({ ...prev, loading: true, error: null }));
     try {
       const { fs, db } = await loadFirestore();
+      // 端末の保存から出した一覧は、購読がまだ先頭を覚えていないことがある。そのときは先頭の位置を1回だけ読む
+      if (!o.cursor && !o.cursorMs && !o.head) {
+        const first = await fs.getDocs(source.query(fs, db, null));
+        o.head = first.docs[first.docs.length - 1] || null;
+        if (!o.head) { o.hasMore = false; return; }
+      }
       // 続きの位置: この画面で読んだ最後の文書 → 端末に残した最後の時刻 → 先頭ページの最後
       const after = o.cursor || (o.cursorMs ? fs.Timestamp.fromMillis(o.cursorMs) : o.head);
       const snap = await fs.getDocs(source.query(fs, db, after));
