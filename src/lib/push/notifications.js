@@ -10,6 +10,7 @@ import { watchUser } from '../data/liveStore';
 //   2. この端末のオン/オフ(FCM の登録トークン + 利用者のオフの印)  … getDevicePushEnabled / setDevicePushEnabled
 import { useEffect, useState } from 'react';
 import { updateUserDoc } from '../data/firestoreLazy';
+import { setPrefsMirror } from '../data/seq';
 import { isPushOffByUser, setPushOffByUser } from './pushOffFlag';
 
 export { isPushOffByUser };
@@ -70,7 +71,10 @@ export function useNotifyPrefs(studentId) {
 
 // 通知の設定を保存する。本人だけが書けるように、Firestore のルールで notifyPrefs に限っている
 export async function saveNotifyPrefs(studentId, prefs) {
-  await updateUserDoc(studentId, { notifyPrefs: normalizePrefs(prefs) });
+  const normalized = normalizePrefs(prefs);
+  await updateUserDoc(studentId, { notifyPrefs: normalized });
+  // GAS が読む写し(RTDB)。失敗しても、次に保存したときに揃う
+  setPrefsMirror(studentId, normalized).catch((e) => console.warn('通知の設定を写せませんでした', e && e.code));
 }
 
 // この端末の通知が今オンか(許可済みで、利用者がオフにしていないか)

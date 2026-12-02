@@ -68,6 +68,7 @@ function ensureMember_(studentId, courseId) {
     console.error('所属の記録失敗(あとで再試行): ' + res.getContentText());
     return;
   }
+  rtdbPut_(['members/' + encodeURIComponent(courseId) + '/' + encodeURIComponent(studentId)], true); // 会員の写し(RTDB)
   props.setProperty(flag, '1');
 }
 
@@ -156,22 +157,9 @@ function listMembers_(courseId) {
   return ids;
 }
 
+// この授業の会員。RTDB の members に写したもの(backfillRtdbMirror と ensureMember_ が書く)
 function listMembersRemote_(courseId) {
-  const ids = [];
-  let pageToken = '';
-  for (let i = 0; i < 5; i++) {
-    const res = fsRequest_(
-      fsDocUrl_('/courses/' + encodeURIComponent(courseId) + '/members') +
-        '?pageSize=300&mask.fieldPaths=joinedAt' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''),
-      'get'
-    );
-    if (res.getResponseCode() !== 200) throw new Error('メンバー一覧の取得失敗: ' + res.getContentText());
-    const json = JSON.parse(res.getContentText());
-    (json.documents || []).forEach(function (d) { ids.push(decodeURIComponent(d.name.split('/').pop())); });
-    pageToken = json.nextPageToken || '';
-    if (!pageToken) break;
-  }
-  return ids;
+  return Object.keys(rtdbGet_('members/' + encodeURIComponent(courseId)) || {});
 }
 
 // 投稿の「送る役」を取る。'won'(自分が取れた) / 'lost'(先に取られた) / 'error'(判断できない)
@@ -452,66 +440,17 @@ function notifyPrefsFrom_(fields) {
 // 生徒1人の設定を読む(新しい投稿が見つかったときの、本人の分)
 // 設定は滅多に変わらないので、CacheService に10分覚える(1分ごとの確認で、毎回 Firestore を読まないため)。
 // 変更の反映は最大10分おくれる。読めなかったときは覚えない(既定値を10分続けない)。
-const NOTIFY_PREFS_CACHE_SEC = 600;
 function getNotifyPrefs_(studentId) {
-  const cacheKey = 'prefs:' + studentId;
-  try {
-    const hit = CacheService.getScriptCache().get(cacheKey);
-    if (hit) return JSON.parse(hit);
-  } catch (e) { /* 覚えが壊れていれば、読み直す */ }
-  try {
-    const res = fsRequest_(fsDocUrl_('/users/' + encodeURIComponent(studentId)) + '?mask.fieldPaths=notifyPrefs', 'get');
-    if (res.getResponseCode() !== 200) return NOTIFY_PREFS_DEFAULT;
-    const prefs = notifyPrefsFrom_(JSON.parse(res.getContentText()).fields);
-    try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(prefs), NOTIFY_PREFS_CACHE_SEC); } catch (e) { /* 覚えられなくても続ける */ }
-    return prefs;
-  } catch (e) {
-    console.error('通知設定の読み取りに失敗: ' + e);
-    return NOTIFY_PREFS_DEFAULT;
-  }
+  return prefsFromMirror_(rtdbGet_('prefs/' + encodeURIComponent(studentId)));
 }
 
 // 複数の生徒の設定を、batchGet で(最大100人ずつ)まとめて読む。生徒ID → 設定 の対応を返す。
 // 読めなかった人は、対応に入らない(呼び出し側が NOTIFY_PREFS_DEFAULT として扱う)
+// 複数の生徒の設定を、RTDB の prefs を1回で読んで取り出す(読めなければ例外。設定が分からないときは送らない)
 function getNotifyPrefsMany_(ids) {
+  const all = rtdbGet_('prefs') || {};
   const out = {};
-  const unique = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
-  // まず覚えを見る(getNotifyPrefs_ と同じ鍵)。覚えにない人だけ Firestore から読む
-  let known = {};
-  try { known = CacheService.getScriptCache().getAll(unique.map(function (id) { return 'prefs:' + id; })); } catch (e) { known = {}; }
-  const misses = [];
-  unique.forEach(function (id) {
-    const hit = known['prefs:' + id];
-    if (hit) { try { out[id] = JSON.parse(hit); return; } catch (e) { /* 壊れていれば読み直す */ } }
-    misses.push(id);
-  });
-  const fresh = {};
-  const base = 'projects/' + FIRESTORE_PROJECT_ID + '/databases/(default)/documents';
-  for (let i = 0; i < misses.length; i += 100) {
-    const chunk = misses.slice(i, i + 100);
-    try {
-      const res = fsRequest_(
-        'https://firestore.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID + '/databases/(default)/documents:batchGet',
-        'POST',
-        { documents: chunk.map(function (id) { return base + '/users/' + id; }), mask: { fieldPaths: ['notifyPrefs'] } }
-      );
-      if (res.getResponseCode() !== 200) throw new Error('batchGet ' + res.getResponseCode());
-      JSON.parse(res.getContentText()).forEach(function (row) {
-        if (!row.found) return;
-        const id = row.found.name.split('/').pop();
-        out[id] = notifyPrefsFrom_(row.found.fields);
-        fresh[id] = out[id];
-      });
-    } catch (e) {
-      console.error('通知設定のまとめ読み取りに失敗: ' + e);
-    }
-  }
-  // 読めた分だけ覚える(読めなかった人は覚えない)
-  const toPut = {};
-  Object.keys(fresh).forEach(function (id) { toPut['prefs:' + id] = JSON.stringify(fresh[id]); });
-  if (Object.keys(toPut).length) {
-    try { CacheService.getScriptCache().putAll(toPut, NOTIFY_PREFS_CACHE_SEC); } catch (e) { /* 覚えられなくても続ける */ }
-  }
+  ids.forEach(function (id) { out[id] = prefsFromMirror_(all[id]); });
   return out;
 }
 
