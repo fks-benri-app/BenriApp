@@ -6,7 +6,7 @@ import { clearUnread, fetchCourseSeq, fetchReadState, readKeyOf, setRead } from 
 import { storage } from '../data/storage';
 import { cleanTeacher, cleanText, courseKey, courseLabel, joinTitleAndBody, kindOf, shortCourse } from './filters';
 
-const READ_KEY = 'readIds';
+const readKeyOfStudent = (studentId) => 'readIds:' + studentId; // 既読は生徒ごとに分ける
 // 購読(リアルタイム)で持つのは新しい順の先頭だけ。古いものは「もっと見る」で、ページごとに1回だけ読む。
 // 起動のたびに100件読まないようにするため(読み取り回数を抑える)。
 const ANNOUNCEMENT_LIMIT = 30;
@@ -88,7 +88,7 @@ function saveOlder(key, o) {
   const kept = o.items.slice(0, OLDER_SAVE_MAX);
   const last = kept[kept.length - 1];
   rememberValue(olderKey(key), {
-    items: itemsToStored(kept),
+    items: itemsToStored(kept, OLDER_SAVE_MAX),
     hasMore: o.hasMore || kept.length < o.items.length,
     cursorMs: last ? last.receivedAtMs : null,
   });
@@ -98,15 +98,27 @@ function saveOlder(key, o) {
 const reviveItems = (raw) => (Array.isArray(raw)
   ? raw.map((a) => (a.receivedAtMs ? { ...a, time: formatTime(new Date(a.receivedAtMs)) } : a))
   : []);
-const itemsToStored = (items) => items.slice(0, CACHE_SAVE_MAX).map(({ body, rawBody, ...rest }) => rest);
+// 保存する件数は呼び出し側で決める。古いページは OLDER_SAVE_MAX 件まで残し、
+// cursorMs(残した最後の時刻)と実際に保存した件数がずれないようにする
+const itemsToStored = (items, max = CACHE_SAVE_MAX) => items.slice(0, max).map(({ body, rawBody, ...rest }) => rest);
 
-function loadReadIds() {
+function loadReadIds(studentId) {
   try {
-    return new Set(JSON.parse(storage.get(READ_KEY) || '[]'));
+    return new Set(JSON.parse(storage.get(readKeyOfStudent(studentId)) || '[]'));
   } catch {
     return new Set();
   }
 }
+
+// 添付・投稿リンクは http/https だけを通す(javascript: 等を遷移先に渡さない)
+const safeHttpUrl = (u) => {
+  try {
+    const x = new URL(u);
+    return x.protocol === 'https:' || x.protocol === 'http:' ? x.toString() : null;
+  } catch {
+    return null;
+  }
+};
 
 // タグ分けはタイトル・本文のキーワードで判定する(必要に応じて足す)
 function classify(text) {
@@ -135,7 +147,7 @@ function toAnnouncement(doc) {
   let attachments = [];
   try {
     const a = JSON.parse(d.attachments || '[]');
-    if (Array.isArray(a)) attachments = a.filter((x) => x && x.url); // [{type,title,url,thumb?}]
+    if (Array.isArray(a)) attachments = a.filter((x) => x && safeHttpUrl(x.url)).map((x) => ({ ...x, url: safeHttpUrl(x.url) })); // [{type,title,url,thumb?}]
   } catch { /* 添付が壊れていても他は表示する */ }
   // 投稿の鍵(授業ID.種類.投稿ID)。通知の開き先と、未読の印の鍵に使う(GAS と同じ作り方)
   const linkM = typeof d.link === 'string' ? d.link.match(/\/c\/[^/]+\/(p|a|m|sa)\/([^/?#]+)/) : null;
@@ -160,7 +172,7 @@ function toAnnouncement(doc) {
     due: d.dueDate || '', // 期限(なければ空)
     attachments, // [{type,title,url}](GAS が Classroom API から保存。なければ空)
     tag: classify(`${d.title || ''} ${d.description || ''}`),
-    link: d.link || null,
+    link: safeHttpUrl(d.link),
   };
 }
 
@@ -183,7 +195,7 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     const cached = source && !source.empty ? peekLive(source.key, reviveItems) : null;
     return cached ? { status: 'ready', items: cached } : { status: 'loading', items: [] };
   });
-  const [readIds, setReadIds] = useState(loadReadIds);
+  const [readIds, setReadIds] = useState(() => loadReadIds(studentId));
   // Firestore の購読を始めてよいか。自分の授業の時刻が覚えたものと同じなら、端末の保存をそのまま出す(読み取りなし)
   const [attachDb, setAttachDb] = useState(() => {
     const saved = studentId && peekLive(seqKey(studentId));
@@ -195,6 +207,15 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     const o = source && !source.empty ? olderFor(source.key) : null;
     return { items: o ? o.items : [], hasMore: o ? o.hasMore : false, loading: false };
   });
+
+  // 生徒が切り替わったら、前の生徒の表示状態を残さない
+  useEffect(() => {
+    setCourseIds(studentId && USE_COURSE_POSTS ? peekLive(coursesKey(studentId)) : null);
+    setState({ status: 'loading', items: [] });
+    setServerReads(new Set());
+    setReadIds(loadReadIds(studentId));
+    setOlder({ items: [], hasMore: false, loading: false });
+  }, [studentId]);
 
   // 本人の授業ID(入っている授業)を購読する。授業に入ると GAS が users/{id}/courses に書く
   useEffect(() => {
@@ -300,11 +321,11 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
       if (prev.has(id)) return prev;
       const next = new Set(prev);
       next.add(id);
-      storage.set(READ_KEY, JSON.stringify([...next].slice(-500)));
+      storage.set(readKeyOfStudent(studentId), JSON.stringify([...next].slice(-500)));
       return next;
     });
     syncRead([id]);
-  }, [syncRead]);
+  }, [syncRead, studentId]);
 
   // 渡された id をまとめて既読にする(一斉既読)。状態の更新と保存は1回だけ
   const markAllRead = useCallback((ids) => {
@@ -313,11 +334,11 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
       let changed = false;
       ids.forEach((id) => { if (!next.has(id)) { next.add(id); changed = true; } });
       if (!changed) return prev;
-      storage.set(READ_KEY, JSON.stringify([...next].slice(-500)));
+      storage.set(readKeyOfStudent(studentId), JSON.stringify([...next].slice(-500)));
       return next;
     });
     syncRead(ids);
-  }, [syncRead]);
+  }, [syncRead, studentId]);
 
   // 古いページを1つ読み足す。読んだ分は olderStore に残すので、画面を開き直しても読み直さない
   const loadMore = useCallback(async () => {

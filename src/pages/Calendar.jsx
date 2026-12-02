@@ -527,10 +527,9 @@ export default function Calendar() {
   }
 
   const submitEdit = async () => {
-    const draft = editDraft;
-    setEditDraft(null);
     try {
-      await proposeTimetable({ date: 'base', key, candidate: draft });
+      await proposeTimetable({ date: 'base', key, candidate: editDraft });
+      setEditDraft(null); // 成功したときだけ閉じる(失敗したら下書きを残す)
     } catch (e) {
       setError(e.message);
     }
@@ -579,11 +578,11 @@ export default function Calendar() {
     if (!swap?.pairs.length) return;
     const candidate = { swap: swap.pairs };
     const date = swap.pairs[0][0].date;
-    setSwap(null);
     try {
-      addMine(key, date, JSON.stringify(candidate));
       await proposeTimetable({ date, key, candidate });
+      addMine(key, date, JSON.stringify(candidate));
       putTemp([...(sheet.temp || []), [date, key, JSON.stringify(candidate), 0, false]]);
+      setSwap(null); // 成功したときだけ閉じる(失敗したら入れ替えを残す)
     } catch (e) {
       setError(e.message);
     }

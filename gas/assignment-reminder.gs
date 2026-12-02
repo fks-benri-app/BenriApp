@@ -103,6 +103,11 @@ function prefsCacheFor_(cache, studentId) {
 // 課題の期限の知らせ。毎日18時のトリガーから1回だけ呼ぶ(1日1回なので、送った印は付けない)。
 // 期限が「明日から3日後の0時まで」の授業の投稿について、会員のうち、設定の「何日前」に当たる人に送る
 function sendDueReminders() {
+  // 手動で何度も呼ばれて再送されないよう、前回から20時間あける(トリガーは毎日1回)
+  const props = PropertiesService.getUserProperties();
+  const last = Number(props.getProperty('lastDueRemindMs') || 0);
+  if (Date.now() - last < 20 * 60 * 60 * 1000) return;
+  props.setProperty('lastDueRemindMs', String(Date.now()));
   const now = Date.now();
   const todayStart = jstMidnight_(jstDateOf_(now));
   const posts = queryCoursePosts_([
@@ -131,6 +136,11 @@ function sendDueReminders() {
 // 未読のお知らせの再通知。3時間ごとのトリガーから呼ぶ。Realtime Database の未読の一覧から、設定の時間がたったものを送る。
 // 既読になると、アプリがその印を消す(消えていれば、もう送らない)
 function sendUnreadReminders() {
+  // 手動で何度も呼ばれて再送されないよう、前回から2時間あける(トリガーは3時間ごと)
+  const props = PropertiesService.getUserProperties();
+  const last = Number(props.getProperty('lastUnreadRemindMs') || 0);
+  if (Date.now() - last < 2 * 60 * 60 * 1000) return;
+  props.setProperty('lastUnreadRemindMs', String(Date.now()));
   const now = Date.now();
   const all = rtdbGet_('unread') || {};
   const ids = Object.keys(all);
@@ -156,6 +166,7 @@ function sendUnreadReminders() {
 }
 
 function setupDueReminderTrigger() {
+  assertAdmin_();
   const names = ['sendDueReminders', 'sendUnreadReminders', 'pruneReadState'];
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (names.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);

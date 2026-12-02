@@ -83,8 +83,9 @@ function fcmSend_(target, title, body, url, data) {
 
 // 登録トークンを、トピックに購読させる。戻り値は { code, body }(呼び出し側で判断する)
 function fcmSubscribeTopicCode_(token, topic) {
+  if (!/^[A-Za-z0-9_:.\-]+$/.test(token || '')) return { code: 400, body: '' }; // 形の違うトークンは URL に入れない
   const res = fcmRequest_(
-    '/registrations/' + token + '/topicSubscriptions?topic_name=' + encodeURIComponent(topic),
+    '/registrations/' + encodeURIComponent(token) + '/topicSubscriptions?topic_name=' + encodeURIComponent(topic),
     'post',
     {}
   );
@@ -101,7 +102,8 @@ function fcmSubscribeTopic_(token, topic) {
 
 // 登録トークンを、トピックから外す。購読していない(404)も、外れている状態なので成功とみなす
 function fcmUnsubscribeTopic_(token, topic) {
-  const res = fcmRequest_('/registrations/' + token + '/topicSubscriptions/' + encodeURIComponent(topic), 'delete');
+  if (!/^[A-Za-z0-9_:.\-]+$/.test(token || '')) return true; // 形の違うトークンは購読していないものとして扱う
+  const res = fcmRequest_('/registrations/' + encodeURIComponent(token) + '/topicSubscriptions/' + encodeURIComponent(topic), 'delete');
   const code = res.getResponseCode();
   if (code !== 200 && code !== 404) console.error('トピック購読の解除に失敗(' + code + '): ' + res.getContentText());
   return code === 200 || code === 404;
@@ -242,6 +244,7 @@ function getTestFcmToken_() {
 
 // テスト端末を、テスト用のトピック(course_test)に購読させる
 function testFcmSubscribe() {
+  assertAdmin_();
   const token = getTestFcmToken_();
   const ok = fcmSubscribeTopic_(token, topicForCourse_('test'));
   Logger.log('購読: ' + (ok ? '成功' : '失敗') + ' (末尾 ' + token.slice(-6) + ')');
@@ -249,6 +252,7 @@ function testFcmSubscribe() {
 
 // テスト端末に、1件だけ直接送る
 function testFcmSend() {
+  assertAdmin_();
   const token = getTestFcmToken_();
   const r = fcmSend_({ token: token }, 'テスト授業', 'FCM の送信テスト', APP_URL, { docId: 'test', kind: 'test' });
   Logger.log('送信: ' + JSON.stringify(r));
@@ -256,6 +260,7 @@ function testFcmSend() {
 
 // テスト用のトピックに送る。testFcmSubscribe で購読した端末に届く
 function testFcmSendTopic() {
+  assertAdmin_();
   const r = fcmSend_({ topic: topicForCourse_('test') }, 'テスト授業', 'トピックへの送信テスト', APP_URL, { docId: 'test', kind: 'test' });
   Logger.log('トピック送信: ' + JSON.stringify(r));
 }

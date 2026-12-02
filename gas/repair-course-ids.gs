@@ -3,8 +3,8 @@
 // 移したあと、base64 の投稿は消す。数字の側に同じ投稿があれば上書きする(何度実行しても同じ結果)。
 // 親の授業の文書が無い(投稿だけある)授業も見つけるため、授業の一覧ではなく投稿の一覧を読む。
 
-function repairCourseIdsDryRun() { return repairCourseIds_(false); }
-function repairCourseIdsRun() { return repairCourseIds_(true); }
+function repairCourseIdsDryRun() { assertAdmin_(); return repairCourseIds_(false); }
+function repairCourseIdsRun() { assertAdmin_(); return repairCourseIds_(true); }
 
 function repairCourseIds_(write) {
   const report = { courses: 0, posts: 0, skipped: 0 };

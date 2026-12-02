@@ -81,6 +81,10 @@ export function watchLive(key, makeRef, listener, opts = {}) {
     entry = { makeRef, opts, hasValue: false, snap: null, value: null, listeners: new Set(), stop: null, timer: null, attempt: 0 };
     entries.set(key, entry);
     connect(entry, key);
+  } else if (!entry.stop && !entry.timer) {
+    // 再試行を止めた購読は、新しく見に来たときに再接続する(リロードまで止まったままにしない)
+    entry.attempt = 0;
+    connect(entry, key);
   }
   entry.listeners.add(listener);
   if (entry.hasValue) {

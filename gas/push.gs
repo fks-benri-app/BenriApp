@@ -16,10 +16,8 @@ function sendPushToStudent_(studentId, title, body, url, data) {
  * @returns {{ ok: boolean }} 常に true(送れなかった生徒は、ここではやり直さない)
  */
 function sendPushToStudents_(studentIds, title, body, url, data) {
-  let none = 0;
-  studentIds.forEach(function (id) {
-    if (fcmSendToStudent_(id, title, body, url, data) === 0) none++;
-  });
+  const sentIds = studentIds.filter(function (id) { return fcmSendToStudent_(id, title, body, url, data) > 0; });
+  const none = studentIds.length - sentIds.length;
   if (none > 0) console.error('FCM のトークンがなく、送れなかった生徒: ' + none + '人');
-  return { ok: true };
+  return { ok: sentIds.length > 0, sentIds: sentIds };
 }

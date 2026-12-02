@@ -4,6 +4,7 @@ const TIMETABLE_TABS_ = ['決定版', '提案版', '臨時版', '特曜日日程
 function timetableResponse_(p) {
   let res;
   try {
+    requireStudent_(p);
     res = readTimetableSheet_(p.sheet || '決定版', p.range || '');
   } catch (e) {
     res = { error: String(e.message || e) };
@@ -21,6 +22,7 @@ function readTimetableSheet_(tab, range) {
 function timetableManyResponse_(p) {
   let res;
   try {
+    requireStudent_(p);
     const reads = JSON.parse(p.reads || '[]');
     if (!Array.isArray(reads)) throw new Error('読む指定の形が違います');
     reads.forEach((r) => {
@@ -61,7 +63,8 @@ function initBaseResponse_(p) {
 
 function initBase_(p) {
   const key = p.key;
-  voterOf_(); // 学校のアカウントだけ(講座は本人の申告なので、ここでは照らさない)
+  const { me } = voterOf_(p); // 本人確認(ID トークンと Google セッション)
+  assertOwnGrade_(me, key); // 自分の学年の表だけ(講座は本人の申告なので、学年だけ照らす)
   const block = JSON.parse(p.candidate);
   if (!Array.isArray(block) || block.length !== 8 || block.some((r) => !Array.isArray(r) || r.length !== 7)) throw new Error('表の形が違います');
   return writerCall_('initBase', { range: blockRangeOfKey_(key), block }); // 空かどうかは書き込み専用の GAS が確かめる

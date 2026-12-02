@@ -95,22 +95,24 @@ function migrateAnnouncementsToCourses_(dryRun) {
       const rec = migrationRecOf_(r.f);
       const ref = parsePostLink_(rec.link);
       if (!ref) { report.skippedNoLink++; return; }
-      const cur = merged[ref.postId];
+      const mergedKey = ref.courseId + '.' + ref.postId; // 別コースで同じ postId でも混ざらないようにする
+      const cur = merged[mergedKey];
       const item = { courseId: ref.courseId, rec: rec };
       if (!cur) {
-        merged[ref.postId] = { courseId: ref.courseId, best: item, receivedAtMs: rec.receivedAtMs, readers: [] };
+        merged[mergedKey] = { courseId: ref.courseId, postId: ref.postId, best: item, receivedAtMs: rec.receivedAtMs, readers: [] };
       } else {
         cur.best = { courseId: cur.courseId, rec: pickRepresentative_(cur.best, item).rec };
         if (!isNaN(rec.receivedAtMs) && (isNaN(cur.receivedAtMs) || rec.receivedAtMs < cur.receivedAtMs)) cur.receivedAtMs = rec.receivedAtMs;
       }
-      if (rec.read && !isNaN(rec.readAtMs)) merged[ref.postId].readers.push({ studentId: r.studentId, readAtMs: rec.readAtMs });
+      if (rec.read && !isNaN(rec.readAtMs)) merged[mergedKey].readers.push({ studentId: r.studentId, readAtMs: rec.readAtMs });
     });
     cursor = rows[rows.length - 1].name;
     lastCursor = cursor;
   }
 
-  Object.keys(merged).forEach(function (postId) {
-    const m = merged[postId];
+  Object.keys(merged).forEach(function (mergedKey) {
+    const m = merged[mergedKey];
+    const postId = m.postId;
     report.posts++;
     report.readStates += m.readers.length;
     if (dryRun) return;
@@ -142,15 +144,18 @@ function markReadMigrated_(studentId, postId, readAtMs) {
 
 // 手動で動かす: 件数だけ確かめる(何も書かない)
 function migrationDryRun() {
+  assertAdmin_();
   Logger.log(JSON.stringify(migrateAnnouncementsToCourses_(true)));
 }
 
 // 手動で動かす: 書く。migrationDryRun の結果を確かめてから実行する。続きがあれば、もう一度実行する
 function migrationRun() {
+  assertAdmin_();
   Logger.log(JSON.stringify(migrateAnnouncementsToCourses_(false)));
 }
 
 // 手動で動かす: 最初からやり直す(続きの位置を消す)。同じ投稿は上書きになるので、二重にはならない
 function migrationResetCursor() {
+  assertAdmin_();
   PropertiesService.getScriptProperties().deleteProperty(MIGRATION_CURSOR_KEY);
 }

@@ -8,7 +8,11 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == studentId;
       // 本人は既読の印(read と readAt)だけ書ける。内容や、リマインドの印は GAS だけが書く
       allow update: if request.auth != null && request.auth.uid == studentId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['read'])
+          || request.resource.data.read is bool)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['readAt'])
+          || request.resource.data.readAt == request.time);
       allow create, delete: if false;
     }
 
@@ -17,7 +21,13 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == studentId;
       // 通知の設定(notifyPrefs)と、本人の設定(講座 courseLetter・選択教科 electiveSubjects)だけ、本人が書き換えられる。ほかの項目は GAS だけが書く
       allow update: if request.auth != null && request.auth.uid == studentId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notifyPrefs', 'courseLetter', 'electiveSubjects']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notifyPrefs', 'courseLetter', 'electiveSubjects'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['notifyPrefs'])
+          || (request.resource.data.notifyPrefs is map && request.resource.data.notifyPrefs.size() <= 5))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['courseLetter'])
+          || (request.resource.data.courseLetter is string && request.resource.data.courseLetter.size() <= 2))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['electiveSubjects'])
+          || (request.resource.data.electiveSubjects is list && request.resource.data.electiveSubjects.size() <= 20));
       allow create, delete: if false;
     }
 
@@ -52,7 +62,8 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == studentId;
       allow create, update: if request.auth != null && request.auth.uid == studentId
         && request.resource.data.keys().hasOnly(['reads'])
-        && request.resource.data.reads is map;
+        && request.resource.data.reads is map
+        && request.resource.data.reads.size() <= 1000;
       allow delete: if false;
     }
 

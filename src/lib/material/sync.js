@@ -102,7 +102,11 @@ export async function localMaterialUrl(a) {
   try {
     const rec = await getMaterial(id);
     if (!rec) return null;
-    const url = URL.createObjectURL(rec.blob);
+    // 安全な形式だけそのまま開き、それ以外はダウンロード扱いにする(HTML や SVG をアプリと同じ出所で実行させない)
+    const type = (rec.blob?.type || rec.type || '').toLowerCase();
+    const safe = ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/plain'].includes(type);
+    const blob = safe ? rec.blob : new Blob([rec.blob], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
     setTimeout(() => URL.revokeObjectURL(url), URL_LIFETIME_MS);
     return url;
   } catch {

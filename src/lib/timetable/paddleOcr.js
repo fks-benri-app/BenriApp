@@ -116,7 +116,18 @@ async function pdfFirstPageToPng(file) {
 function sendToWorker(file, fine, onStatus, onTiming) {
   const id = ++seq;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, onStatus, onTiming });
+    // Worker が固まっても「読み取り中」のまま戻らないように、期限を付ける
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      if (worker) { worker.terminate(); worker = null; }
+      reject(new Error('文字認識がタイムアウトしました'));
+    }, 300000);
+    pending.set(id, {
+      resolve: (v) => { clearTimeout(timer); resolve(v); },
+      reject: (e) => { clearTimeout(timer); reject(e); },
+      onStatus,
+      onTiming,
+    });
     getWorker().postMessage({ id, file, fine });
   });
 }

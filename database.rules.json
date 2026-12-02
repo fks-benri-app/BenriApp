@@ -1,27 +1,84 @@
 {
   "rules": {
     "courseSeq": {
-      ".read": "auth != null",
       "$courseId": {
+        ".read": "auth != null && root.child('members').child($courseId).child(auth.uid).exists()",
         ".write": false
       }
     },
     "unread": {
       "$studentId": {
         ".read": "auth != null && auth.uid == $studentId",
-        ".write": "auth != null && auth.uid == $studentId"
+        ".write": "auth != null && auth.uid == $studentId",
+        "$key": {
+          ".validate": "newData.hasChildren(['at', 'course', 'heading', 'title', 'url'])",
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "course": {
+            ".validate": "newData.isString() && newData.val().length <= 32"
+          },
+          "heading": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "title": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "url": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     },
     "state": {
       "$studentId": {
         ".read": "auth != null && auth.uid == $studentId",
-        ".write": "auth != null && auth.uid == $studentId"
+        ".write": "auth != null && auth.uid == $studentId",
+        "$key": {
+          ".validate": "newData.isNumber()"
+        }
       }
     },
     "prefs": {
       "$studentId": {
         ".read": "auth != null && auth.uid == $studentId",
-        ".write": "auth != null && auth.uid == $studentId"
+        ".write": "auth != null && auth.uid == $studentId",
+        ".validate": "newData.hasChildren(['offCourses', 'remindAssignment', 'remindUnread'])",
+        "offCourses": {
+          "$i": {
+            ".validate": "newData.isString() && newData.val().length <= 32"
+          }
+        },
+        "remindAssignment": {
+          ".validate": "newData.hasChildren(['on', 'daysBefore'])",
+          "on": {
+            ".validate": "newData.isBoolean()"
+          },
+          "daysBefore": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 3"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "remindUnread": {
+          ".validate": "newData.hasChildren(['on', 'afterHours'])",
+          "on": {
+            ".validate": "newData.isBoolean()"
+          },
+          "afterHours": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 72"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "members": {
