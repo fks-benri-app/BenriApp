@@ -42,7 +42,8 @@ function fsRequest_(url, method, bodyObj) {
 function parsePostLink_(link) {
   const m = String(link || '').match(/\/c\/([^/]+)\/(p|a|m|sa)\/([^/?#]+)/);
   if (!m) return null;
-  return { courseId: decodeCourseId_(m[1]), postId: m[3], postKey: m[1] + '.' + m[2] + '.' + m[3] };
+  const courseId = decodeCourseId_(m[1]); // 鍵には、数字の授業 ID を使う(アプリの投稿の鍵と同じ)
+  return { courseId: courseId, postId: m[3], postKey: courseId + '.' + m[2] + '.' + m[3] };
 }
 
 // 授業 ID は、リンクでは base64 になっていることがある(数字の授業 ID に直す)。数字のままなら、そのまま
@@ -342,11 +343,10 @@ function sendToCourse_(studentId, item, ref) {
   const members = listMembers_(ref.courseId);
   if (members.indexOf(studentId) < 0) members.push(studentId);
 
-  // 自分の分は保存ずみ。ほかの人の分を保存し、書けた人だけを送り先にする
-  const saved = saveAnnouncementsFor_(members.filter(function (m) { return m !== studentId; }), item.docId, item.rec);
-  // 授業をオフにしている仲間は、保存はするが、送り先からは外す(設定は1回の通信でまとめて読む)
-  const prefsById = getNotifyPrefsMany_(saved);
-  const recipients = [studentId].concat(saved.filter(function (id) {
+  // 授業をオフにしている仲間は送り先から外す(設定は1回の通信でまとめて読む)。仲間のお知らせは、仲間の端末の確認で書く
+  const others = members.filter(function (m) { return m !== studentId; });
+  const prefsById = getNotifyPrefsMany_(others);
+  const recipients = [studentId].concat(others.filter(function (id) {
     return notifyAllowed_(prefsById[id] || NOTIFY_PREFS_DEFAULT, ref.courseId);
   }));
 

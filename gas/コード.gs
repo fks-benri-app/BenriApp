@@ -186,11 +186,10 @@ function checkNewAssignments() {
         teacher: info.teacher || parseSenderName_(message.getFrom()),
         receivedAt: message.getDate(),
       });
-      try {
-        saveAnnouncement_(studentId, docId, rec);
-      } catch (e) { console.error(e); }
+      // お知らせ本体は授業ごとに1回だけ書く(生徒ごとには書かない)。自分の未読の印だけ、Realtime Database に置く
       if (ref) {
         try { ensureMember_(studentId, ref.courseId); } catch (e) { console.error(e); }
+        markUnread_(studentId, ref.postKey, message.getDate(), info);
       }
       if (!info.deleted) fresh.push({ info, docId, rec });
     });
@@ -238,14 +237,8 @@ function importPastAnnouncements(limit, days) {
     const m = targets[i];
     try {
       const info = parseClassroomEmail_(m);
-      saveAnnouncement_(
-        studentId,
-        m.getId(),
-        Object.assign({}, info, {
-          teacher: parseSenderName_(m.getFrom()),
-          receivedAt: m.getDate(),
-        })
-      );
+      const ref = parsePostLink_(info.link);
+      if (ref) markUnread_(studentId, ref.postKey, m.getDate(), info);
       saved++;
     } catch (e) {
       failed++;

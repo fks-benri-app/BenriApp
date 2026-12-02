@@ -5,6 +5,12 @@
       "$courseId": {
         ".write": false
       }
+    },
+    "unread": {
+      "$studentId": {
+        ".read": "auth != null && auth.uid == $studentId",
+        ".write": "auth != null && auth.uid == $studentId"
+      }
     }
   }
 }

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadFirestore, markAnnouncementReadRemote, saveReadStateRemote } from '../data/firestoreLazy';
 import { watchLive, peekLive, rememberValue } from '../data/liveStore';
-import { watchCourseSeq } from '../data/seq';
+import { clearUnread, watchCourseSeq } from '../data/seq';
 import { storage } from '../data/storage';
 import { cleanTeacher, cleanText, courseKey, courseLabel, joinTitleAndBody, kindOf, shortCourse } from './filters';
 
@@ -53,12 +53,6 @@ function sourceOf(studentId, ids) {
       fs.limit(ANNOUNCEMENT_LIMIT)
     ),
   };
-}
-
-// 授業の投稿(リンクから作る)に対応する、生徒ごとの announcements の文書ID(授業ID.種類.投稿ID)
-function personalDocIdOf(link) {
-  const m = typeof link === 'string' && link.match(/\/c\/([^/]+)\/(p|a|m|sa)\/([^/?#]+)/);
-  return m ? m[1] + '.' + m[2] + '.' + m[3] : null;
 }
 
 // 古いページ(「もっと見る」で読んだもの)を、生徒ごとに、この画面のセッションの間だけ覚えておく。
@@ -132,8 +126,11 @@ function toAnnouncement(doc) {
     const a = JSON.parse(d.attachments || '[]');
     if (Array.isArray(a)) attachments = a.filter((x) => x && x.url); // [{type,title,url,thumb?}]
   } catch { /* 添付が壊れていても他は表示する */ }
+  // 投稿の鍵(授業ID.種類.投稿ID)。通知の開き先と、未読の印の鍵に使う(GAS と同じ作り方)
+  const linkM = typeof d.link === 'string' ? d.link.match(/\/c\/[^/]+\/(p|a|m|sa)\/([^/?#]+)/) : null;
   return {
     id: doc.id,
+    postKey: linkM && d.courseId ? d.courseId + '.' + linkM[1] + '.' + linkM[2] : doc.id,
     subject: shortCourse(d.courseName) || d.category || '通知', // カードには授業名の最初の1語だけ
     teacher: cleanTeacher(d.teacher),
     courseKey: courseKey(d.courseName), // 教科名での絞り込み用(例: 公共)
@@ -286,11 +283,10 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     // 授業の投稿の既読(readState/main に、投稿ID → 時刻)
     const now = Date.now();
     saveReadStateRemote(studentId, Object.fromEntries(ids.map((id) => [id, now]))).catch(warn);
-    // GAS の未読通知が見る、生徒ごとの announcements の既読も付ける(無い文書は読めないので、失敗しても続ける)
+    // 未読の再通知の印を消す(Realtime Database)
     ids.forEach((id) => {
       const item = itemsRef.current.find((a) => a.id === id);
-      const docId = item && personalDocIdOf(item.link);
-      if (docId) markAnnouncementReadRemote(studentId, docId).catch(() => {});
+      if (item) clearUnread(studentId, item.postKey).catch(warn);
     });
   }, [studentId]);
 
@@ -381,9 +377,11 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
 }
 
 // 一覧にまだ無いお知らせを、1件だけ直接読む(通知を押した直後など、キャッシュに入っていないとき)。
-// 無ければ null。読み込みに失敗したときは例外を投げる。
-export async function fetchAnnouncementById(studentId, docId) {
+// postKey は投稿の鍵(授業ID.種類.投稿ID)。無ければ null。読み込みに失敗したときは例外を投げる。
+export async function fetchAnnouncementById(studentId, postKey) {
+  const m = String(postKey).match(/^([^.]+)\.(?:p|a|m|sa)\.([^.]+)$/);
+  if (!m) return null;
   const { fs, db } = await loadFirestore();
-  const snap = await fs.getDoc(fs.doc(db, 'users', studentId, 'announcements', docId));
+  const snap = await fs.getDoc(fs.doc(db, 'courses', m[1], 'posts', m[2]));
   return snap.exists() ? toAnnouncement(snap) : null;
 }
