@@ -63,7 +63,7 @@ export function useNotifyPrefs(studentId) {
     if (!studentId) return undefined;
     return watchUser(studentId,
       (snap) => setState({ loaded: true, prefs: normalizePrefs(snap.exists() ? snap.data().notifyPrefs : null) }),
-      () => setState({ loaded: true, prefs: DEFAULT_PREFS })
+      () => setState({ loaded: false, prefs: DEFAULT_PREFS }) // 読めなかったら既定値を実設定として見せない
     );
   }, [studentId]);
   return state;
@@ -73,8 +73,8 @@ export function useNotifyPrefs(studentId) {
 export async function saveNotifyPrefs(studentId, prefs) {
   const normalized = normalizePrefs(prefs);
   await updateUserDoc(studentId, { notifyPrefs: normalized });
-  // GAS が読む写し(RTDB)。失敗しても、次に保存したときに揃う
-  setPrefsMirror(studentId, normalized).catch((e) => console.warn('通知の設定を写せませんでした', e && e.code));
+  // GAS が読む写し(RTDB)。失敗したら呼び出し側に伝え、古い設定で通知し続けないようにする
+  await setPrefsMirror(studentId, normalized);
 }
 
 // この端末の通知が今オンか(許可済みで、利用者がオフにしていないか)
@@ -93,12 +93,14 @@ export async function setDevicePushEnabled(studentId, on) {
   try {
     if (on) {
       setPushOffByUser(false);
-      await fcm.enableFcmForStudent(studentId);
+      const r = await fcm.enableFcmForStudent(studentId);
+      if (!r.ok) { setPushOffByUser(true); return false; } // 保存できなかったらオンにしない
     } else {
       setPushOffByUser(true);
       await fcm.removeFcmTokenForThisDevice(studentId);
     }
   } catch (e) {
+    setPushOffByUser(!on); // 失敗したら印を元に戻す
     console.warn('[setDevicePushEnabled]', e);
   }
   return getDevicePushEnabled();
