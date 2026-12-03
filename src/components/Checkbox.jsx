@@ -23,7 +23,7 @@ export default function Checkbox({ checked, onCheckedChange, disabled = false, '
         color: 'var(--on-ink)',
         opacity: disabled ? 0.45 : 1,
         cursor: disabled ? 'default' : 'pointer',
-        transition: 'background 0.15s, border-color 0.15s',
+        transition: 'background 0.2s var(--motion-ease), border-color 0.2s var(--motion-ease)',
       }}
     >
       <RadixCheckbox.Indicator style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>

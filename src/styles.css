@@ -2,6 +2,10 @@
    ライト: 下の :root。ダーク: html[data-theme="dark"] で、同じ名前の値だけを差し替える。
    画面の部品は色を直書きせず、この変数を使う。アクセント色(赤→橙のグラデーションやコース色)は共通。 */
 :root {
+  /* 動きの決まり: 押した反応は 0.1 秒、出現は止まるカーブ、シートはそれより少し緩く */
+  --motion-quick: 0.1s;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --bg: #f5f5f7;
   --surface: #ffffff;        /* カードや一覧の背景 */
   --surface-2: #f3f4f6;      /* 一段へこんだ背景、入力欄など */
@@ -163,10 +167,10 @@ html[data-theme="dark"] {
 @keyframes motionDialog { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes motionMenu { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes motionSheet { from { transform: translateY(100%); } to { transform: none; } }
-.motion-fade { animation: motionFade 0.18s ease-out; }
-.motion-dialog { animation: motionDialog 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.motion-menu { animation: motionMenu 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.motion-sheet { animation: motionSheet 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.motion-fade { animation: motionFade 0.18s var(--motion-ease); }
+.motion-dialog { animation: motionDialog 0.22s var(--motion-ease); }
+.motion-menu { animation: motionMenu 0.16s var(--motion-ease); }
+.motion-sheet { animation: motionSheet 0.3s var(--motion-sheet); }
 @media (prefers-reduced-motion: reduce) {
   .motion-dialog, .motion-menu, .motion-sheet { animation: motionFade 0.18s ease-out !important; }
 }
@@ -182,7 +186,7 @@ html[data-theme="dark"] img.icon-active { filter: brightness(0.78); }
 /* ===== 押したときの反応 =====
    押している間だけ少し薄くする(縮めない)。離すと戻る。無効なボタンには出さない。 */
 button:not(:disabled), [role="link"], [role="button"], .pressable {
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-quick) ease;
 }
 button:not(:disabled):active, [role="link"]:active, [role="button"]:active, .pressable:active {
   opacity: 0.7;
@@ -193,5 +197,8 @@ button:not(:disabled):active, [role="link"]:active, [role="button"]:active, .pre
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
 /* ホーム: 押せるものは、押している間 0.95 倍に縮む(静かな動き) */
-.hm-press { transition: transform .18s ease; }
+.hm-press { transition: transform var(--motion-quick) ease; }
 .hm-press:active { transform: scale(.95); }
+@media (prefers-reduced-motion: reduce) {
+  .hm-press:active { transform: none; opacity: 0.7; }
+}

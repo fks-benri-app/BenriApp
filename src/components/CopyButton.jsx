@@ -32,7 +32,7 @@ export default function CopyButton({ textToCopy }) {
         alignItems: 'center',
         justifyContent: 'center',
         opacity: 0.6,
-        transition: 'opacity 0.2s',
+        transition: 'opacity 0.2s var(--motion-ease)',
         userSelect: 'none',
         WebkitUserSelect: 'none'
       }}

@@ -6,7 +6,7 @@ import * as RadixSwitch from '@radix-ui/react-switch';
 export default function Switch({ checked, onCheckedChange, disabled = false, 'aria-label': ariaLabel }) {
   // 画面を開いたときの表示(設定の読み込み)では動かさない。押したあとだけ動かす
   const [armed, setArmed] = useState(false);
-  const motion = armed ? 'background 0.15s' : 'none';
+  const motion = armed ? 'background 0.2s var(--motion-ease)' : 'none';
   return (
     <RadixSwitch.Root
       checked={checked}
@@ -39,7 +39,7 @@ export default function Switch({ checked, onCheckedChange, disabled = false, 'ar
           borderRadius: '50%',
           boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
           transform: checked ? 'translateX(1.429em)' : 'translateX(0)',
-          transition: armed ? 'transform 0.15s' : 'none',
+          transition: armed ? 'transform 0.2s var(--motion-ease)' : 'none',
         }}
       />
     </RadixSwitch.Root>
