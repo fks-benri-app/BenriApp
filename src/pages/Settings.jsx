@@ -13,6 +13,8 @@ import { useNotifyPrefs, isPushOffByUser } from '../lib/push/notifications';
 import { useProfile, loadAvatar } from '../lib/profile/profile';
 import ProfileDialog from './settings/ProfileDialog';
 import { t } from '../lib/ui/text';
+import ModalDialog, { DialogButton } from '../components/ModalDialog';
+import { deleteMyAccount } from '../lib/account/deleteAccount';
 
 // フィードバックのフォームのURL。ここに入れると押せるようになる(空の間は灰色で押せない)
 const FEEDBACK_FORM_URL = 'https://forms.gle/pmiB1KdWofSkPgrd8';
@@ -113,8 +115,11 @@ function OutlineButton({ children, color, bg, border, onClick }) {
 
 export default function Settings() {
   const navigate = useNavigate();
-  const { identity } = useIdentity();
+  const { identity, signOut } = useIdentity();
   const [note, setNote] = useState('');
+  const [delOpen, setDelOpen] = useState(false);
+  const [delBusy, setDelBusy] = useState(false);
+  const [delError, setDelError] = useState('');
   // Class.jsx と同じ基準の文字サイズを使う。変更するとこの画面にもすぐ反映される
   const [fontPx, setFontPx] = useState(currentFontSize);
   const fontOptions = Array.from({ length: FONT_SIZE_MAX - FONT_SIZE_MIN + 1 }, (_, i) => FONT_SIZE_MIN + i);
@@ -137,6 +142,18 @@ export default function Settings() {
     window.open(FEEDBACK_FORM_URL, '_blank', 'noopener');
   }
 
+  async function onDeleteAccount() {
+    setDelBusy(true);
+    setDelError('');
+    try {
+      await deleteMyAccount();
+      await signOut(); // 端末の保存も消す
+      navigate('/link');
+    } catch (e) {
+      setDelError(String(e.message || e));
+      setDelBusy(false);
+    }
+  }
   return (
     <div
       style={{
@@ -299,7 +316,7 @@ export default function Settings() {
             <OutlineButton color="var(--text-strong)" bg="var(--surface)" border="var(--line)" onClick={() => navigate('/link?relink=1')}>
               再連携する
             </OutlineButton>
-            <OutlineButton color="var(--danger-fg)" bg="var(--danger-bg)" border={null} onClick={() => setNote(t('settings.deleteSoon'))}>
+            <OutlineButton color="var(--danger-fg)" bg="var(--danger-bg)" border={null} onClick={() => setDelOpen(true)}>
               アカウントを削除する
             </OutlineButton>
             {note && (
@@ -309,6 +326,21 @@ export default function Settings() {
             )}
           </div>
         </div>
+      {delOpen && (
+        <ModalDialog
+          onClose={() => { if (!delBusy) setDelOpen(false); }}
+          title="アカウントを削除しますか?"
+          description="通知の登録・既読・授業の所属が消え、ログインも解除されます。学校のアカウントと Classroom は消えません。取り消せません。"
+          actions={<>
+            <button type="button" onClick={onDeleteAccount} disabled={delBusy} style={{ padding: '0.714em 1.143em', border: 'none', background: 'transparent', color: 'var(--danger-bg)', fontFamily: 'inherit', fontSize: '1em', fontWeight: 600, cursor: delBusy ? 'default' : 'pointer' }}>
+              {delBusy ? '削除中…' : '削除する'}
+            </button>
+            <DialogButton primary onClick={() => setDelOpen(false)} disabled={delBusy}>キャンセル</DialogButton>
+          </>}
+        >
+          {delError && <div style={{ color: 'var(--text-muted)', fontSize: '0.929em' }}>削除できませんでした: {delError}</div>}
+        </ModalDialog>
+      )}
       </main>
 
       {/* 下のバー(Class.jsx と同じ形式) */}
