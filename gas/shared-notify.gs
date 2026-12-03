@@ -92,6 +92,62 @@ function syncCourseClaims_(studentId) {
   if (res.getResponseCode() >= 300) throw new Error('courses クレームの設定失敗: ' + res.getContentText());
 }
 
+// アカウントの削除(生徒本人が設定から呼ぶ)。アプリのデータ・通知の登録・認証を消し、この生徒の定期処理を止める。
+// 学校のアカウントと Classroom は消さない。途中で失敗したら、もう一度呼べる(消すものが無ければ何もしない)。
+function deleteAccountResponse_(p) {
+  let res;
+  try {
+    res = deleteAccountForCaller_();
+  } catch (e) {
+    res = { error: String(e.message || e) };
+  }
+  return jsonpOut_(p.callback, res);
+}
+
+function deleteAccountForCaller_() {
+  const info = parseStudentId_(Session.getActiveUser().getEmail());
+  if (!info) throw new Error('学校のアカウントではありません');
+  const id = info.studentId;
+  const enc = encodeURIComponent(id);
+  const base = '/users/' + enc;
+  const docRoot = 'projects/' + FIRESTORE_PROJECT_ID + '/databases/(default)/documents';
+
+  // 1. Firestore: 生徒の文書と、所属の授業の名簿。どちらも、無ければ何もしない
+  const courses = fsListDocs_(base + '/courses').map(function (d) { return decodeURIComponent(d.name.split('/').pop()); });
+  const writes = [];
+  ['courses', 'fcmTokens', 'readState', 'announcements'].forEach(function (sub) {
+    fsListDocs_(base + '/' + sub).forEach(function (d) { writes.push({ delete: d.name }); });
+  });
+  courses.forEach(function (c) {
+    writes.push({ delete: docRoot + '/courses/' + encodeURIComponent(c) + '/members/' + enc });
+  });
+  writes.push({ delete: docRoot + '/users/' + enc });
+  for (let i = 0; i < writes.length; i += 400) {
+    const r = fsCommit_(writes.slice(i, i + 400));
+    if (r.getResponseCode() >= 300) throw new Error('Firestore の削除に失敗: ' + r.getContentText());
+  }
+
+  // 2. Realtime Database: 既読・未読・通知の設定の写し・会員の写し
+  rtdbPut_(['state/' + enc, 'unread/' + enc, 'prefs/' + enc], null);
+  courses.forEach(function (c) { rtdbPut_(['members/' + encodeURIComponent(c) + '/' + enc], null); });
+
+  // 3. 認証のアカウント(無ければ何もしない)
+  const auth = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID + '/accounts:delete', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + getServiceToken_('IDT_TOKEN', 'https://www.googleapis.com/auth/cloud-platform') },
+    payload: JSON.stringify({ localId: id }),
+    muteHttpExceptions: true,
+  });
+  if (auth.getResponseCode() >= 300 && auth.getContentText().indexOf('USER_NOT_FOUND') < 0) {
+    throw new Error('認証の削除に失敗: ' + auth.getContentText());
+  }
+
+  // 4. この生徒の定期処理(Gmail の確認)を止め、連携の情報を消す。最後にする(失敗したら、もう一度呼べるように)
+  unlinkClassroomNotification();
+  return { ok: true };
+}
+
 // 1回だけ実行する: 既存の生徒全員に、所属の授業のクレームを付ける(以前に登録ずみの生徒も含む)
 function backfillCourseClaims() {
   const ids = {};
