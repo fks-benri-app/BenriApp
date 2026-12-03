@@ -2,6 +2,8 @@
 import React from 'react';
 import { t } from '../../lib/ui/text';
 import Icon from '../../components/Icon';
+import bellIcon from '../../assets/images/icons/bell.svg';
+import bellOffIcon from '../../assets/images/icons/bell-off.svg';
 import { useNavigate } from 'react-router-dom';
 
 export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, closeSearch, readAllShown, unreadShown, devicePushOn, openSearch }) {
@@ -102,7 +104,7 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                width: '1.571em',
+                width: '2.5em',
                 height: '1.571em',
                 padding: 0,
                 border: 'none',
@@ -113,7 +115,7 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
                 touchAction: 'manipulation'
               }}
             >
-              <Icon name={devicePushOn ? 'bell' : 'bellOff'} size="100%" />
+              <img className="icon-ink" src={devicePushOn ? bellIcon : bellOffIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
             </button>
             <button
               type="button"
