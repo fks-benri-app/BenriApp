@@ -328,7 +328,7 @@ export default function Class() {
         onSelect={(id) => (id === 'settings' ? navigate('/settings') : id === 'home' ? navigate('/') : id === 'calendar' ? navigate('/calendar') : setActiveTab(id))}
       />
 
-      {tourOn && status !== 'loading' && <ClassTour onDone={() => { storage.remove(KEYS.classTutorial); setTourOn(false); }} />}
+      {tourOn && <ClassTour onDone={() => { storage.remove(KEYS.classTutorial); setTourOn(false); }} />}
       {readAllAsk && (
         <ReadAllDialog unreadCount={unreadShown.length} onCancel={() => setReadAllAsk(false)} onConfirm={confirmReadAll} />
       )}
