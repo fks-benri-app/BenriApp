@@ -75,6 +75,6 @@ function rtdbPatch_(path, value) {
 // Realtime Database の値を読む(無ければ null)
 function rtdbGet_(path) {
   const res = rtdbRequest_('get', path);
-  if (res.getResponseCode() !== 200) throw new Error('Realtime Database の読み取りに失敗: ' + res.getContentText());
+  if (res.getResponseCode() !== 200) throw new Error('Realtime Database の読み取りに失敗(' + path + '): ' + res.getContentText()); // どの場所で失敗したかをログに残す
   return JSON.parse(res.getContentText());
 }
