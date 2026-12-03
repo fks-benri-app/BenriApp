@@ -1,5 +1,6 @@
 // 画面の下のタブバー(ホーム・お知らせ・設定)。
 import React from 'react';
+import { t } from '../lib/ui/text';
 
 import homeIcon from '../assets/images/icons/home.svg';
 import calendarIcon from '../assets/images/icons/calendar.svg';
@@ -11,10 +12,10 @@ import classActiveIcon from '../assets/images/icons/message-square-active.svg';
 import settingsActiveIcon from '../assets/images/icons/settings-active.svg';
 
 export const TABS = [
-  { id: 'home', label: 'ホーム', icon: homeIcon, activeIcon: homeActiveIcon },
-  { id: 'calendar', label: '予定表', icon: calendarIcon, activeIcon: calendarActiveIcon },
-  { id: 'class', label: 'お知らせ', icon: classIcon, activeIcon: classActiveIcon },
-  { id: 'settings', label: '設定', icon: settingsIcon, activeIcon: settingsActiveIcon },
+  { id: 'home', label: t('nav.home'), icon: homeIcon, activeIcon: homeActiveIcon },
+  { id: 'calendar', label: t('nav.calendar'), icon: calendarIcon, activeIcon: calendarActiveIcon },
+  { id: 'class', label: t('nav.class'), icon: classIcon, activeIcon: classActiveIcon },
+  { id: 'settings', label: t('nav.settings'), icon: settingsIcon, activeIcon: settingsActiveIcon },
 ];
 
 // 画面の下のタブバー。押したタブの扱いは、使う側(onSelect)で決める(省略すると、押しても何も起きない)。

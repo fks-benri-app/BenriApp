@@ -111,32 +111,32 @@ export default function NotifySettings() {
           <button
             type="button"
             onClick={() => navigate(backTo)}
-            aria-label="戻る"
+            aria-label={t('common.back')}
             style={{ width: '48px', height: '48px', margin: '0 -12px 0 -12px', border: 'none', background: 'transparent', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation', flexShrink: 0 }}
           >
             {/* 設定画面の矢印(Chevron)と同じ線の太さ・形を、向きだけ反転させる */}
             <Icon name="chevronRight" size="1.143em" color="var(--text-strong)" style={{ transform: 'scaleX(-1)' }} />
           </button>
-          <div style={{ color: 'var(--text-strong)', fontSize: '1.571em', fontFamily: 'Noto Sans JP', fontWeight: 800 }}>通知設定</div>
+          <div style={{ color: 'var(--text-strong)', fontSize: '1.571em', fontFamily: 'Noto Sans JP', fontWeight: 800 }}>{t('notifySettings.title')}</div>
         </div>
       </header>
 
       <main className="no-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 1.714em 1.714em', boxSizing: 'border-box' }}>
-        <div style={sectionTitle}>この端末</div>
+        <div style={sectionTitle}>{t('notifySettings.device')}</div>
         <div style={card}>
           <div style={rowStyle}>
             <div>
-              <div style={{ color: 'var(--text-strong)', fontWeight: 600 }}>この端末で通知を受け取る</div>
+              <div style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{t('notifySettings.deviceToggle')}</div>
             </div>
             <Switch checked={!!deviceOn} disabled={deviceOn === null} onCheckedChange={toggleDevice} aria-label={t('notifySettings.deviceToggle')} />
           </div>
         </div>
 
-        <div style={{ ...sectionTitle, marginTop: '1.714em' }}>授業ごと</div>
+        <div style={{ ...sectionTitle, marginTop: '1.714em' }}>{t('notifySettings.perCourse')}</div>
         <div style={card}>
           {courses.length === 0 ? (
             <div style={{ ...rowStyle, color: 'var(--text-muted)', fontSize: '0.929em', lineHeight: '1.6em' }}>
-              授業の一覧は、お知らせが届くと表示されます。
+              {t('notifySettings.courseListNote')}
             </div>
           ) : (
             courses.map((c, i) => {
@@ -146,7 +146,7 @@ export default function NotifySettings() {
                   {i > 0 && <div style={divider} />}
                   <div style={{ ...rowStyle, opacity: deviceOn ? 1 : 0.45 }}>
                     <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{c.name}</div>
-                    <Checkbox checked={on} onCheckedChange={() => toggleCourse(c.ids)} disabled={!loaded || !deviceOn} aria-label={`${c.name}の通知`} />
+                    <Checkbox checked={on} onCheckedChange={() => toggleCourse(c.ids)} disabled={!loaded || !deviceOn} aria-label={t('notifySettings.courseAria', { name: c.name })} />
                   </div>
                 </React.Fragment>
               );
@@ -154,12 +154,12 @@ export default function NotifySettings() {
           )}
         </div>
 
-        <div style={{ ...sectionTitle, marginTop: '1.714em' }}>リマインド</div>
+        <div style={{ ...sectionTitle, marginTop: '1.714em' }}>{t('notifySettings.remind')}</div>
         <div style={card}>
           <div style={rowStyle}>
             <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0 }}>
-              課題の期限を知らせる
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.857em', fontWeight: 400, marginTop: '0.2em' }}>毎日18時以降に知らせます</div>
+              {t('notifySettings.assignmentRemind')}
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.857em', fontWeight: 400, marginTop: '0.2em' }}>{t('notifySettings.assignmentNote')}</div>
             </div>
             <Switch checked={prefs.remindAssignment.on} disabled={!loaded} onCheckedChange={() => saveRemind({ remindAssignment: { ...prefs.remindAssignment, on: !prefs.remindAssignment.on } })} aria-label={t('notifySettings.assignmentRemind')} />
           </div>
@@ -167,14 +167,14 @@ export default function NotifySettings() {
             <>
               <div style={divider} />
               <div style={rowStyle}>
-                <div style={{ color: 'var(--text-body)' }}>期限の何日前</div>
+                <div style={{ color: 'var(--text-body)' }}>{t('notifySettings.daysBefore')}</div>
                 <select
                   value={prefs.remindAssignment.daysBefore}
                   disabled={!loaded}
                   onChange={(e) => saveRemind({ remindAssignment: { ...prefs.remindAssignment, daysBefore: Number(e.target.value) } })}
                   style={selectStyle}
                 >
-                  {DAY_OPTIONS.map((d) => <option key={d} value={d}>{d}日前</option>)}
+                  {DAY_OPTIONS.map((d) => <option key={d} value={d}>{t('notifySettings.dayBefore', { n: d })}</option>)}
                 </select>
               </div>
             </>
@@ -182,8 +182,8 @@ export default function NotifySettings() {
           <div style={divider} />
           <div style={rowStyle}>
             <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0 }}>
-              未読のお知らせを知らせる
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.857em', fontWeight: 400, marginTop: '0.2em' }}>読んでいないお知らせを、もう一度知らせます</div>
+              {t('notifySettings.unreadRemind')}
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.857em', fontWeight: 400, marginTop: '0.2em' }}>{t('notifySettings.unreadNote')}</div>
             </div>
             <Switch checked={prefs.remindUnread.on} disabled={!loaded} onCheckedChange={() => saveRemind({ remindUnread: { ...prefs.remindUnread, on: !prefs.remindUnread.on } })} aria-label={t('notifySettings.unreadRemind')} />
           </div>
@@ -191,14 +191,14 @@ export default function NotifySettings() {
             <>
               <div style={divider} />
               <div style={rowStyle}>
-                <div style={{ color: 'var(--text-body)' }}>受け取ってから</div>
+                <div style={{ color: 'var(--text-body)' }}>{t('notifySettings.afterReceive')}</div>
                 <select
                   value={prefs.remindUnread.afterHours}
                   disabled={!loaded}
                   onChange={(e) => saveRemind({ remindUnread: { ...prefs.remindUnread, afterHours: Number(e.target.value) } })}
                   style={selectStyle}
                 >
-                  {HOUR_OPTIONS.map((h) => <option key={h} value={h}>{h === 72 ? '3日後' : h === 24 ? '1日後' : `${h}時間後`}</option>)}
+                  {HOUR_OPTIONS.map((h) => <option key={h} value={h}>{h === 72 ? t('notifySettings.after3Days') : h === 24 ? t('notifySettings.after1Day') : t('notifySettings.afterHours', { n: h })}</option>)}
                 </select>
               </div>
             </>
@@ -206,7 +206,7 @@ export default function NotifySettings() {
         </div>
 
         <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', lineHeight: '1.6em', margin: '1em 0.286em 0' }}>
-          授業をオフにすると、その授業の新しいお知らせは、通知されません。お知らせの一覧には、これまでどおり表示されます。
+          {t('notifySettings.courseOffNote')}
         </p>
         {note && <div role="status" style={{ marginTop: '1em', color: 'var(--warn-fg)', fontSize: '0.929em', textAlign: 'center' }}>{note}</div>}
       </main>

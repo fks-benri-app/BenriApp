@@ -65,7 +65,7 @@ export function InstallSteps() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1em', textAlign: 'left' }}>
       {!isIos && promptEvent && (
         <button type="button" onClick={install} style={primaryBtn}>
-          ホーム画面に追加する
+          {t('install.addToHome')}
         </button>
       )}
       <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.7em' }}>
@@ -102,7 +102,7 @@ export default function InstallGuide({ onSkip }) {
     <div style={{ width: '100%', maxWidth: '26em', display: 'flex', flexDirection: 'column', gap: '2em' }}>
       <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.3em' }}>
         <div style={{ color: 'var(--text-strong)', fontSize: '1.4em', fontFamily: 'Noto Sans JP', fontWeight: 800 }}>
-          ホーム画面に追加してください
+          {t('install.addToHomeNeeded')}
         </div>
         <div style={{ color: 'var(--text-muted)', fontSize: '1em', lineHeight: '1.5em' }}>
           {isIos
@@ -119,10 +119,10 @@ export default function InstallGuide({ onSkip }) {
           onClick={onSkip}
           style={{ padding: '0.7em 1.2em', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'inherit', fontSize: '0.95em', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
         >
-          追加せずに、ログイン画面へ進む
+          {t('install.continueLogin')}
         </button>
         <div style={{ color: 'var(--text-faint)', fontSize: '0.8em', lineHeight: '1.5em', textAlign: 'center' }}>
-          ブラウザでログインしても、ホーム画面のアイコンからは、もう一度ログインが必要です。
+          {t('install.loginAgainNote')}
         </div>
       </div>
     </div>

@@ -44,7 +44,7 @@
     "swapHint": "授業を長押しして、入れ替えたい枠まで動かして離す",
     "noSheet": "時間割のシートを読めていません。再読み込みしてください。",
     "savePending": "保存が終わっていません。次に開いたときに、もう一度送ります。",
-    "noTableYet":"まだ貴方の講座（クラス）には授業予定表がありません。ここから追加してください！"
+    "noTableYet": "まだ貴方の講座（クラス）には授業予定表がありません。ここから追加してください！"
   },
   "link": {
     "gasUrlMissing": "src/config.js の GAS_URL がまだ設定されていません。",
@@ -56,7 +56,23 @@
     "preparing": "準備しています...",
     "relinkWaiting": "通知を許可すると再連携が完了します",
     "linked": "連携が完了しました",
-    "enableNotify": "通知を有効にする"
+    "enableNotify": "通知を有効にする",
+    "errorPrefix": "エラー: ",
+    "loginTitle": "ログイン",
+    "loginChanged": "ログイン方法が変わりました",
+    "loginChangedBody": "お手数ですが、下の「Googleでログイン」を押して、ログインし直してください。「連携済みです」と表示されたら、「再連携する」は押さず、左下の「←」(押せないときは右上の「×」)で戻ると完了です。",
+    "googleLogin": "Googleでログイン",
+    "unverifiedNote": "※「このアプリは確認されていません」と表示された場合は、画面内の「詳細」→「(安全ではないページ)に移動」を選択してください。",
+    "howToInstall": "ホーム画面への追加方法を見る",
+    "offlineTitle": "オフラインです",
+    "linkedTitle": "連携済みです",
+    "relinkBody": "Classroomとの連携をやり直しますか?ログインし直したあと、通知の許可をもう一度行います。",
+    "back": "戻る",
+    "iphoneNote": "iPhoneで通知を受け取るには、ホーム画面に追加したアイコンから開き直す必要があります。",
+    "later": "あとで設定する",
+    "lastStep": "最後に、通知を許可してください。",
+    "slowHint": "反応がないときは、しばらくして再度お試しください",
+    "enabling": "設定中..."
   },
   "notifySettings": {
     "toggleFailed": "この端末の通知を切り替えられませんでした。通知の許可を確かめてください。",
@@ -64,7 +80,22 @@
     "assignmentRemind": "課題の期限を知らせる",
     "unreadRemind": "未読のお知らせを知らせる",
     "saveFailed": "保存できませんでした({code})。もう一度押してください。",
-    "denied": "通知が許可されていません。ブラウザかホーム画面アプリの設定で、通知を許可してからもう一度オンにしてください。"
+    "denied": "通知が許可されていません。ブラウザかホーム画面アプリの設定で、通知を許可してからもう一度オンにしてください。",
+    "title": "通知設定",
+    "device": "この端末",
+    "perCourse": "授業ごと",
+    "courseListNote": "授業の一覧は、お知らせが届くと表示されます。",
+    "courseAria": "{name}の通知",
+    "remind": "リマインド",
+    "assignmentNote": "毎日18時以降に知らせます",
+    "daysBefore": "期限の何日前",
+    "dayBefore": "{n}日前",
+    "unreadNote": "読んでいないお知らせを、もう一度知らせます",
+    "afterReceive": "受け取ってから",
+    "after3Days": "3日後",
+    "after1Day": "1日後",
+    "afterHours": "{n}時間後",
+    "courseOffNote": "授業をオフにすると、その授業の新しいお知らせは、通知されません。お知らせの一覧には、これまでどおり表示されます。"
   },
   "class": {
     "loadFailed": "読み込みに失敗しました",
@@ -99,14 +130,23 @@
       "cancel": "キャンセル",
       "dueTitle": "リマインドのお知らせ",
       "dueClose": "閉じる"
-    }
+    },
+    "title": "お知らせ",
+    "empty": "まだお知らせはありません",
+    "sectionTitle": "お知らせ"
   },
   "common": {
-    "bellOff": "通知設定(この端末はオフ)"
+    "bellOff": "通知設定(この端末はオフ)",
+    "notifySettings": "通知設定",
+    "copyText": "テキストをコピー",
+    "cancel": "キャンセル",
+    "back": "戻る"
   },
   "home": {
     "edit": "ホームを編集",
-    "resize": "{title}の大きさを変える"
+    "resize": "{title}の大きさを変える",
+    "title": "ホーム",
+    "done": "完了"
   },
   "settings": {
     "account": "ログイン中のアカウント",
@@ -114,7 +154,20 @@
     "darkMode": "ダークモード",
     "feedback": "フィードバックを送る",
     "version": "更新履歴",
-    "deleteSoon": "アカウントの削除は準備中です。"
+    "deleteSoon": "アカウントの削除は準備中です。",
+    "title": "設定",
+    "beforeClass": "授業前通知",
+    "display": "画面表示",
+    "fontSize": "文字サイズ",
+    "defaultMark": "（デフォルト）",
+    "support": "サポート",
+    "relink": "再連携する",
+    "deleteAccount": "アカウントを削除する",
+    "deleteConfirmTitle": "アカウントを削除しますか?",
+    "deleteConfirmBody": "通知の登録・既読・授業の所属が消え、ログインも解除されます。学校のアカウントと Classroom は消えません。取り消せません。",
+    "deleteButton": "削除する",
+    "deleting": "削除中…",
+    "deleteFailed": "削除できませんでした:"
   },
   "install": {
     "steps": {
@@ -132,6 +185,16 @@
       ]
     },
     "iosWarning": "iPhone では、ホーム画面に追加したアイコンから開かないと、通知を受け取れません。",
-    "benefit": "ホーム画面に追加すると、アプリのように開けて、通知も安定して届きます。"
+    "benefit": "ホーム画面に追加すると、アプリのように開けて、通知も安定して届きます。",
+    "addToHome": "ホーム画面に追加する",
+    "addToHomeNeeded": "ホーム画面に追加してください",
+    "continueLogin": "追加せずに、ログイン画面へ進む",
+    "loginAgainNote": "ブラウザでログインしても、ホーム画面のアイコンからは、もう一度ログインが必要です。"
+  },
+  "nav": {
+    "home": "ホーム",
+    "calendar": "予定表",
+    "class": "お知らせ",
+    "settings": "設定"
   }
 }

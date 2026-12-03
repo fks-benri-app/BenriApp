@@ -3,6 +3,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useAnnouncements } from '../lib/announce/announcements';
 import { KIND_OPTIONS } from '../lib/announce/filters';
 import { currentFontSize } from '../lib/ui/fontSize';
+import { t } from '../lib/ui/text';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 
 const KIND_LABELS = Object.fromEntries(KIND_OPTIONS.map((k) => [k.id, k.label]));
@@ -68,7 +69,7 @@ export default function ClassNoticesGadget({ identity }) {
       style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', fontSize: `${fit.font}px` }}
     >
       {status === 'ready' && items.length === 0 && (
-        <div style={{ color: 'var(--text-faint)', fontSize: '0.929em', padding: '0.5em 0' }}>まだお知らせはありません</div>
+        <div style={{ color: 'var(--text-faint)', fontSize: '0.929em', padding: '0.5em 0' }}>{t('class.empty')}</div>
       )}
       {list.map((a, i) => {
         const theme = courseThemeOrNull(a.subject);

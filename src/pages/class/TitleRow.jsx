@@ -75,7 +75,7 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
             fontWeight: '800',
             userSelect: 'none'
           }}>
-            お知らせ
+            {t('class.title')}
           </div>
 
           {/* 右上アイコン */}
@@ -99,8 +99,8 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
             <button
               type="button"
               onClick={() => navigate('/settings/notify', { state: { from: '/class' } })}
-              aria-label={devicePushOn ? '通知設定' : t('common.bellOff')}
-              title={devicePushOn ? '通知設定' : t('common.bellOff')}
+              aria-label={devicePushOn ? t('common.notifySettings') : t('common.bellOff')}
+              title={devicePushOn ? t('common.notifySettings') : t('common.bellOff')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
