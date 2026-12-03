@@ -196,13 +196,20 @@ function checkNewAssignments() {
     });
   });
 
-  if (threads.length > 0) addLabelInBatches_(label, threads);
-  if (threads.length < MAX_THREADS) props.setProperty('lastCheckedMs', String(startedAt));
-
+  // 保存と送信が済んだものだけ、ラベルと「前回の確認」を進める。失敗したら次の確認で同じメールを読み直す
+  saveFailed_ = false;
+  let notifyOk = true;
   try {
     notifyFresh_(studentId, fresh);
   } catch (e) {
+    notifyOk = false;
     console.error('通知の送信に失敗: ' + e);
+  }
+  if (notifyOk && !saveFailed_) {
+    if (threads.length > 0) addLabelInBatches_(label, threads);
+    if (threads.length < MAX_THREADS) props.setProperty('lastCheckedMs', String(startedAt));
+  } else {
+    console.error('保存できなかったので、ラベルと前回の確認を進めません(次の確認で読み直します)');
   }
 
   // 端末のトピック購読を、所属授業に合わせる(1時間に1回。USE_FCM が false の間は何もしない)
@@ -373,11 +380,19 @@ function decodeClassroomId_(s) {
 // 新着通知の送信制御
 function notifyFresh_(studentId, fresh) {
   if (fresh.length === 0) return;
-  // 通知の設定で、オフの授業・全体オフの分は送らない(お知らせの保存は済んでいる)
-  const prefs = getNotifyPrefs_(studentId);
-  fresh = fresh.filter(function (item) {
-    return notifyAllowed_(prefs, courseIdFromLink_(item.info.link));
-  });
+  // 通知の設定で、オフの授業・全体オフの分は送らない(お知らせの保存は済んでいる)。
+  // 設定が読めなくても、保存と共有は止めない(読めないときは絞り込まず、そのまま続ける)
+  let prefs = null;
+  try {
+    prefs = getNotifyPrefs_(studentId);
+  } catch (e) {
+    console.error('通知の設定を読めませんでした(絞り込まずに続けます): ' + e);
+  }
+  if (prefs) {
+    fresh = fresh.filter(function (item) {
+      return notifyAllowed_(prefs, courseIdFromLink_(item.info.link));
+    });
+  }
   if (fresh.length === 0) return;
   if (fresh.length < BATCH_THRESHOLD) {
     fresh.forEach(function (item) {

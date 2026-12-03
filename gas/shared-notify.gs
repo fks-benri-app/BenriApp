@@ -360,24 +360,18 @@ function saveAnnouncementsFor_(ids, docId, rec, opts) {
   return ok;
 }
 
-// Realtime Database の値を書く(paths は "courseSeq/授業ID" のような、書く場所の一覧)。失敗しても保存は済んでいるので続ける
+// Realtime Database の値を書く(paths は \"courseSeq/授業ID\" のような、書く場所の一覧)。失敗しても保存は済んでいるので続ける。
+// 401 のときは rtdbRequest_ が取り直して再試行する
 function rtdbPut_(paths, value) {
   if (paths.length === 0) return;
-  try {
-    const token = getServiceToken_('RTDB_TOKEN', 'https://www.googleapis.com/auth/firebase.database');
-    UrlFetchApp.fetchAll(paths.map(function (p) {
-      return {
-        url: RTDB_URL_ + '/' + p + '.json',
-        method: 'put',
-        contentType: 'application/json',
-        headers: { Authorization: 'Bearer ' + token },
-        payload: JSON.stringify(value),
-        muteHttpExceptions: true,
-      };
-    }));
-  } catch (e) {
-    console.error('最後の時刻の保存に失敗: ' + e); // アプリは保険の時間で読み直す
-  }
+  paths.forEach(function (p) {
+    try {
+      const res = rtdbRequest_('put', p, value);
+      if (res.getResponseCode() >= 300) throw new Error(res.getContentText());
+    } catch (e) {
+      console.error('最後の時刻の保存に失敗(' + p + '): ' + e); // アプリは保険の時間で読み直す
+    }
+  });
 }
 
 // 通知の文面(notifyFresh_ と同じ)
@@ -396,6 +390,9 @@ function buildMessage_(item) {
   };
 }
 
+// この実行で、授業の投稿の保存に失敗したか。失敗したメールは、ラベルを付けず、次の確認で読み直す
+var saveFailed_ = false;
+
 // 新着1件の通知を、授業の中で共有する。
 // true を返したら、この投稿の通知は済んだ(自分で送らなくてよい)。false なら、これまでどおり自分に送る。
 function notifyShared_(studentId, item) {
@@ -410,6 +407,7 @@ function notifyShared_(studentId, item) {
       saveCoursePost_(ref.courseId, ref.postId, item.rec, Date.now(), false);
       rtdbPut_(['courseSeq/' + encodeURIComponent(ref.courseId)], Date.now()); // 授業の投稿が保存できたあとで、授業の時刻を変える
     } catch (e) {
+      saveFailed_ = true; // 保存できていない。ラベルと「前回の確認」を進めず、次の確認で読み直す
       console.error('授業の投稿の保存に失敗: ' + e); // 個人宛ての保存と通知は、これまでどおり続ける
     }
   }

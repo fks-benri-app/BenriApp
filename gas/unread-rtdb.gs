@@ -41,26 +41,35 @@ function pruneReadState() {
   });
 }
 
+// Realtime Database へ要求する。401(Unauthorized)のときは、キャッシュのトークンを捨てて、取り直し、1回だけ再試行する。
+// 一時的に拒否されても、投稿の保存と通知が止まらないようにするため。
+// method は 'get' | 'put' | 'patch'。payload が無いときは本文を付けない。
+function rtdbRequest_(method, path, payload) {
+  const url = RTDB_URL_ + '/' + path + '.json';
+  let res = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt === 1) CacheService.getScriptCache().remove('RTDB_TOKEN'); // 2回目は、新しいトークンで送る
+    const token = getServiceToken_('RTDB_TOKEN', 'https://www.googleapis.com/auth/firebase.database');
+    const opts = { method: method, headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true };
+    if (payload !== undefined) {
+      opts.contentType = 'application/json';
+      opts.payload = JSON.stringify(payload);
+    }
+    res = UrlFetchApp.fetch(url, opts);
+    if (res.getResponseCode() !== 401) break;
+  }
+  return res;
+}
+
 // Realtime Database の値を一部だけ書き換える(PATCH。null の項目は消える)
 function rtdbPatch_(path, value) {
-  const token = getServiceToken_('RTDB_TOKEN', 'https://www.googleapis.com/auth/firebase.database');
-  const res = UrlFetchApp.fetch(RTDB_URL_ + '/' + path + '.json', {
-    method: 'patch',
-    contentType: 'application/json',
-    headers: { Authorization: 'Bearer ' + token },
-    payload: JSON.stringify(value),
-    muteHttpExceptions: true,
-  });
+  const res = rtdbRequest_('patch', path, value);
   if (res.getResponseCode() >= 300) throw new Error(res.getContentText());
 }
 
 // Realtime Database の値を読む(無ければ null)
 function rtdbGet_(path) {
-  const token = getServiceToken_('RTDB_TOKEN', 'https://www.googleapis.com/auth/firebase.database');
-  const res = UrlFetchApp.fetch(RTDB_URL_ + '/' + path + '.json', {
-    headers: { Authorization: 'Bearer ' + token },
-    muteHttpExceptions: true,
-  });
+  const res = rtdbRequest_('get', path);
   if (res.getResponseCode() !== 200) throw new Error('Realtime Database の読み取りに失敗: ' + res.getContentText());
   return JSON.parse(res.getContentText());
 }
