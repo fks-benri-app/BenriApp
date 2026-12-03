@@ -94,16 +94,21 @@ export function AnnouncementCardFace({ ann, pinned, reminderAt }) {
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.571em' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.571em', minWidth: 0, flex: '1 1 auto' }}>
           <div style={{
             padding: '0.286em 0.571em',
             background: shaded(courseThemeOrNull(ann.subject)?.gradient || 'var(--line)'),
-            borderRadius: '0.429em'
+            borderRadius: '0.429em',
+            minWidth: 0,
+            maxWidth: '100%'
           }}>
             <div style={{
               color: courseThemeOrNull(ann.subject)?.textColor || 'var(--text-strong)',
               fontSize: '0.786em',
-              fontWeight: '700'
+              fontWeight: '700',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
             }}>
               {ann.subject}
             </div>
@@ -113,6 +118,8 @@ export function AnnouncementCardFace({ ann, pinned, reminderAt }) {
               padding: '0.286em 0.571em',
               borderRadius: '0.429em',
               background: 'var(--line)', // 種別は無彩色にして、授業の色だけを目立たせる
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               color: 'var(--text-body)',
               fontSize: '0.786em',
               fontWeight: '700'
@@ -121,7 +128,7 @@ export function AnnouncementCardFace({ ann, pinned, reminderAt }) {
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.429em' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.429em', flexShrink: 0 }}>
           <div style={{ color: 'var(--text-muted)', fontSize: '0.786em', fontWeight: '400', fontVariantNumeric: 'tabular-nums', lineHeight: 1, whiteSpace: 'nowrap' }}>
             {ann.time}
           </div>
@@ -134,7 +141,7 @@ export function AnnouncementCardFace({ ann, pinned, reminderAt }) {
       </div>
       {/* ピン留めのピンは、カードの上の辺に刺さったように、右上に少しはみ出して出す */}
       {pinned && <img src={pinIcon} alt="" aria-hidden="true" draggable={false} style={{ position: 'absolute', left: '53%', top: '-0.2em', transform: 'translate(-50%, -50%)', width: '1.3em', height: '1.3em', objectFit: 'contain', pointerEvents: 'none', zIndex: 1 }} />}      <div style={{ color: 'var(--text-body)', fontSize: '1em', fontWeight: 400, lineHeight: 1.4286, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-        {ann.content}
+        <div style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 4, overflow: 'hidden', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{ann.content}</div>
       </div>
       {/* リマインドの時刻になると、お知らせ画面が解除する(表示は自動で消える) */}
       {reminderAt && (

@@ -116,6 +116,8 @@ export default function Class() {
 
   // フォントサイズ基準値（プログラム制御対応）
   const baseFontSize = useFontSize();
+  // カードの最小の幅は文字サイズに合わせる(文字が大きいほど列が減る)。標準の大きさでは従来の280px
+  const cardMinPx = Math.max(280, Math.round(baseFontSize * 17));
 
   // 授業の選択肢は、手元のお知らせから作る
   const courseOptions = useMemo(() => buildCourseOptions(items), [items]);
@@ -283,7 +285,7 @@ export default function Class() {
         width: '100%',
         boxSizing: 'border-box',
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+        gridTemplateColumns: `repeat(auto-fill, minmax(${cardMinPx}px, 1fr))`,
         gap: '0.857em',
         alignContent: 'start'
       }}>
