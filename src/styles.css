@@ -158,6 +158,19 @@ html[data-theme="dark"] {
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* 画面の動き。短く、止まるように(スプリングの跳ねは使わない)。動きを減らす設定では、ふわっと出すだけにする */
+@keyframes motionFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes motionDialog { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes motionMenu { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes motionSheet { from { transform: translateY(100%); } to { transform: none; } }
+.motion-fade { animation: motionFade 0.18s ease-out; }
+.motion-dialog { animation: motionDialog 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.motion-menu { animation: motionMenu 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.motion-sheet { animation: motionSheet 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .motion-dialog, .motion-menu, .motion-sheet { animation: motionFade 0.18s ease-out !important; }
+}
+
 /* ホームを動かしている間の、行き先の枠(赤い半透明)は出さない */
 .home-grid .react-grid-placeholder { display: none !important; }
 

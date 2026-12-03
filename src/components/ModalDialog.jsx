@@ -27,8 +27,9 @@ export function DialogButton({ primary = false, disabled = false, onClick, child
 export default function ModalDialog({ zIndex = 60, onClose, title, description, children, actions, label }) {
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', fontFamily: DIALOG_FONT }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'var(--overlay)' }} />
+      <div className="motion-fade" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'var(--overlay)' }} />
       <div
+        className="motion-dialog"
         role="dialog"
         aria-modal="true"
         aria-label={label || (typeof title === 'string' ? title : undefined)}

@@ -217,8 +217,6 @@ function AttachmentCard({ f, onOpen }) {
   );
 }
 
-const SHEET_CSS = '@keyframes sheetUp{from{transform:translateY(100%)}to{transform:translateY(0)}}@keyframes fadeIn{from{opacity:0}to{opacity:1}}';
-
 export function DetailView({ ann, onBack, onOpenClassroom, onOpenUrl, onOpenAttachment }) {
   const style = POST_STYLES[ann.kind] || POST_STYLES.other;
   const attachments = ann.attachments || [];
@@ -232,13 +230,12 @@ export function DetailView({ ann, onBack, onOpenClassroom, onOpenUrl, onOpenAtta
       aria-modal="true"
       style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', fontFamily: GOOGLE_FONT }}
     >
-      <style>{SHEET_CSS}</style>
       {/* 後ろの暗い部分(押すと閉じる) */}
-      <div onClick={onBack} style={{ position: 'absolute', inset: 0, background: 'var(--overlay)', animation: 'fadeIn .18s ease-out' }} />
-      <div style={{
+      <div className="motion-fade" onClick={onBack} style={{ position: 'absolute', inset: 0, background: 'var(--overlay)' }} />
+      <div className="motion-sheet" style={{
         position: 'relative', display: 'flex', flexDirection: 'column', background: 'var(--surface)',
         height: 'calc(100% - max(2.2rem, env(safe-area-inset-top)))', borderRadius: '16px 16px 0 0',
-        boxShadow: '0 -2px 12px rgba(0,0,0,0.2)', overflow: 'hidden', animation: 'sheetUp .22s ease-out'
+        boxShadow: '0 -2px 12px rgba(0,0,0,0.2)', overflow: 'hidden'
       }}>
         <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 8px 8px 8px', borderBottom: '1px solid #e3e3e3' }}>
           <button type="button" onClick={onBack} aria-label="閉じる" style={{ width: '48px', height: '48px', border: 'none', background: 'transparent', borderRadius: '50%', color: 'var(--text-body)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation' }}>
