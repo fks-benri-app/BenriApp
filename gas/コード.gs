@@ -86,7 +86,7 @@ function unlinkClassroomNotification() {
   ScriptApp.getProjectTriggers().forEach(t => {
     if (t.getHandlerFunction() === 'checkNewAssignments') ScriptApp.deleteTrigger(t);
   });
-  ['studentId', 'isSetup', 'schoolEmailSaved', 'pushKeySaved', 'nameSaved', 'lastCheckedMs'].forEach(k => props.deleteProperty(k));
+  props.deleteAllProperties(); // 会員の印・同期の時刻も消す(残すと、次の連携で所属が書き直されず、投稿が読めない・名前が保存されない)
   return { message: '連携を解除しました' };
 }
 
