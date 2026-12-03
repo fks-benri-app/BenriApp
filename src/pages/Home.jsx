@@ -144,7 +144,7 @@ export default function Home() {
       }}>
         <div style={{ padding: '0 1.714em', height: '34px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.857em' }}>
           <div style={{ color: 'var(--text-strong)', fontSize: '1.871em', fontFamily: 'Noto Sans JP', fontWeight: 800, userSelect: 'none', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {editing ? t('home.edit') : 'ホーム'}
+            {editing ? t('home.edit') : t('home.title')}
           </div>
           {editing ? (
             <button
@@ -156,14 +156,14 @@ export default function Home() {
                 background: ACCENT, color: 'var(--on-accent)', fontWeight: 600, fontSize: '0.929em', cursor: 'pointer',
               }}
             >
-              完了
+              {t('home.done')}
             </button>
           ) : (
             <button
               type="button"
               onClick={() => navigate('/settings/notify', { state: { from: '/' } })}
-              aria-label={devicePushOn ? '通知設定' : t('common.bellOff')}
-              title={devicePushOn ? '通知設定' : t('common.bellOff')}
+              aria-label={devicePushOn ? t('common.notifySettings') : t('common.bellOff')}
+              title={devicePushOn ? t('common.notifySettings') : t('common.bellOff')}
               style={{
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 width: '2.5em', height: '1.571em', padding: 0, border: 'none', background: 'transparent',

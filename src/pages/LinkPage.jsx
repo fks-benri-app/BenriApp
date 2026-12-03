@@ -100,7 +100,7 @@ export default function LinkPage() {
           : t('link.timeout')
       );
     } catch (e) {
-      setMessage('エラー: ' + e.message);
+      setMessage(t('link.errorPrefix') + e.message);
     } finally {
       clearTimeout(slowTimer.current);
       setSlow(false);
@@ -138,7 +138,7 @@ export default function LinkPage() {
   if (!identity) {
     return (
       <div onCopy={(e) => e.preventDefault()} style={{ ...rootStyle, display: 'flex', flexDirection: 'column' }}>
-        <TitleHeader title="ログイン" />
+        <TitleHeader title={t('link.loginTitle')} />
 
         {/* 中身は、上下左右の中央に置く(内容が多いときはスクロールする) */}
         <main
@@ -163,8 +163,8 @@ export default function LinkPage() {
                 {offline && notice('#FEF2F2', '#FECACA', '#DC2626', t('link.offline'))}
                 {needsRelogin && notice('var(--warn-bg)', 'var(--warn-line)', 'var(--warn-fg)', (
                   <>
-                    <div style={{ fontWeight: 700, marginBottom: '0.3em' }}>ログイン方法が変わりました</div>
-                    お手数ですが、下の「Googleでログイン」を押して、ログインし直してください。「連携済みです」と表示されたら、「再連携する」は押さず、左下の「←」(押せないときは右上の「×」)で戻ると完了です。
+                    <div style={{ fontWeight: 700, marginBottom: '0.3em' }}>{t('link.loginChanged')}</div>
+                    {t('link.loginChangedBody')}
                   </>
                 ))}
 
@@ -202,13 +202,13 @@ export default function LinkPage() {
                   }}
                 >
                   <Icon name="google" size={22} />
-                  Googleでログイン
+                  {t('link.googleLogin')}
                 </button>
 
                 {message && notice('var(--warn-bg)', 'var(--warn-line)', 'var(--warn-fg)', message)}
 
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.85em', lineHeight: '1.5em', textAlign: 'center' }}>
-                  ※「このアプリは確認されていません」と表示された場合は、画面内の「詳細」→「(安全ではないページ)に移動」を選択してください。
+                  {t('link.unverifiedNote')}
                 </div>
 
                 {needsInstall && (
@@ -217,7 +217,7 @@ export default function LinkPage() {
                     onClick={() => setGuideOpen(true)}
                     style={{ padding: '0.5em 1em', border: 'none', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'inherit', fontSize: '0.85em', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
                   >
-                    ホーム画面への追加方法を見る
+                    {t('link.howToInstall')}
                   </button>
                 )}
               </>
@@ -253,32 +253,32 @@ export default function LinkPage() {
         >
           {offline ? (
             <>
-              <div id="link-dialog-title" style={dialogTitle}>オフラインです</div>
-              <div style={dialogBody}>インターネットに接続されていません。接続してからもう一度お試しください。</div>
+              <div id="link-dialog-title" style={dialogTitle}>{t('link.offlineTitle')}</div>
+              <div style={dialogBody}>{t('link.offline')}</div>
             </>
           ) : notifyDone ? (
             // 連携済み(再連携)
             <>
-              <div id="link-dialog-title" style={dialogTitle}>連携済みです</div>
+              <div id="link-dialog-title" style={dialogTitle}>{t('link.linkedTitle')}</div>
               <div style={dialogBody}>
-                Classroomとの連携をやり直しますか?ログインし直したあと、通知の許可をもう一度行います。
+                {t('link.relinkBody')}
               </div>
               {message && <div style={{ ...dialogBody, color: 'var(--warn-fg)' }}>{message}</div>}
               <div style={dialogActions}>
-                <button type="button" onClick={() => navigate('/class')} disabled={busy} style={textBtn(busy)}>戻る</button>
+                <button type="button" onClick={() => navigate('/class')} disabled={busy} style={textBtn(busy)}>{t('link.back')}</button>
                 <button type="button" onClick={confirmRestartLink} disabled={busy} style={darkBtn(busy)}>
-                  {busy ? t('link.preparing') : '再連携する'}
+                  {busy ? t('link.preparing') : t('settings.relink')}
                 </button>
               </div>
             </>
           ) : iosNeedsHome ? (
             // 通知未許可: iPhone でホーム画面に追加していない
             <>
-              <div id="link-dialog-title" style={dialogTitle}>ホーム画面に追加してください</div>
-              <div style={dialogBody}>iPhoneで通知を受け取るには、ホーム画面に追加したアイコンから開き直す必要があります。</div>
+              <div id="link-dialog-title" style={dialogTitle}>{t('install.addToHomeNeeded')}</div>
+              <div style={dialogBody}>{t('link.iphoneNote')}</div>
               <div style={{ marginBottom: '20px' }}><InstallSteps /></div>
               <div style={dialogActions}>
-                <button type="button" onClick={() => navigate('/class')} style={textBtn(false)}>あとで設定する</button>
+                <button type="button" onClick={() => navigate('/class')} style={textBtn(false)}>{t('link.later')}</button>
               </div>
             </>
           ) : (
@@ -287,14 +287,14 @@ export default function LinkPage() {
               <div id="link-dialog-title" style={dialogTitle}>
                 {storage.get('relinking') === '1' ? t('link.relinkWaiting') : t('link.linked')}
               </div>
-              <div style={dialogBody}>最後に、通知を許可してください。</div>
+              <div style={dialogBody}>{t('link.lastStep')}</div>
               {message && <div style={{ ...dialogBody, color: 'var(--warn-fg)' }}>{message}</div>}
-              {slow && <div style={{ ...dialogBody, fontSize: '0.929em' }}>反応がないときは、しばらくして再度お試しください</div>}
+              {slow && <div style={{ ...dialogBody, fontSize: '0.929em' }}>{t('link.slowHint')}</div>}
               <div style={dialogActions}>
-                <button type="button" onClick={() => navigate('/class')} disabled={busy} style={textBtn(busy)}>あとで設定する</button>
+                <button type="button" onClick={() => navigate('/class')} disabled={busy} style={textBtn(busy)}>{t('link.later')}</button>
                 <button type="button" onClick={enableNotifications} disabled={busy} aria-busy={busy} style={darkBtn(busy)}>
                   {busy && <Spinner />}
-                  {busy ? '設定中...' : t('link.enableNotify')}
+                  {busy ? t('link.enabling') : t('link.enableNotify')}
                 </button>
               </div>
             </>
