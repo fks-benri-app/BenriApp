@@ -1,6 +1,7 @@
 // 文字をクリップボードにコピーするボタン。
 import React from 'react';
 import Icon from './Icon';
+import { t } from '../lib/ui/text';
 
 export default function CopyButton({ textToCopy }) {
   const handleCopy = async (e) => {
@@ -19,7 +20,7 @@ export default function CopyButton({ textToCopy }) {
   return (
     <button
       onClick={handleCopy}
-      title="テキストをコピー"
+      title={t('common.copyText')}
       style={{
         position: 'absolute',
         bottom: '0.8em',

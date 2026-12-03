@@ -1,6 +1,7 @@
 // ログイン前に、お知らせ画面の背景として出す見た目だけの画面(動かない)。
 import React from 'react';
 import { currentFontSize } from '../lib/ui/fontSize';
+import { t } from '../lib/ui/text';
 
 import BottomNav from './BottomNav';
 import tagFilters from '../data/tagFilters.json';
@@ -136,7 +137,7 @@ export default function ClassBackdrop() {
             fontWeight: '800',
             userSelect: 'none'
           }}>
-            お知らせ
+            {t('class.title')}
           </div>
 
           {/* 右上アイコン */}

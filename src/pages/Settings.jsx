@@ -189,7 +189,7 @@ export default function Settings() {
       >
         <div style={{ padding: '0 1.714em', height: '34px', display: 'flex', alignItems: 'center' }}>
           <div style={{ color: 'var(--text-strong)', fontSize: '1.871em', fontFamily: 'Noto Sans JP', fontWeight: '800', userSelect: 'none' }}>
-            設定
+            {t('settings.title')}
           </div>
         </div>
       </header>
@@ -250,13 +250,13 @@ export default function Settings() {
             <Chevron />
           </div>
 
-          <Section title="通知設定">
+          <Section title={t('common.notifySettings')}>
             <Row label={t('settings.notify')} value={isPushOffByUser() ? 'オフ' : notifyPrefs.offCourses.length ? `${notifyPrefs.offCourses.length}件の授業がオフ` : 'すべてオン'} onClick={() => navigate('/settings/notify', { state: { from: '/settings' } })} />
             <Divider />
-            <Row label="授業前通知" disabled />
+            <Row label={t('settings.beforeClass')} disabled />
           </Section>
 
-          <Section title="画面表示">
+          <Section title={t('settings.display')}>
             <Row label={t('settings.darkMode')} chevron={false} onClick={() => setDark(toggleDarkMode())} value={<Switch checked={dark} onCheckedChange={() => setDark(toggleDarkMode())} aria-label={t('settings.darkMode')} />} />
             <Divider />
             <div
@@ -268,10 +268,10 @@ export default function Settings() {
                 gap: '0.857em',
               }}
             >
-              <div style={{ color: 'var(--text-strong)', fontSize: '1.071em', fontWeight: 600 }}>文字サイズ</div>
+              <div style={{ color: 'var(--text-strong)', fontSize: '1.071em', fontWeight: 600 }}>{t('settings.fontSize')}</div>
               <div style={{ position: 'relative', display: 'inline-flex' }}>
                 <select
-                  aria-label="文字サイズ"
+                  aria-label={t('settings.fontSize')}
                   value={fontPx}
                   onChange={(e) => {
                     const px = Number(e.target.value);
@@ -297,7 +297,7 @@ export default function Settings() {
                 >
                   {fontOptions.map((px) => (
                     <option key={px} value={px} style={{ color: 'var(--text-strong)', background: 'var(--surface)' }}>
-                      {px === FONT_SIZE_DEFAULT ? `${px}px（デフォルト）` : `${px}px`}
+                      {px === FONT_SIZE_DEFAULT ? `${px}px${t('settings.defaultMark')}` : `${px}px`}
                     </option>
                   ))}
                 </select>
@@ -306,7 +306,7 @@ export default function Settings() {
             </div>
           </Section>
 
-          <Section title="サポート">
+          <Section title={t('settings.support')}>
             <Row label={t('settings.feedback')} disabled={!FEEDBACK_FORM_URL} onClick={FEEDBACK_FORM_URL ? openFeedback : undefined} />
             <Divider />
             <Row label={t('settings.version')} value={`v${pkg.version}`} onClick={() => navigate('/settings/version')} />
@@ -314,10 +314,10 @@ export default function Settings() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.857em' }}>
             <OutlineButton color="var(--text-strong)" bg="var(--surface)" border="var(--line)" onClick={() => navigate('/link?relink=1')}>
-              再連携する
+              {t('settings.relink')}
             </OutlineButton>
             <OutlineButton color="var(--danger-fg)" bg="var(--danger-bg)" border={null} onClick={() => setDelOpen(true)}>
-              アカウントを削除する
+              {t('settings.deleteAccount')}
             </OutlineButton>
             {note && (
               <div role="status" style={{ color: 'var(--text-muted)', fontSize: '0.929em', textAlign: 'center' }}>
@@ -329,16 +329,16 @@ export default function Settings() {
       {delOpen && (
         <ModalDialog
           onClose={() => { if (!delBusy) setDelOpen(false); }}
-          title="アカウントを削除しますか?"
-          description="通知の登録・既読・授業の所属が消え、ログインも解除されます。学校のアカウントと Classroom は消えません。取り消せません。"
+          title={t('settings.deleteConfirmTitle')}
+          description={t('settings.deleteConfirmBody')}
           actions={<>
             <button type="button" onClick={onDeleteAccount} disabled={delBusy} style={{ padding: '0.714em 1.143em', border: 'none', background: 'transparent', color: 'var(--danger-bg)', fontFamily: 'inherit', fontSize: '1em', fontWeight: 600, cursor: delBusy ? 'default' : 'pointer' }}>
-              {delBusy ? '削除中…' : '削除する'}
+              {delBusy ? t('settings.deleting') : t('settings.deleteButton')}
             </button>
-            <DialogButton primary onClick={() => setDelOpen(false)} disabled={delBusy}>キャンセル</DialogButton>
+            <DialogButton primary onClick={() => setDelOpen(false)} disabled={delBusy}>{t('common.cancel')}</DialogButton>
           </>}
         >
-          {delError && <div style={{ color: 'var(--text-muted)', fontSize: '0.929em' }}>削除できませんでした: {delError}</div>}
+          {delError && <div style={{ color: 'var(--text-muted)', fontSize: '0.929em' }}>{t('settings.deleteFailed')} {delError}</div>}
         </ModalDialog>
       )}
       </main>
