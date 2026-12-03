@@ -47,7 +47,7 @@ function FilterSelectView({ allLabel }) {
     >
       <option value="">{allLabel}</option>
     </select>
-    <Icon name="chevronDown" size={13} color="#6B7280" style={{ position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+    <Icon name="chevronDown" size={13} color="var(--text-muted)" style={{ position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
     </div>
   );
 }
@@ -172,7 +172,7 @@ export default function ClassBackdrop() {
                   borderRadius: '0.857em',
                   flexShrink: 0,
                   backgroundImage: 'none',
-                  backgroundColor: isActive ? '#0066cc' : 'var(--surface)',
+                  backgroundColor: isActive ? 'var(--accent)' : 'var(--surface)',
                   outline: isActive ? 'none' : '1px var(--line) solid',
                   outlineOffset: '-1px',
                   color: isActive ? 'var(--on-accent)' : 'var(--text-muted)',
@@ -193,8 +193,8 @@ export default function ClassBackdrop() {
 
         {/* プルダウン: 授業・形式 */}
         <div style={{ padding: '0 1.714em', display: 'flex', gap: '0.571em', marginTop: '-0.476em' }}>
-          <FilterSelectView allLabel="すべての授業" />
-          <FilterSelectView allLabel="すべての形式" />
+          <FilterSelectView allLabel={t('class.allCourses')} />
+          <FilterSelectView allLabel={t('class.allKinds')} />
         </div>
       </header>
 
@@ -212,7 +212,7 @@ export default function ClassBackdrop() {
         alignContent: 'start'
       }}>
         <div style={{ padding: '3em 0', textAlign: 'center', color: 'var(--text-faint)', gridColumn: '1 / -1', userSelect: 'none' }}>
-          読み込み中…
+          {t('class.loadingMore')}
         </div>
       </main>
 

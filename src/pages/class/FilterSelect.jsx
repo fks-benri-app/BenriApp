@@ -11,7 +11,7 @@ import Icon from '../../components/Icon';
 // plain: 選んでも色をつけない(設定の画面など)
 export default function FilterSelect({ value, onChange, allLabel, options, label, theme, fontPx, plain = false }) {
   const isActive = !plain && value !== '';
-  const onColor = theme.textColor === 'white' ? '#FFFFFF' : '#111827';
+  const onColor = theme.textColor === 'white' ? 'var(--on-accent)' : 'var(--dark-text)';
   return (
     <div style={{ position: 'relative', flex: '0 1 auto', minWidth: 0, maxWidth: '50%', display: 'flex' }}>
     <select
@@ -48,7 +48,7 @@ export default function FilterSelect({ value, onChange, allLabel, options, label
         <option key={o.id} value={o.id} style={{ color: 'var(--text-strong)', background: 'var(--surface)' }}>{o.label}</option>
       ))}
     </select>
-    <Icon name="chevronDown" size={13} color={isActive ? onColor : '#6B7280'} style={{ position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+    <Icon name="chevronDown" size={13} color={isActive ? onColor : 'var(--text-muted)'} style={{ position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
     </div>
   );
 }

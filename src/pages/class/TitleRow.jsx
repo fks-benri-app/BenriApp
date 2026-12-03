@@ -62,7 +62,7 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
               touchAction: 'manipulation'
             }}
           >
-            キャンセル
+            {t('common.cancel')}
           </div>
         </>
       ) : (
@@ -120,7 +120,7 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
             <button
               type="button"
               onClick={openSearch}
-              aria-label="検索"
+              aria-label={t('class.search')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',

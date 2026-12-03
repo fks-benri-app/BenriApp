@@ -1,4 +1,5 @@
 // 名前のカードを押したときの設定(アイコン画像・講座・選択教科)。ダイアログは共通の見た目。
+import { t } from '../../lib/ui/text';
 import React, { useEffect, useRef, useState } from 'react';
 import ModalDialog, { DialogButton } from '../../components/ModalDialog';
 import { canChooseCourse, clearAvatar, courseLettersFor, cropToAvatar, electiveGroupsOf, gradeOf, saveAvatar, saveProfile } from '../../lib/profile/profile';
@@ -53,7 +54,7 @@ export default function ProfileDialog({ studentId, profile, avatar, onAvatarChan
       onAvatarChange(dataUrl);
       cancelCrop();
     } catch {
-      setNote('画像を使えませんでした。別の画像を選んでください。');
+      setNote(t('profile.imageError'));
     }
   }
 
@@ -80,8 +81,8 @@ export default function ProfileDialog({ studentId, profile, avatar, onAvatarChan
     } catch (e) {
       console.error(e);
       setNote(e && e.code === 'permission-denied'
-        ? '保存が許可されていません。管理者の設定(ルール)を確かめてください。'
-        : '保存できませんでした。通信を確かめてもう一度お試しください。');
+        ? t('profile.deniedSave')
+        : t('profile.saveError'));
       setBusy(false);
     }
   }
@@ -91,12 +92,12 @@ export default function ProfileDialog({ studentId, profile, avatar, onAvatarChan
     return (
       <ModalDialog
         onClose={cancelCrop}
-        title="写真の位置"
-        description="円の中に入る部分が、アイコンになります。"
+        title={t('profile.photoTitle')}
+        description={t('profile.photoBody')}
         actions={(
           <>
-            <DialogButton onClick={cancelCrop}>戻る</DialogButton>
-            <DialogButton primary onClick={applyCrop} disabled={!crop.area}>決定</DialogButton>
+            <DialogButton onClick={cancelCrop}>{t('common.back')}</DialogButton>
+            <DialogButton primary onClick={applyCrop} disabled={!crop.area}>{t('profile.ok')}</DialogButton>
           </>
         )}
       >
@@ -114,11 +115,11 @@ export default function ProfileDialog({ studentId, profile, avatar, onAvatarChan
   return (
     <ModalDialog
       onClose={busy ? () => {} : onClose}
-      title="プロフィール設定"
+      title={t('profile.title')}
       actions={(
         <>
-          <DialogButton onClick={onClose} disabled={busy}>キャンセル</DialogButton>
-          <DialogButton primary onClick={save} disabled={busy}>保存</DialogButton>
+          <DialogButton onClick={onClose} disabled={busy}>{t('common.cancel')}</DialogButton>
+          <DialogButton primary onClick={save} disabled={busy}>{t('profile.save')}</DialogButton>
         </>
       )}
     >
@@ -128,25 +129,25 @@ export default function ProfileDialog({ studentId, profile, avatar, onAvatarChan
             {avatar && <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4em', alignItems: 'flex-start' }}>
-            <button type="button" onClick={() => fileRef.current && fileRef.current.click()} style={{ ...chip(false), padding: '0.4em 0.8em' }}>画像を選ぶ</button>
-            {avatar && <button type="button" onClick={removeImage} style={{ border: 'none', background: 'transparent', color: 'var(--text-muted)', padding: 0, fontFamily: 'inherit', cursor: 'pointer' }}>画像を消す</button>}
+            <button type="button" onClick={() => fileRef.current && fileRef.current.click()} style={{ ...chip(false), padding: '0.4em 0.8em' }}>{t('profile.choosePhoto')}</button>
+            {avatar && <button type="button" onClick={removeImage} style={{ border: 'none', background: 'transparent', color: 'var(--text-muted)', padding: 0, fontFamily: 'inherit', cursor: 'pointer' }}>{t('profile.removePhoto')}</button>}
             <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} style={{ display: 'none' }} />
           </div>
         </section>
 
         {showCourse && (
           <section style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
-            <div style={{ fontSize: '0.857em', color: 'var(--text-muted)' }}>講座</div>
+            <div style={{ fontSize: '0.857em', color: 'var(--text-muted)' }}>{t('profile.course')}</div>
             <div>
               <FilterSelect
                 fontPx={16}
-                label="講座"
+                label={t('profile.course')}
                 value={draftCourse}
                 onChange={setDraftCourse}
-                allLabel="講座を選ぶ"
+                allLabel={t('profile.courseAll')}
                 plain
                 theme={courseTheme(undefined)}
-                options={courseLettersFor(studentId).map((l) => ({ id: l, label: `${l}講座` }))}
+                options={courseLettersFor(studentId).map((l) => ({ id: l, label: t('profile.courseSuffix', { l }) }))}
               />
             </div>
           </section>
@@ -154,7 +155,7 @@ export default function ProfileDialog({ studentId, profile, avatar, onAvatarChan
 
         {Object.keys(electiveGroupsOf(gradeOf(studentId))).length > 0 && (
           <section>
-            <div style={{ fontSize: '0.857em', color: 'var(--text-muted)', marginBottom: '0.5em' }}>選択教科</div>
+            <div style={{ fontSize: '0.857em', color: 'var(--text-muted)', marginBottom: '0.5em' }}>{t('profile.subject')}</div>
             {Object.entries(electiveGroupsOf(gradeOf(studentId))).map(([group, names]) => (
               <div key={group} style={{ marginBottom: '0.8em' }}>
                 <div style={{ fontSize: '0.786em', color: 'var(--text-muted)', marginBottom: '0.4em' }}>{group}</div>

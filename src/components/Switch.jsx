@@ -37,7 +37,7 @@ export default function Switch({ checked, onCheckedChange, disabled = false, 'ar
           height: '1.714em',
           background: 'var(--surface)',
           borderRadius: '50%',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
+          boxShadow: 'var(--shadow-switch)',
           transform: checked ? 'translateX(1.429em)' : 'translateX(0)',
           transition: armed ? 'transform 0.2s var(--motion-ease)' : 'none',
         }}

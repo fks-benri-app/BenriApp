@@ -18,7 +18,7 @@ export default function TagChips({ activeFilter, setActiveFilter }) {
               flexShrink: 0,
               cursor: 'pointer',
               backgroundImage: 'none',
-              backgroundColor: isActive ? '#0066cc' : 'var(--surface)', // 選択中はアクセント色(Apple の Action Blue)の単色
+              backgroundColor: isActive ? 'var(--accent)' : 'var(--surface)', // 選択中はアクセント色(Apple の Action Blue)の単色
               outline: isActive ? 'none' : '1px var(--line) solid',
               outlineOffset: '-1px',
               color: isActive ? 'var(--on-accent)' : 'var(--text-muted)',

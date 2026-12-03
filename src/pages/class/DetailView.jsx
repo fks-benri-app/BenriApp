@@ -1,4 +1,6 @@
 // お知らせの詳細画面(Classroom の投稿ページに合わせた見た目)。
+import appColors from '../../data/appColors.json';
+import { t } from '../../lib/ui/text';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import Icon from '../../components/Icon';
 import { fileIdOf, getMaterialStatus, localThumbUrl, subscribeMaterialStatus } from '../../lib/material/sync';
@@ -13,10 +15,10 @@ export const GOOGLE_FONT = "'Google Sans', Roboto, 'Hiragino Sans', 'Noto Sans J
 
 // 投稿の種類ごとの丸いアイコンの色(Classroom の配色)
 const POST_STYLES = {
-  announcement: { icon: 'announcement', bg: '#e7f2ff', fg: '#1157ce' },
-  assignment: { icon: 'assignment', bg: '#d0e4ff', fg: '#04409f' },
-  material: { icon: 'material', bg: '#ffdcc3', fg: '#9a4600' },
-  other: { icon: 'announcement', bg: '#e3e3e3', fg: '#1b1b1c' },
+  announcement: { icon: 'announcement', ...appColors.kind.announcement },
+  assignment: { icon: 'assignment', ...appColors.kind.assignment },
+  material: { icon: 'material', ...appColors.kind.material },
+  other: { icon: 'announcement', ...appColors.kind.other },
 };
 
 const URL_RE = /(https?:\/\/[^\s<>"' ]+)/g;
@@ -142,19 +144,19 @@ function PostText({ text, onOpenUrl }) {
 
 function attachmentLabel(f) {
   if (f.type === 'youtube') return 'YouTube';
-  if (f.type === 'link') return 'リンク';
-  if (f.type === 'form') return 'Google フォーム';
+  if (f.type === 'link') return t('detail.kindLink');
+  if (f.type === 'form') return t('detail.kindForm');
   const ext = (String(f.title || '').match(/\.([A-Za-z0-9]{2,5})$/) || [])[1]?.toLowerCase();
-  const map = { pdf: 'PDF', jpg: '画像', jpeg: '画像', png: '画像', gif: '画像', heic: '画像', doc: 'Word', docx: 'Word', xls: 'Excel', xlsx: 'Excel', ppt: 'PowerPoint', pptx: 'PowerPoint', mp4: '動画', mov: '動画' };
-  return map[ext] || 'Google ドライブ';
+  const map = { pdf: 'PDF', jpg: t('detail.kindImage'), jpeg: t('detail.kindImage'), png: t('detail.kindImage'), gif: t('detail.kindImage'), heic: t('detail.kindImage'), doc: 'Word', docx: 'Word', xls: 'Excel', xlsx: 'Excel', ppt: 'PowerPoint', pptx: 'PowerPoint', mp4: t('detail.kindVideo'), mov: t('detail.kindVideo') };
+  return map[ext] || t('detail.kindDrive');
 }
 
 // 資料の保存状態の印(右下): 保存中は回転、保存済みはチェック、失敗はバツ
 const SAVE_BADGE = {
   saving: { icon: 'spinner', color: 'var(--text-muted)', spin: true },
-  saved: { icon: 'check', color: '#188038' },
-  failed: { icon: 'closeSmall', color: '#d93025' },
-  denied: { icon: 'closeSmall', color: '#d93025' },
+  saved: { icon: 'check', color: appColors.status.saved },
+  failed: { icon: 'closeSmall', color: appColors.status.failed },
+  denied: { icon: 'closeSmall', color: appColors.status.failed },
 };
 
 function SaveBadge({ id }) {
@@ -222,7 +224,7 @@ export function DetailView({ ann, onBack, onOpenClassroom, onOpenUrl, onOpenAtta
   const attachments = ann.attachments || [];
   const isAnnouncement = ann.kind === 'announcement';
   // 本家と同じ: お知らせの見出しは「お知らせ」、課題・資料は投稿のタイトル
-  const heading = isAnnouncement ? 'お知らせ' : (ann.postTitle || ann.title || KIND_LABELS[ann.kind] || '投稿');
+  const heading = isAnnouncement ? t('detail.announcement') : (ann.postTitle || ann.title || KIND_LABELS[ann.kind] || '投稿');
   const text = ann.rawBody || (isAnnouncement ? (ann.body || ann.content) : (ann.bodyOnly || ''));
   return (
     <div
@@ -235,16 +237,16 @@ export function DetailView({ ann, onBack, onOpenClassroom, onOpenUrl, onOpenAtta
       <div className="motion-sheet" style={{
         position: 'relative', display: 'flex', flexDirection: 'column', background: 'var(--surface)',
         height: 'calc(100% - max(2.2rem, env(safe-area-inset-top)))', borderRadius: '16px 16px 0 0',
-        boxShadow: '0 -2px 12px rgba(0,0,0,0.2)', overflow: 'hidden'
+        boxShadow: 'var(--shadow-sheet)', overflow: 'hidden'
       }}>
-        <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 8px 8px 8px', borderBottom: '1px solid #e3e3e3' }}>
-          <button type="button" onClick={onBack} aria-label="閉じる" style={{ width: '48px', height: '48px', border: 'none', background: 'transparent', borderRadius: '50%', color: 'var(--text-body)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation' }}>
+        <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 8px 8px 8px', borderBottom: '1px solid var(--line)' }}>
+          <button type="button" onClick={onBack} aria-label={t('common.close')} style={{ width: '48px', height: '48px', border: 'none', background: 'transparent', borderRadius: '50%', color: 'var(--text-body)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation' }}>
             <Icon name="close" />
           </button>
           <div style={{ flex: 1, minWidth: 0, fontSize: '14px', fontWeight: 500, color: 'var(--text-body)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {ann.courseFull || ann.subject}
           </div>
-          <button type="button" onClick={onOpenClassroom} aria-label="Classroomで開く" style={{ width: '48px', height: '48px', border: 'none', background: 'transparent', borderRadius: '50%', color: 'var(--text-body)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation' }}>
+          <button type="button" onClick={onOpenClassroom} aria-label={t('detail.openClassroom')} style={{ width: '48px', height: '48px', border: 'none', background: 'transparent', borderRadius: '50%', color: 'var(--text-body)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation' }}>
             <Icon name="open" />
           </button>
         </header>
@@ -263,7 +265,7 @@ export function DetailView({ ann, onBack, onOpenClassroom, onOpenUrl, onOpenAtta
               {ann.teacher && <span>{ann.teacher}</span>}
               {ann.teacher && <span aria-hidden="true">•</span>}
               <span>{ann.time}</span>
-              {ann.due && <span style={{ marginLeft: 'auto', color: 'var(--text-strong)' }}>期限: {ann.due}</span>}
+              {ann.due && <span style={{ marginLeft: 'auto', color: 'var(--text-strong)' }}>{t('detail.due')} {ann.due}</span>}
             </div>
             <div style={{ borderBottom: '1px solid var(--line-strong)', marginBottom: '16px' }} />
 
@@ -284,10 +286,10 @@ export function DetailView({ ann, onBack, onOpenClassroom, onOpenUrl, onOpenAtta
             <button
               type="button"
               onClick={onOpenClassroom}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '8px', padding: '10px 24px', borderRadius: '100px', border: '1px solid #747775', background: 'var(--surface)', color: 'var(--link)', fontFamily: 'inherit', fontSize: '14px', fontWeight: 500, cursor: 'pointer', touchAction: 'manipulation' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '8px', padding: '10px 24px', borderRadius: '100px', border: '1px solid var(--btn-line)', background: 'var(--surface)', color: 'var(--link)', fontFamily: 'inherit', fontSize: '14px', fontWeight: 500, cursor: 'pointer', touchAction: 'manipulation' }}
             >
               <Icon name="open" size={18} />
-              Classroomで開く
+              {t('detail.openClassroom')}
             </button>
           </div>
         </main>

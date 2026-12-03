@@ -1,5 +1,6 @@
 // ダークモード(画面の配色)。設定画面で切り替え、html 要素の data-theme に反映する。
 // styles.css がそれを見て配色を変える。授業の色(themes.json)とは別に、明るさだけを管理する。
+import appColors from '../../data/appColors.json';
 import { storage } from '../data/storage';
 
 const DARK_MODE_KEY = 'darkMode';
@@ -16,7 +17,7 @@ export function applyTheme() {
 }
 
 // PWA / ブラウザの一番上(ステータスバー)の色。ヘッダーの背景(styles.css の --surface)と同じ色にそろえる
-const BAR_COLOR = { light: '#FFFFFF', dark: '#1f1f23' };
+const BAR_COLOR = appColors.bar;
 function applyBrowserBarColor(dark) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', dark ? BAR_COLOR.dark : BAR_COLOR.light);

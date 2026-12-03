@@ -44,7 +44,12 @@
     "swapHint": "授業を長押しして、入れ替えたい枠まで動かして離す",
     "noSheet": "時間割のシートを読めていません。再読み込みしてください。",
     "savePending": "保存が終わっていません。次に開いたときに、もう一度送ります。",
-    "noTableYet": "まだ貴方の講座（クラス）には授業予定表がありません。ここから追加してください！"
+    "noTableYet": "まだ貴方の講座（クラス）には授業予定表がありません。ここから追加してください！",
+    "none": "（なし）",
+    "noContent": "（内容なし）",
+    "unreadable": "（読めない案）",
+    "period": "{n}限",
+    "periodAria": "{day}曜 {n}限"
   },
   "link": {
     "gasUrlMissing": "src/config.js の GAS_URL がまだ設定されていません。",
@@ -95,7 +100,8 @@
     "after3Days": "3日後",
     "after1Day": "1日後",
     "afterHours": "{n}時間後",
-    "courseOffNote": "授業をオフにすると、その授業の新しいお知らせは、通知されません。お知らせの一覧には、これまでどおり表示されます。"
+    "courseOffNote": "授業をオフにすると、その授業の新しいお知らせは、通知されません。お知らせの一覧には、これまでどおり表示されます。",
+    "courseFallback": "授業"
   },
   "class": {
     "loadFailed": "読み込みに失敗しました",
@@ -133,20 +139,28 @@
     },
     "title": "お知らせ",
     "empty": "まだお知らせはありません",
-    "sectionTitle": "お知らせ"
+    "sectionTitle": "お知らせ",
+    "pushBrokenBody": "この端末に通知が届いていない可能性があります。",
+    "pushFix": "通知を直す",
+    "search": "検索",
+    "readAllTitle": "すべて既読にしますか?",
+    "readAllBody": "表示中の未読 {n} 件を既読にします。",
+    "readAllButton": "既読にする"
   },
   "common": {
     "bellOff": "通知設定(この端末はオフ)",
     "notifySettings": "通知設定",
     "copyText": "テキストをコピー",
     "cancel": "キャンセル",
-    "back": "戻る"
+    "back": "戻る",
+    "close": "閉じる"
   },
   "home": {
     "edit": "ホームを編集",
     "resize": "{title}の大きさを変える",
     "title": "ホーム",
-    "done": "完了"
+    "done": "完了",
+    "nextClassLabel": "次の授業は"
   },
   "settings": {
     "account": "ログイン中のアカウント",
@@ -167,7 +181,10 @@
     "deleteConfirmBody": "通知の登録・既読・授業の所属が消え、ログインも解除されます。学校のアカウントと Classroom は消えません。取り消せません。",
     "deleteButton": "削除する",
     "deleting": "削除中…",
-    "deleteFailed": "削除できませんでした:"
+    "deleteFailed": "削除できませんでした:",
+    "classFormat": "{g}年{n}組{m}番",
+    "studentIdLabel": "生徒ID {id}",
+    "courseSuffix": "・{letter}講座"
   },
   "install": {
     "steps": {
@@ -196,5 +213,32 @@
     "calendar": "予定表",
     "class": "お知らせ",
     "settings": "設定"
+  },
+  "detail": {
+    "kindImage": "画像",
+    "kindLink": "リンク",
+    "kindForm": "Google フォーム",
+    "kindDrive": "Google ドライブ",
+    "kindVideo": "動画",
+    "announcement": "お知らせ",
+    "openClassroom": "Classroomで開く",
+    "due": "期限:"
+  },
+  "profile": {
+    "zoom": "ズーム",
+    "photoTitle": "写真の位置",
+    "photoBody": "円の中に入る部分が、アイコンになります。",
+    "title": "プロフィール設定",
+    "choosePhoto": "画像を選ぶ",
+    "removePhoto": "画像を消す",
+    "course": "講座",
+    "courseAll": "講座を選ぶ",
+    "courseSuffix": "{l}講座",
+    "subject": "選択教科",
+    "imageError": "画像を使えませんでした。別の画像を選んでください。",
+    "deniedSave": "保存が許可されていません。管理者の設定(ルール)を確かめてください。",
+    "saveError": "保存できませんでした。通信を確かめてもう一度お試しください。",
+    "save": "保存",
+    "ok": "決定"
   }
 }

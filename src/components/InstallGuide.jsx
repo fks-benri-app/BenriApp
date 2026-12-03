@@ -39,7 +39,7 @@ const primaryBtn = {
   borderRadius: '1.286em',
   border: 'none',
   background: 'var(--ink)',
-  boxShadow: '0px 8px 16px rgba(0, 0, 0, 0.20)',
+  boxShadow: 'var(--shadow-float)',
   color: 'var(--on-ink)',
   fontSize: '1.143em',
   fontWeight: 700,

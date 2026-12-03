@@ -25,6 +25,24 @@
   --warn-fg: #b45309;
   --warn-line: #fcd34d;
   --overlay: rgba(0, 0, 0, 0.4);
+  --accent: #0066cc;                 /* 選ばれた面・選んだ曜日(Apple の Action Blue) */
+  --changed: #ff8a1b;                /* 変わったところ(予定表の修正案) */
+  --changed-bg: rgba(255, 138, 27, 0.12);
+  --unread-grad: linear-gradient(135deg, #ff4d4d 0%, #ff8a1b 100%); /* 未読の印 */
+  --dark-text: #111827;              /* 色のついた授業タグの上の文字(ダークでも濃いまま) */
+  --btn-line: #747775;
+  --err-bg: #fef2f2;
+  --err-line: #fecaca;
+  --err-fg: #dc2626;
+  --photo-bg: #000;
+  --capsule-bg: rgba(229, 231, 235, 0.5);
+  --shade-20: rgba(0, 0, 0, 0.2);
+  --shadow-switch: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.02);
+  --shadow-sheet: 0 -2px 12px rgba(0, 0, 0, 0.2);
+  --shadow-float: 0px 8px 16px rgba(0, 0, 0, 0.2);
+  --shadow-dialog: 0 8px 24px rgba(0, 0, 0, 0.2);
+  --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.28);
   --tag-shade: transparent;      /* 授業タグのグラデーションを暗くする重ね塗り(ダークだけ濃くする) */
   --illust-bg: transparent;       /* ログイン画像の下地(ダークでは白いパネルにする) */
   --danger-bg: #dc2626;
