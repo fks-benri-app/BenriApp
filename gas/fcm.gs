@@ -121,6 +121,7 @@ function fsListDocs_(path) {
       fsDocUrl_(path) + '?pageSize=300' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''),
       'get'
     );
+    if (res.getResponseCode() === 404) break; // まだ1件も無い集まり(新しく登録した生徒の所属など)は、空として扱う
     if (res.getResponseCode() !== 200) throw new Error('一覧の取得失敗(' + path + '): ' + res.getContentText());
     const json = JSON.parse(res.getContentText());
     (json.documents || []).forEach(function (d) { docs.push(d); });
