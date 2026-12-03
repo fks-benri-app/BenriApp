@@ -8,19 +8,26 @@ export default function ClassTour({ onDone }) {
   const steps = t('tour.steps');
   const [idx, setIdx] = useState(0);
   const [rect, setRect] = useState(null);
+  const [waited, setWaited] = useState(0); // 要素が出てくるまで待った回数(読み込みの途中のため)
   const step = steps[idx];
 
-  // 画面にない要素の説明は飛ばし、ある要素は見える位置に寄せて場所を測る
+  // 要素が出てくるまで少し待つ。出てこなければ、その説明は飛ばす。見つかった要素は見える位置に寄せて場所を測る
   useLayoutEffect(() => {
     if (!step) return undefined;
     const el = findTarget(step.target);
-    if (!el) { setIdx((i) => i + 1); return undefined; }
+    if (!el) {
+      if (waited < 20) { const id = setTimeout(() => setWaited((n) => n + 1), 300); return () => clearTimeout(id); }
+      setWaited(0);
+      setIdx((i) => i + 1);
+      return undefined;
+    }
+    setWaited(0);
     el.scrollIntoView({ block: 'nearest' });
     const measure = () => setRect(el.getBoundingClientRect());
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [idx]);
+  }, [idx, waited]);
 
   useEffect(() => { if (!step) onDone(); }, [idx]);
 
