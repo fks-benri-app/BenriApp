@@ -118,7 +118,27 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
             >
               <img className="icon-ink" src={devicePushOn ? bellIcon : bellOffIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
             </button>
-            <img className="icon-ink" src={searchIcon} alt="検索" style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
+            <button
+              type="button"
+              onClick={openSearch}
+              aria-label="検索"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '2.5em',
+                height: '1.571em',
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                fontSize: 'inherit',
+                color: 'var(--text-body)',
+                cursor: 'pointer',
+                touchAction: 'manipulation'
+              }}
+            >
+              <img className="icon-ink" src={searchIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
+            </button>
           </div>
         </>
       )}
