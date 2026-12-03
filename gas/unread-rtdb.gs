@@ -41,6 +41,11 @@ function pruneReadState() {
   });
 }
 
+// Realtime Database の REST は、firebase.database だけでは「Unauthorized request.」で拒否されるため、
+// userinfo.email も付ける。キャッシュの名前も変えて、古い(scope の少ない)トークンを使わないようにする
+const RTDB_SCOPES_ = 'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email';
+const RTDB_TOKEN_CACHE_ = 'RTDB_TOKEN2';
+
 // Realtime Database へ要求する。401(Unauthorized)のときは、キャッシュのトークンを捨てて、取り直し、1回だけ再試行する。
 // 一時的に拒否されても、投稿の保存と通知が止まらないようにするため。
 // method は 'get' | 'put' | 'patch'。payload が無いときは本文を付けない。
@@ -48,8 +53,8 @@ function rtdbRequest_(method, path, payload) {
   const url = RTDB_URL_ + '/' + path + '.json';
   let res = null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (attempt === 1) CacheService.getScriptCache().remove('RTDB_TOKEN'); // 2回目は、新しいトークンで送る
-    const token = getServiceToken_('RTDB_TOKEN', 'https://www.googleapis.com/auth/firebase.database');
+    if (attempt === 1) CacheService.getScriptCache().remove(RTDB_TOKEN_CACHE_); // 2回目は、新しいトークンで送る
+    const token = getServiceToken_(RTDB_TOKEN_CACHE_, RTDB_SCOPES_);
     const opts = { method: method, headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true };
     if (payload !== undefined) {
       opts.contentType = 'application/json';
