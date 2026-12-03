@@ -33,7 +33,7 @@ export default function ModalDialog({ zIndex = 60, onClose, title, description, 
         role="dialog"
         aria-modal="true"
         aria-label={label || (typeof title === 'string' ? title : undefined)}
-        style={{ position: 'relative', width: '100%', maxWidth: '22.857em', boxSizing: 'border-box', maxHeight: '100%', overflowY: 'auto', background: 'var(--surface)', borderRadius: '1.143em', padding: '1.714em', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', boxShadow: '0 8px 24px rgba(0,0,0,0.2)' }}
+        style={{ position: 'relative', width: '100%', maxWidth: '22.857em', boxSizing: 'border-box', maxHeight: '100%', overflowY: 'auto', background: 'var(--surface)', borderRadius: '1.143em', padding: '1.714em', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', boxShadow: 'var(--shadow-dialog)' }}
       >
         {title && <div style={{ fontSize: '1.286em', fontWeight: 600, color: 'var(--text-strong)', marginBottom: '0.444em' }}>{title}</div>}
         {description && <div style={{ fontSize: '1em', lineHeight: '1.43em', color: 'var(--text-muted)', marginBottom: '1.43em' }}>{description}</div>}

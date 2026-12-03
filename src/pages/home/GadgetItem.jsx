@@ -85,7 +85,7 @@ const GadgetItem = forwardRef(function GadgetItem(
           : { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.571em', padding: '0.857em 0.857em 0', flexShrink: 0 }}>
           {/* 授業カードの上のカプセルは、半透明の灰色にして、下の緑がうっすら見えるようにする */}
           {(!g.flush || g.title) && <div style={g.flush
-            ? { ...capsuleStyle, background: 'rgba(229, 231, 235, 0.5)', fontSize: '7cqmin', padding: '0.3em 0.8em' }
+            ? { ...capsuleStyle, background: 'var(--capsule-bg)', fontSize: '7cqmin', padding: '0.3em 0.8em' }
             : capsuleStyle}>{g.title}</div>}
           {g.path && !editing && (
             <div style={chevronStyle}>

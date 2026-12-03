@@ -8,7 +8,7 @@ export default function AvatarCropper({ src, zoom, setZoom, onAreaChange }) {
   const onCropComplete = useCallback((_, pixels) => onAreaChange(pixels), [onAreaChange]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8em' }}>
-      <div style={{ position: 'relative', width: '100%', height: '16em', background: '#000', borderRadius: '0.8em', overflow: 'hidden' }}>
+      <div style={{ position: 'relative', width: '100%', height: '16em', background: 'var(--photo-bg)', borderRadius: '0.8em', overflow: 'hidden' }}>
         <Cropper
           image={src}
           crop={crop}

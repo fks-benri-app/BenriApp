@@ -76,13 +76,13 @@ export function cardStyle(ann) {
         padding: ann.isUnread ? 'calc(1.143em - 1.5px)' : '1.143em',
         border: ann.isUnread ? '1.5px solid transparent' : 'none',
         background: ann.isUnread
-          ? 'linear-gradient(var(--surface-2), var(--surface-2)) padding-box, linear-gradient(135deg, #FF4D4D 0%, #FF8A1B 100%) border-box'
+          ? 'linear-gradient(var(--surface-2), var(--surface-2)) padding-box, var(--unread-grad) border-box'
           : 'var(--surface-2)', // 背景より一段だけ濃い面(枠線の色よりなじませる)
         borderRadius: '1.143em',
         display: 'flex',
         flexDirection: 'column',
         gap: '0.857em',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+        boxShadow: 'var(--shadow-card)',
         cursor: 'pointer',
         userSelect: 'none',
         WebkitUserSelect: 'none',
@@ -135,7 +135,7 @@ export function AnnouncementCardFace({ ann, pinned, reminderAt }) {
           {/* 既読でも場所は空けておく(未読・既読で、時刻の位置がずれないように) */}
           {/* 未読の丸と、ピン留めのピンは同じ場所(右上)に出す */}
           <div style={{ position: 'relative', width: '0.571em', height: '0.571em', flexShrink: 0 }}>
-            <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', background: 'linear-gradient(135deg, #FF4D4D 0%, #FF8A1B 100%)', borderRadius: '50%', visibility: ann.isUnread && !pinned ? 'visible' : 'hidden' }} />
+            <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', background: 'var(--unread-grad)', borderRadius: '50%', visibility: ann.isUnread && !pinned ? 'visible' : 'hidden' }} />
           </div>
         </div>
       </div>

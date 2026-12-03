@@ -23,7 +23,7 @@ const textBtn = (busy) => ({ padding: '0.714em 1.143em', border: 'none', backgro
 const darkBtn = (busy) => ({ padding: '0.714em 1.143em', border: 'none', background: 'var(--ink)', color: 'var(--on-ink)', borderRadius: '999px', fontFamily: 'inherit', fontSize: '1em', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.85 : 1, display: 'inline-flex', alignItems: 'center', gap: '8px' });
 
 function Spinner() {
-  return <Icon name="spinner" size={16} color="#fff" style={{ animation: 'spin 0.9s linear infinite' }} />;
+  return <Icon name="spinner" size={16} color="var(--on-accent)" style={{ animation: 'spin 0.9s linear infinite' }} />;
 }
 
 export default function LinkPage() {
@@ -160,7 +160,7 @@ export default function LinkPage() {
               <InstallGuide onSkip={() => setGuideOpen(false)} />
             ) : (
               <>
-                {offline && notice('#FEF2F2', '#FECACA', '#DC2626', t('link.offline'))}
+                {offline && notice('var(--err-bg)', 'var(--err-line)', 'var(--err-fg)', t('link.offline'))}
                 {needsRelogin && notice('var(--warn-bg)', 'var(--warn-line)', 'var(--warn-fg)', (
                   <>
                     <div style={{ fontWeight: 700, marginBottom: '0.3em' }}>{t('link.loginChanged')}</div>
@@ -249,7 +249,7 @@ export default function LinkPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="link-dialog-title"
-          style={{ position: 'relative', width: '100%', maxWidth: '22.857em', maxHeight: '100%', overflowY: 'auto', background: 'var(--surface)', borderRadius: '1.143em', padding: '1.714em', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', boxShadow: '0 8px 24px rgba(0,0,0,0.2)', boxSizing: 'border-box' }}
+          style={{ position: 'relative', width: '100%', maxWidth: '22.857em', maxHeight: '100%', overflowY: 'auto', background: 'var(--surface)', borderRadius: '1.143em', padding: '1.714em', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', boxShadow: 'var(--shadow-dialog)', boxSizing: 'border-box' }}
         >
           {offline ? (
             <>

@@ -75,7 +75,7 @@ function ProposalGrid({ block, base }) {
               {row.map((c, j) => {
                 const changed = j > 0 && base && nameOfCell(base[i + 1]?.[j]) !== nameOfCell(c);
                 return (
-                  <td key={j} style={{ padding: '0.3em', border: '1px solid var(--line)', color: changed ? '#FF8A1B' : 'var(--text-strong)', fontWeight: changed ? 700 : 400, background: changed ? 'rgba(255,138,27,0.12)' : 'transparent', wordBreak: 'break-all', textAlign: 'center' }}>{c}</td>
+                  <td key={j} style={{ padding: '0.3em', border: '1px solid var(--line)', color: changed ? 'var(--changed)' : 'var(--text-strong)', fontWeight: changed ? 700 : 400, background: changed ? 'var(--changed-bg)' : 'transparent', wordBreak: 'break-all', textAlign: 'center' }}>{c}</td>
                 );
               })}
             </tr>
@@ -93,7 +93,7 @@ const BANNER_STYLE = { display: 'flex', alignItems: 'center', gap: '0.8em', flex
 
 const SP = { xs: 4, sm: 8, md: 12, base: 16, xl: 24 }; // Apple のスペーシング(px)
 const RADIUS = { lg: 14, xl: 20, pill: 999 }; // Apple の角丸(px)。カードは lg、大きな面は xl
-const ACCENT = '#0066cc'; // Apple の Action Blue。使うのは、選んだ曜日のタブだけ
+const ACCENT = 'var(--accent)'; // Apple の Action Blue。使うのは、選んだ曜日のタブだけ
 const nowCircleStyle = { display: 'inline-flex', flexShrink: 0, alignItems: 'center', justifyContent: 'center', width: '2.3em', height: '2.3em', borderRadius: '50%', border: 'none', boxSizing: 'border-box', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600 }; // 今の時限の丸(ライトは黒丸に白文字、ダークは反転)
 
 const minutesOf = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
@@ -166,7 +166,7 @@ const dayTabStyle = {
   cursor: 'pointer',
 };
 const NOTE_STYLE = { marginTop: `${SP.md}px`, padding: `${SP.base}px`, borderRadius: `${RADIUS.xl}px`, background: 'var(--surface-2, var(--surface))', outline: '1px var(--line) solid', outlineOffset: '-1px', color: 'var(--text-strong)', fontWeight: 600 }; // 年間予定表の予定のカード
-const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: '#fff' };
+const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: 'var(--on-accent)' };
 const dayTabTodayStyle = { ...dayTabStyle, background: 'var(--line)', color: 'var(--text-strong)' }; // 今日の曜日(選ばれていないとき灰色)
 
 const labelStyle = {
@@ -735,7 +735,7 @@ export default function Calendar() {
         <ModalDialog zIndex={70} onClose={() => setEditMenu(false)} title={t('calendar.editChoiceTitle')}
           actions={<DialogButton onClick={() => setEditMenu(false)}>{t('calendar.choiceClose')}</DialogButton>}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
-            <button type="button" onClick={startFix} style={{ padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: ACCENT, color: '#fff', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.editFix')}</button>
+            <button type="button" onClick={startFix} style={{ padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: ACCENT, color: 'var(--on-accent)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.editFix')}</button>
             <button type="button" onClick={startSwap} style={{ padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', color: 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.editSwap')}</button>
           </div>
         </ModalDialog>
@@ -751,7 +751,7 @@ export default function Calendar() {
           )}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5em', marginBottom: '0.8em' }}>
             {editDraft[0].map((h, i) => (i > 0 && h ? (
-              <button key={i} type="button" onClick={() => setEditCol(i)} style={{ padding: '0.4em 0.9em', border: 'none', borderRadius: '999px', background: i === editCol ? ACCENT : 'var(--surface-2, var(--surface))', color: i === editCol ? '#fff' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{h}</button>
+              <button key={i} type="button" onClick={() => setEditCol(i)} style={{ padding: '0.4em 0.9em', border: 'none', borderRadius: '999px', background: i === editCol ? ACCENT : 'var(--surface-2, var(--surface))', color: i === editCol ? 'var(--on-accent)' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{h}</button>
             ) : null))}
           </div>
           <div style={{ fontSize: '0.857em', marginBottom: '0.6em', color: 'var(--text-strong)' }}>
@@ -802,7 +802,7 @@ export default function Calendar() {
             ))}
           </div>
           {swap.drag && (
-            <div style={{ position: 'fixed', left: swap.drag.x, top: swap.drag.y, transform: 'translate(-50%, -50%)', pointerEvents: 'none', padding: '0.4em 0.8em', borderRadius: '0.5em', background: ACCENT, color: '#fff', fontWeight: 600, zIndex: 90 }}>{swap.drag.name}</div>
+            <div style={{ position: 'fixed', left: swap.drag.x, top: swap.drag.y, transform: 'translate(-50%, -50%)', pointerEvents: 'none', padding: '0.4em 0.8em', borderRadius: '0.5em', background: ACCENT, color: 'var(--on-accent)', fontWeight: 600, zIndex: 90 }}>{swap.drag.name}</div>
           )}
         </ModalDialog>
       )}

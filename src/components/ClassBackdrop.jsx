@@ -47,7 +47,7 @@ function FilterSelectView({ allLabel }) {
     >
       <option value="">{allLabel}</option>
     </select>
-    <Icon name="chevronDown" size={13} color="#6B7280" style={{ position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+    <Icon name="chevronDown" size={13} color="var(--text-muted)" style={{ position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
     </div>
   );
 }
@@ -172,7 +172,7 @@ export default function ClassBackdrop() {
                   borderRadius: '0.857em',
                   flexShrink: 0,
                   backgroundImage: 'none',
-                  backgroundColor: isActive ? '#0066cc' : 'var(--surface)',
+                  backgroundColor: isActive ? 'var(--accent)' : 'var(--surface)',
                   outline: isActive ? 'none' : '1px var(--line) solid',
                   outlineOffset: '-1px',
                   color: isActive ? 'var(--on-accent)' : 'var(--text-muted)',

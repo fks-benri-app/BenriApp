@@ -1,4 +1,5 @@
 // お知らせの詳細画面(Classroom の投稿ページに合わせた見た目)。
+import appColors from '../../data/appColors.json';
 import { t } from '../../lib/ui/text';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import Icon from '../../components/Icon';
@@ -14,10 +15,10 @@ export const GOOGLE_FONT = "'Google Sans', Roboto, 'Hiragino Sans', 'Noto Sans J
 
 // 投稿の種類ごとの丸いアイコンの色(Classroom の配色)
 const POST_STYLES = {
-  announcement: { icon: 'announcement', bg: '#e7f2ff', fg: '#1157ce' },
-  assignment: { icon: 'assignment', bg: '#d0e4ff', fg: '#04409f' },
-  material: { icon: 'material', bg: '#ffdcc3', fg: '#9a4600' },
-  other: { icon: 'announcement', bg: '#e3e3e3', fg: '#1b1b1c' },
+  announcement: { icon: 'announcement', ...appColors.kind.announcement },
+  assignment: { icon: 'assignment', ...appColors.kind.assignment },
+  material: { icon: 'material', ...appColors.kind.material },
+  other: { icon: 'announcement', ...appColors.kind.other },
 };
 
 const URL_RE = /(https?:\/\/[^\s<>"' ]+)/g;
@@ -153,9 +154,9 @@ function attachmentLabel(f) {
 // 資料の保存状態の印(右下): 保存中は回転、保存済みはチェック、失敗はバツ
 const SAVE_BADGE = {
   saving: { icon: 'spinner', color: 'var(--text-muted)', spin: true },
-  saved: { icon: 'check', color: '#188038' },
-  failed: { icon: 'closeSmall', color: '#d93025' },
-  denied: { icon: 'closeSmall', color: '#d93025' },
+  saved: { icon: 'check', color: appColors.status.saved },
+  failed: { icon: 'closeSmall', color: appColors.status.failed },
+  denied: { icon: 'closeSmall', color: appColors.status.failed },
 };
 
 function SaveBadge({ id }) {
@@ -236,9 +237,9 @@ export function DetailView({ ann, onBack, onOpenClassroom, onOpenUrl, onOpenAtta
       <div className="motion-sheet" style={{
         position: 'relative', display: 'flex', flexDirection: 'column', background: 'var(--surface)',
         height: 'calc(100% - max(2.2rem, env(safe-area-inset-top)))', borderRadius: '16px 16px 0 0',
-        boxShadow: '0 -2px 12px rgba(0,0,0,0.2)', overflow: 'hidden'
+        boxShadow: 'var(--shadow-sheet)', overflow: 'hidden'
       }}>
-        <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 8px 8px 8px', borderBottom: '1px solid #e3e3e3' }}>
+        <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 8px 8px 8px', borderBottom: '1px solid var(--line)' }}>
           <button type="button" onClick={onBack} aria-label={t('common.close')} style={{ width: '48px', height: '48px', border: 'none', background: 'transparent', borderRadius: '50%', color: 'var(--text-body)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation' }}>
             <Icon name="close" />
           </button>
@@ -285,7 +286,7 @@ export function DetailView({ ann, onBack, onOpenClassroom, onOpenUrl, onOpenAtta
             <button
               type="button"
               onClick={onOpenClassroom}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '8px', padding: '10px 24px', borderRadius: '100px', border: '1px solid #747775', background: 'var(--surface)', color: 'var(--link)', fontFamily: 'inherit', fontSize: '14px', fontWeight: 500, cursor: 'pointer', touchAction: 'manipulation' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '8px', padding: '10px 24px', borderRadius: '100px', border: '1px solid var(--btn-line)', background: 'var(--surface)', color: 'var(--link)', fontFamily: 'inherit', fontSize: '14px', fontWeight: 500, cursor: 'pointer', touchAction: 'manipulation' }}
             >
               <Icon name="open" size={18} />
               {t('detail.openClassroom')}

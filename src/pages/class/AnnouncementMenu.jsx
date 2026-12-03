@@ -15,7 +15,7 @@ export default function AnnouncementMenu({ ann, anchor, pinned, reminderAt, onTo
   return (
     <>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--overlay)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }} />
-      <div aria-hidden="true" style={{ ...cardStyle(ann), position: 'fixed', zIndex: 61, top: anchor.top, left: anchor.left, width: anchor.width, height: anchor.height, boxSizing: 'border-box', pointerEvents: 'none', boxShadow: '0 12px 32px rgba(0,0,0,0.28)' }}>
+      <div aria-hidden="true" style={{ ...cardStyle(ann), position: 'fixed', zIndex: 61, top: anchor.top, left: anchor.left, width: anchor.width, height: anchor.height, boxSizing: 'border-box', pointerEvents: 'none', boxShadow: 'var(--shadow-menu)' }}>
         <AnnouncementCardFace ann={ann} pinned={pinned} reminderAt={reminderAt} />
       </div>
       {/* 基準の位置は押したカード。下に空きがなければ、Radix が自動で上に出す */}
@@ -30,7 +30,7 @@ export default function AnnouncementMenu({ ann, anchor, pinned, reminderAt, onTo
             sideOffset={10}
             collisionPadding={12}
             className="motion-menu"
-            style={{ zIndex: 62, width: 248, boxSizing: 'border-box', background: 'var(--surface)', borderRadius: '14px', boxShadow: '0 12px 32px rgba(0,0,0,0.28)', userSelect: 'none', WebkitUserSelect: 'none', transformOrigin: 'top left' }}
+            style={{ zIndex: 62, width: 248, boxSizing: 'border-box', background: 'var(--surface)', borderRadius: '14px', boxShadow: 'var(--shadow-menu)', userSelect: 'none', WebkitUserSelect: 'none', transformOrigin: 'top left' }}
           >
             {/* カードに向かう吹き出しのしっぽ(本体と同じ色) */}
             <DropdownMenu.Arrow asChild>

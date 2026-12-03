@@ -1,0 +1,10 @@
+{
+  "bar": { "light": "#FFFFFF", "dark": "#1f1f23" },
+  "kind": {
+    "announcement": { "bg": "#e7f2ff", "fg": "#1157ce" },
+    "assignment": { "bg": "#d0e4ff", "fg": "#04409f" },
+    "material": { "bg": "#ffdcc3", "fg": "#9a4600" },
+    "other": { "bg": "#e3e3e3", "fg": "#1b1b1c" }
+  },
+  "status": { "saved": "#188038", "failed": "#d93025" }
+}

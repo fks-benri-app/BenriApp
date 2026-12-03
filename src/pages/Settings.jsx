@@ -301,7 +301,7 @@ export default function Settings() {
                     </option>
                   ))}
                 </select>
-                <Icon name="chevronDown" size="0.9em" color="#6B7280" style={{ position: 'absolute', right: '0.6em', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                <Icon name="chevronDown" size="0.9em" color="var(--text-muted)" style={{ position: 'absolute', right: '0.6em', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
               </div>
             </div>
           </Section>
