@@ -192,7 +192,7 @@ function checkNewAssignments() {
         try { ensureMember_(studentId, ref.courseId); } catch (e) { console.error(e); }
         markUnread_(studentId, ref.postKey, message.getDate(), info);
       }
-      if (!info.deleted) fresh.push({ info, docId, rec });
+      if (!info.deleted) fresh.push({ info, docId, rec, msgId: message.getId() });
     });
   });
 

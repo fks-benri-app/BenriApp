@@ -291,6 +291,7 @@ function readClaim_(postKey) {
   return {
     claimedAtMs: Number((f.claimedAtMs && f.claimedAtMs.integerValue) || 0),
     sentAtMs: f.sentAtMs ? Number(f.sentAtMs.integerValue) : 0,
+    savedAtMs: f.savedAtMs ? Number(f.savedAtMs.integerValue) : 0, // 送る役が授業の投稿を保存できた時刻(A-2 の印)
     notified: notified,
   };
 }
@@ -406,8 +407,10 @@ function notifyShared_(studentId, item) {
     try {
       saveCoursePost_(ref.courseId, ref.postId, item.rec, Date.now(), false);
       rtdbPut_(['courseSeq/' + encodeURIComponent(ref.courseId)], Date.now()); // 授業の投稿が保存できたあとで、授業の時刻を変える
+      markSaved_(ref.postKey); // 保存できたという印。見回りの生徒は、この印を見て、保存を引き継がない
     } catch (e) {
       saveFailed_ = true; // 保存できていない。ラベルと「前回の確認」を進めず、次の確認で読み直す
+      recordSaveFailure_(ref.postKey, studentId, e); // 管理者へ知らせるために記録する
       console.error('授業の投稿の保存に失敗: ' + e); // 個人宛ての保存と通知は、これまでどおり続ける
     }
   }
@@ -451,11 +454,81 @@ function addPendingShared_(item, postKey) {
   let list = [];
   try { list = JSON.parse(props.getProperty('sharePending') || '[]'); } catch (e) { list = []; }
   const msg = buildMessage_(item);
-  list.push({ postKey: postKey, heading: msg.heading, body: msg.body, url: msg.url, data: msg.data, since: Date.now() });
+  list.push({ postKey: postKey, msgId: item.msgId || null, heading: msg.heading, body: msg.body, url: msg.url, data: msg.data, since: Date.now() });
   props.setProperty('sharePending', JSON.stringify(list.slice(-30)));
 }
 
 // checkNewAssignments の最初(新着を調べる前)に呼ぶ
+// 送る役が授業の投稿を保存できたという印を、投稿の記録(posts/{投稿の鍵})に書く(A-2)。
+// 読み取りは増えない(見回りは、すでに投稿の記録を読んでいる)。書き込みは投稿1件につき1回。
+function markSaved_(postKey) {
+  const res = fsRequest_(fsDocUrl_('/posts/' + encodeURIComponent(postKey)) + '?updateMask.fieldPaths=savedAtMs', 'patch', {
+    fields: { savedAtMs: { integerValue: String(Date.now()) } },
+  });
+  if (res.getResponseCode() >= 300) console.error('保存の印を書けませんでした: ' + res.getResponseCode());
+}
+
+// 保存を引き継ぐ。送る役が保存できないまま止まったとき、見回りの生徒の1人だけが行う。
+// 「保存の札」(posts/{投稿の鍵}_save)を先に作れた人だけが保存する(ほかの人は 409 で何もしない)。
+function takeOverSave_(p, studentId) {
+  if (!p.msgId) return; // メールの番号が無い古い待ち分は、引き継げない
+  const lockId = p.postKey + '_save';
+  const lock = fsRequest_(fsDocUrl_('/posts') + '?documentId=' + encodeURIComponent(lockId), 'post', {
+    fields: {
+      by: { stringValue: studentId },
+      at: { integerValue: String(Date.now()) },
+      expireAt: { timestampValue: new Date(Date.now() + SHARE_RECORD_TTL_DAYS * 24 * 3600 * 1000).toISOString() },
+    },
+  });
+  if (lock.getResponseCode() >= 300) return; // ほかの人が引き継ぎ中、または引き継ぎ済み
+  try {
+    const msg = GmailApp.getMessageById(p.msgId);
+    const info = parseClassroomEmail_(msg);
+    const ref = parsePostLink_(info.link);
+    if (!ref || ref.postKey !== p.postKey) throw new Error('リンクが投稿の鍵と一致しません');
+    const rec = Object.assign({}, info, { teacher: info.teacher || parseSenderName_(msg.getFrom()), receivedAt: msg.getDate() });
+    saveCoursePost_(ref.courseId, ref.postId, rec, Date.now(), false);
+    rtdbPut_(['courseSeq/' + encodeURIComponent(ref.courseId)], Date.now());
+    markSaved_(p.postKey);
+    console.log('保存を引き継ぎました: ' + p.postKey);
+  } catch (e) {
+    // 失敗したら札を外して、次の見回りで別の人が引き継げるようにする
+    fsRequest_(fsDocUrl_('/posts/' + encodeURIComponent(lockId)), 'delete');
+    recordSaveFailure_(p.postKey, studentId, '引き継ぎ: ' + e);
+  }
+}
+
+// 保存できなかったことを、Realtime Database(管理用・クライアントは読めない)に残す。毎朝 reportSaveFailures が知らせる
+function recordSaveFailure_(postKey, studentId, error) {
+  const id = Date.now() + '_' + Utilities.getUuid().slice(0, 8);
+  rtdbPut_(['ops/saveFailures/' + id], { at: Date.now(), postKey: String(postKey), by: String(studentId), error: String(error).slice(0, 300) });
+}
+
+// 毎朝、前日までの保存の失敗を、管理者(スクリプトプロパティ ADMIN_EMAIL)にまとめて知らせる。知らせたものは消す
+function reportSaveFailures() {
+  const all = rtdbGet_('ops/saveFailures') || {};
+  const ids = Object.keys(all);
+  if (ids.length === 0) return;
+  const lines = ids.map(function (id) {
+    const r = all[id];
+    return new Date(r.at).toISOString() + '  ' + r.postKey + '  (' + r.by + ')  ' + r.error;
+  });
+  const body = '授業の投稿の保存に失敗したものが ' + ids.length + ' 件あります。\n\n' + lines.join('\n') +
+    '\n\n保存の印(savedAtMs)が無い投稿は、見回りの生徒が引き継ぎます。引き継げなかったものは、ここに残ります。';
+  const to = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL');
+  if (to) MailApp.sendEmail(to, '[BenriApp] 保存の失敗 ' + ids.length + '件', body);
+  else console.error(body);
+  ids.forEach(function (id) { rtdbRequest_('delete', 'ops/saveFailures/' + id); });
+}
+
+// 報告の関数を、毎朝7時に動かす trigger を作る(一度だけ手で実行する。作り直しても重複しない)
+function setupReportTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'reportSaveFailures') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('reportSaveFailures').timeBased().everyDays(1).atHour(7).create();
+}
+
 function flushPendingShared_(studentId) {
   const props = PropertiesService.getUserProperties();
   const raw = props.getProperty('sharePending');
@@ -473,6 +546,8 @@ function flushPendingShared_(studentId) {
     let selfSend = false;
     try {
       const c = readClaim_(p.postKey);
+      // 送る役が保存できずに止まった投稿は、見回りの生徒が保存を引き継ぐ(印が無く、送信の印も無いときだけ)
+      if (c && !c.savedAtMs && !c.sentAtMs && now - c.claimedAtMs > SHARE_CLAIM_STALE_MS) takeOverSave_(p, studentId);
       if (!c) selfSend = true;
       else if (c.sentAtMs) selfSend = c.notified.indexOf(studentId) < 0; // 自分に届いていれば、何もしない
       else if (now - c.claimedAtMs > SHARE_CLAIM_STALE_MS || now - p.since > SHARE_PENDING_MAX_MS) selfSend = true;
