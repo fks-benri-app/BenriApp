@@ -83,6 +83,7 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
             <button
               type="button"
               onClick={readAllShown}
+              data-tour="readall"
               disabled={unreadShown.length === 0}
               aria-label={t('class.readAll')}
               title={t('class.readAll')}
@@ -98,6 +99,7 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
             <button
               type="button"
               onClick={() => navigate('/settings/notify', { state: { from: '/class' } })}
+              data-tour="notify"
               aria-label={devicePushOn ? t('common.notifySettings') : t('common.bellOff')}
               title={devicePushOn ? t('common.notifySettings') : t('common.bellOff')}
               style={{

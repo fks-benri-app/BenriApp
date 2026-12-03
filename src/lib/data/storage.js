@@ -5,6 +5,7 @@ const PREFIX = 'cn:';
 export const KEYS = {
   studentId: 'studentId',
   notifyDoneFor: 'notifyDoneFor', // 通知設定を完了した studentId
+  classTutorial: 'classTutorial', // 登録のあとの案内を、まだ出していないとき '1'
 };
 
 export const storage = {

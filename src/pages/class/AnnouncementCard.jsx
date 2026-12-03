@@ -34,6 +34,7 @@ export default function AnnouncementCard({ ann, openAnnouncement, onLongPress, p
   };
   return (
     <article
+      data-tour="card"
       role="link"
       tabIndex={0}
       onClick={() => {
@@ -135,7 +136,7 @@ export function AnnouncementCardFace({ ann, pinned, reminderAt }) {
           {/* 既読でも場所は空けておく(未読・既読で、時刻の位置がずれないように) */}
           {/* 未読の丸と、ピン留めのピンは同じ場所(右上)に出す */}
           <div style={{ position: 'relative', width: '0.571em', height: '0.571em', flexShrink: 0 }}>
-            <div style={{ width: '100%', height: '100%', boxSizing: 'border-box', background: 'var(--unread-grad)', borderRadius: '50%', visibility: ann.isUnread && !pinned ? 'visible' : 'hidden' }} />
+            <div data-tour={ann.isUnread && !pinned ? 'unread' : undefined} style={{ width: '100%', height: '100%', boxSizing: 'border-box', background: 'var(--unread-grad)', borderRadius: '50%', visibility: ann.isUnread && !pinned ? 'visible' : 'hidden' }} />
           </div>
         </div>
       </div>

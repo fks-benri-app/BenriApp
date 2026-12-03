@@ -30,6 +30,8 @@ import { ReminderDialog, DueReminderDialog } from './class/ReminderDialog';
 
 // ヘッダー用アイコン
 import { t } from '../lib/ui/text';
+import { KEYS, storage } from '../lib/data/storage';
+import ClassTour from './class/ClassTour';
 
 
 
@@ -138,6 +140,7 @@ export default function Class() {
   const unreadShown = useMemo(() => filteredAnnouncements.filter((a) => a.isUnread), [filteredAnnouncements]);
   // 確認は小さなアプリ内の画面で出す(ブラウザの確認ダイアログは、タイトルがサイトのURLになって変えられないため)
   const [readAllAsk, setReadAllAsk] = useState(false);
+  const [tourOn, setTourOn] = useState(() => storage.get(KEYS.classTutorial) === '1');
   function readAllShown() {
     if (unreadShown.length === 0) return;
     setReadAllAsk(true);
@@ -325,6 +328,7 @@ export default function Class() {
         onSelect={(id) => (id === 'settings' ? navigate('/settings') : id === 'home' ? navigate('/') : id === 'calendar' ? navigate('/calendar') : setActiveTab(id))}
       />
 
+      {tourOn && status !== 'loading' && <ClassTour onDone={() => { storage.remove(KEYS.classTutorial); setTourOn(false); }} />}
       {readAllAsk && (
         <ReadAllDialog unreadCount={unreadShown.length} onCancel={() => setReadAllAsk(false)} onConfirm={confirmReadAll} />
       )}
