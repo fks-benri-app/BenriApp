@@ -29,7 +29,8 @@ export default function AnnouncementMenu({ ann, anchor, pinned, reminderAt, onTo
             align="start"
             sideOffset={10}
             collisionPadding={12}
-            style={{ zIndex: 62, width: 248, boxSizing: 'border-box', background: 'var(--surface)', borderRadius: '14px', boxShadow: '0 12px 32px rgba(0,0,0,0.28)', userSelect: 'none', WebkitUserSelect: 'none' }}
+            className="motion-menu"
+            style={{ zIndex: 62, width: 248, boxSizing: 'border-box', background: 'var(--surface)', borderRadius: '14px', boxShadow: '0 12px 32px rgba(0,0,0,0.28)', userSelect: 'none', WebkitUserSelect: 'none', transformOrigin: 'top left' }}
           >
             {/* カードに向かう吹き出しのしっぽ(本体と同じ色) */}
             <DropdownMenu.Arrow asChild>
