@@ -69,9 +69,18 @@ function ensureMember_(studentId, courseId, force) {
     return;
   }
   rtdbPut_(['members/' + encodeURIComponent(courseId) + '/' + encodeURIComponent(studentId)], true); // 会員の写し(RTDB)
-  syncCourseClaims_(studentId); // 失敗したら投げる(フラグを立てないので、次回また試す)
+  // 権限が付けられなかったとき(アカウントがまだ無い、直後の登録など)は、印を残して、次の確認でまた付ける
+  try { syncCourseClaims_(studentId); } catch (e) { props.setProperty('claimsPending', '1'); console.error('権限の設定を後で再試行: ' + e); }
   markFcmDirty_(); // 新しく入った授業の購読を、次の確認で付ける
   props.setProperty(flag, '1');
+}
+
+// 権限(claims)が付けられなかった生徒の分を、確認のたびに付け直す(付いたら印を消す)
+function retryClaims_(studentId) {
+  const props = PropertiesService.getUserProperties();
+  if (props.getProperty('claimsPending') !== '1') return;
+  syncCourseClaims_(studentId); // 失敗したら投げる(印は残り、次の確認でまた試す)
+  props.deleteProperty('claimsPending');
 }
 
 // 所属の授業を、本人の権限(カスタムクレーム courses)に書く。投稿の読み取りは、この一覧で判定する(ルールは exists を使わない)。
