@@ -30,7 +30,7 @@ function classOf(id) {
   const year = now.getMonth() + 1 >= 4 ? now.getFullYear() : now.getFullYear() - 1;
   const grade = year - entry + 1;
   if (grade < 1 || grade > 3) return null;
-  return `${grade}年${Number(id.slice(2, 4))}組${Number(id.slice(4, 6))}番`;
+  return t('settings.classFormat', { g: grade, n: Number(id.slice(2, 4)), m: Number(id.slice(4, 6)) });
 }
 
 const Chevron = ({ dim }) => (
@@ -243,8 +243,8 @@ export default function Settings() {
                 {accountName || t('settings.account')}
               </div>
               <div style={{ color: 'var(--text-muted)', fontSize: '0.929em' }}>
-                {studentClass ? studentClass : `生徒ID ${identity ? identity.id : '-'}`}
-                {profile.courseLetter ? `・${profile.courseLetter}講座` : ''}
+                {studentClass ? studentClass : t('settings.studentIdLabel', { id: identity ? identity.id : '-' })}
+                {profile.courseLetter ? t('settings.courseSuffix', { letter: profile.courseLetter }) : ''}
               </div>
             </div>
             <Chevron />

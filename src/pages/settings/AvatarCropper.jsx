@@ -1,4 +1,5 @@
 // 写真を、円の中で切り取る(位置とズーム)。react-easy-crop を使う。
+import { t } from '../../lib/ui/text';
 import React, { useCallback, useState } from 'react';
 import Cropper from 'react-easy-crop';
 
@@ -27,7 +28,7 @@ export default function AvatarCropper({ src, zoom, setZoom, onAreaChange }) {
         step={0.01}
         value={zoom}
         onChange={(e) => setZoom(Number(e.target.value))}
-        aria-label="ズーム"
+        aria-label={t('profile.zoom')}
         style={{ width: '100%', accentColor: 'var(--ink)' }}
       />
     </div>

@@ -42,7 +42,7 @@ export default function NotifySettings() {
     const map = new Map(knownCourses);
     items.forEach((a) => {
       const id = courseIdOf(a.link);
-      if (id) map.set(id, a.courseFull || a.courseLabel || a.subject || '授業');
+      if (id) map.set(id, a.courseFull || a.courseLabel || a.subject || t('notifySettings.courseFallback'));
     });
     if (courseKey && map.size) rememberValue(courseKey, Array.from(map));
     // 同じ名前の授業は、授業IDの形式(数字と base64)の違いで分かれて届くため、1行にまとめる

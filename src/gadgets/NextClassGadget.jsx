@@ -1,4 +1,5 @@
 // ホームに置く「次の授業」のガジェット(授業カード)。
+import { t } from '../lib/ui/text';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { shaded } from '../lib/ui/courseTheme';
 import { THEMES } from '../lib/ui/themes';
@@ -9,7 +10,7 @@ import globeImg from '../assets/images/class/globe.webp';
 // テスト用の仮のデータ。本物の時間割の取得先ができたら差し替える。
 // 背景の色は theme.js の THEMES のキーで指定する(例: green)
 const NEXT_CLASS = { name: '地理総合', time: '08:40 - 09:35', room: '221教室', theme: 'green' };
-const LABEL = '次の授業は'; // 見出しは部品が描く(データには置かない)
+const LABEL = t('home.nextClassLabel'); // 見出しは部品が描く(データには置かない)
 
 // 大きさは、枠の幅と高さの小さいほうを 100 としたときの数字(cqmin)。
 // 参考画像(2.7:1 の枠)を測って決めた値。

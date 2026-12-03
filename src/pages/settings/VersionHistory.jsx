@@ -12,7 +12,7 @@ export default function VersionHistory() {
     <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: 'var(--surface)', boxSizing: 'border-box', overflow: 'hidden', fontSize: `${fontPx}px`, fontFamily: "'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif" }}>
       <header style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '0.857em', paddingTop: 'calc(2em + env(safe-area-inset-top))', paddingBottom: '1.143em', background: 'var(--surface)' }}>
         <div style={{ padding: '0 1.714em', height: '34px', display: 'flex', alignItems: 'center', gap: '0.857em' }}>
-          <button type="button" onClick={() => navigate('/settings')} aria-label="戻る" style={{ width: '48px', height: '48px', margin: '0 -12px', border: 'none', background: 'transparent', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+          <button type="button" onClick={() => navigate('/settings')} aria-label={t('common.back')} style={{ width: '48px', height: '48px', margin: '0 -12px', border: 'none', background: 'transparent', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <Icon name="chevronRight" size="1.143em" color="var(--text-strong)" style={{ transform: 'scaleX(-1)' }} />
           </button>
           <div style={{ color: 'var(--text-strong)', fontSize: '1.571em', fontWeight: 800 }}>{t('settings.version')}</div>

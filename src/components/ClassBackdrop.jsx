@@ -193,8 +193,8 @@ export default function ClassBackdrop() {
 
         {/* プルダウン: 授業・形式 */}
         <div style={{ padding: '0 1.714em', display: 'flex', gap: '0.571em', marginTop: '-0.476em' }}>
-          <FilterSelectView allLabel="すべての授業" />
-          <FilterSelectView allLabel="すべての形式" />
+          <FilterSelectView allLabel={t('class.allCourses')} />
+          <FilterSelectView allLabel={t('class.allKinds')} />
         </div>
       </header>
 
@@ -212,7 +212,7 @@ export default function ClassBackdrop() {
         alignContent: 'start'
       }}>
         <div style={{ padding: '3em 0', textAlign: 'center', color: 'var(--text-faint)', gridColumn: '1 / -1', userSelect: 'none' }}>
-          読み込み中…
+          {t('class.loadingMore')}
         </div>
       </main>
 

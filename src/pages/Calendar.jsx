@@ -53,7 +53,7 @@ function diffBlocks(base, next) {
   });
   return out;
 }
-const diffLabel = (d) => `${d.col}${d.period}限: ${d.from || '（なし）'} → ${d.to || '（なし）'}`;
+const diffLabel = (d) => `${d.col}${t('calendar.period', { n: d.period })}: ${d.from || t('calendar.none')} → ${d.to || t('calendar.none')}`;
 // 「12/3」の日付から、今年の Date
 const dateFromMd = (md) => { const [m, d] = String(md).split(/[/-]/).slice(-2).map(Number); const n = new Date(); return new Date(n.getFullYear(), m - 1, d); };
 // 初回の表で、まだ書き込めていない分(決定版の形)。書けたら消す
@@ -454,11 +454,11 @@ export default function Calendar() {
   const changeLinesOf = (r) => {
     try {
       const c = JSON.parse(r[2]);
-      const lines = (c.periods || []).map((x) => `${r[0]} ${x.period}限: ${curNameAt(r[0], x.period) || '（なし）'} → ${x.title}`);
-      (c.swap || []).forEach(([a, b]) => lines.push(`${a.date} ${a.period}限 ${curNameAt(a.date, a.period)} ⇄ ${b.date} ${b.period}限 ${curNameAt(b.date, b.period)}`));
-      return lines.length ? lines : ['（内容なし）'];
+      const lines = (c.periods || []).map((x) => `${r[0]} ${t('calendar.period', { n: x.period })}: ${curNameAt(r[0], x.period) || t('calendar.none')} → ${x.title}`);
+      (c.swap || []).forEach(([a, b]) => lines.push(`${a.date} ${t('calendar.period', { n: a.period })} ${curNameAt(a.date, a.period)} ⇄ ${b.date} ${t('calendar.period', { n: b.period })} ${curNameAt(b.date, b.period)}`));
+      return lines.length ? lines : [t('calendar.noContent')];
     } catch (e) {
-      return ['（読めない案）'];
+      return [t('calendar.unreadable')];
     }
   };
   // 修正案があって、見た印と違うとき、バナーを出す
@@ -671,7 +671,7 @@ export default function Calendar() {
               return (
                 <React.Fragment key={p}>
                   <div style={{ ...labelStyle, boxSizing: 'border-box', fontSize: '1.05em', lineHeight: 1.2, visibility: hidden ? 'hidden' : 'visible' }}>
-                    <span style={p === nowPeriod ? nowCircleStyle : undefined}>{p}限</span>
+                    <span style={p === nowPeriod ? nowCircleStyle : undefined}>{t('calendar.period', { n: p })}</span>
                   </div>
                   {isEditing ? (
                     <input
@@ -683,7 +683,7 @@ export default function Calendar() {
                       style={{ ...cellStyle, font: 'inherit', fontSize: '1em', padding: `${SP.base}px`, minWidth: 0, flex: 1 }}
                     />
                   ) : (
-                    <div role="button" tabIndex={0} aria-label={`${w}曜 ${p}限`} {...(items ? {} : pressProps(w, p))} style={{ ...base, visibility: hidden ? 'hidden' : 'visible' }}>
+                    <div role="button" tabIndex={0} aria-label={t('calendar.periodAria', { day: w, n: p })} {...(items ? {} : pressProps(w, p))} style={{ ...base, visibility: hidden ? 'hidden' : 'visible' }}>
                       {name && <span style={nameStyle}>{name}</span>}
                       {name && (
                         <div style={bottomRowStyle}>
@@ -763,9 +763,9 @@ export default function Calendar() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
             {[1, 2, 3, 4, 5, 6, 7].map((p) => (
               <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
-                <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{p}限</span>
+                <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{t('calendar.period', { n: p })}</span>
                 <select value={editDraft[p][editCol] ?? ''} onChange={(e) => setCell(p, e.target.value)} style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}>
-                  <option value="">（なし）</option>
+                  <option value="">{t('calendar.none')}</option>
                   {[...new Set([...subjectsFor(key), editDraft[p][editCol] ?? ''])].filter(Boolean).map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>

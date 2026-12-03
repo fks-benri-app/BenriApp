@@ -299,9 +299,9 @@ export default function Class() {
         )}
         {pushBroken && !isPushRecentlyFixed() && (
           <div style={BANNER_STYLE}>
-            <span style={{ flex: '1 1 14em' }}>この端末に通知が届いていない可能性があります。</span>
+            <span style={{ flex: '1 1 14em' }}>{t('class.pushBrokenBody')}</span>
             <button type="button" onClick={goRepairNotifications} style={BANNER_BUTTON_STYLE}>
-              通知を直す
+              {t('class.pushFix')}
             </button>
           </div>
         )}
