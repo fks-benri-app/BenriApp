@@ -5,7 +5,7 @@ import { shaded } from '../../lib/ui/courseTheme';
 
 export default function TagChips({ activeFilter, setActiveFilter }) {
   return (
-    <div className="no-scrollbar" style={{ padding: '0.571em 1.714em', display: 'flex', gap: '0.571em', overflowX: 'auto' }}>
+    <div data-tour="tags" className="no-scrollbar" style={{ padding: '0.571em 1.714em', display: 'flex', gap: '0.571em', overflowX: 'auto' }}>
       {tagFilters.map((filter) => {
         const isActive = activeFilter === filter.id;
         return (

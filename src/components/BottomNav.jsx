@@ -40,6 +40,7 @@ export default function BottomNav({ active, onSelect }) {
           <div
             key={tab.id}
             onClick={onSelect ? () => onSelect(tab.id) : undefined}
+            data-tour={tab.id === 'settings' ? 'nav-settings' : undefined}
             style={{
               display: 'flex',
               flexDirection: 'column',

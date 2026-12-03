@@ -91,6 +91,7 @@ export default function LinkPage() {
         markNotifyDone(identity.id);
         markPushFixed();
         storage.remove('relinking');
+        storage.set(KEYS.classTutorial, '1'); // 登録のあと、お知らせ画面で一度だけ案内を出す
         navigate('/class', { replace: true });
         return;
       }
