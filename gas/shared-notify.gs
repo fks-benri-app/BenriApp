@@ -55,10 +55,10 @@ function decodeCourseId_(s) {
 // この授業の名簿(courses/{授業ID}/members)と、生徒の所属(users/{生徒ID}/courses)を、1回のまとめ書きで記録する。
 // 2つは同じ事実なので、必ず一緒に書く(片方だけ残らないように)。登録ずみなら何もしない。
 // flag 名を変えてあるので、以前に片方だけ書かれた生徒も、1回やり直して揃う(補う)。
-function ensureMember_(studentId, courseId) {
+function ensureMember_(studentId, courseId, force) {
   const props = PropertiesService.getUserProperties();
   const flag = 'memberCourse2_' + courseId;
-  if (props.getProperty(flag) === '1') return;
+  if (!force && props.getProperty(flag) === '1') return; // force: 所属の記録が消えているとき(削除のあと)は、印を無視して書き直す
   const now = new Date().toISOString();
   const res = fsCommit_([
     joinWrite_('/courses/' + encodeURIComponent(courseId) + '/members/' + encodeURIComponent(studentId), now),
@@ -204,6 +204,8 @@ function syncCourses_(studentId) {
 function syncCoursesForCaller_() {
   const info = parseStudentId_(Session.getActiveUser().getEmail());
   if (!info) throw new Error('学校のアカウントではありません');
+  // 所属の記録が1つも無いときは(削除のあとなど)、端末の印があっても全部書き直す。記録があるときは、印で書き直しを省く
+  const force = fsListDocs_('/users/' + encodeURIComponent(info.studentId) + '/courses').length === 0;
   let token = '';
   let count = 0;
   do {
@@ -211,7 +213,7 @@ function syncCoursesForCaller_() {
     if (token) opts.pageToken = token;
     const res = Classroom.Courses.list(opts);
     (res.courses || []).forEach(function (c) {
-      try { ensureMember_(info.studentId, c.id); count++; } catch (e) { console.error(e); }
+      try { ensureMember_(info.studentId, c.id, force); count++; } catch (e) { console.error(e); }
     });
     token = res.nextPageToken || '';
   } while (token);
