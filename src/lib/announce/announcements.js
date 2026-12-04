@@ -27,6 +27,8 @@ const USE_COURSE_POSTS = true;
 // 「where in」で指定できる授業IDの数の上限(Firestore の制限)
 const COURSE_IDS_LIMIT = 30;
 const coursesKey = (studentId) => 'courses:' + studentId;
+// 授業の一覧が届く前にも出せるよう、最後に表示したお知らせを、授業IDに依らないキーで覚える
+const lastFeedKey = (studentId) => 'lastFeed:' + studentId;
 // 既読は RTDB(state)に置く。7日より古いお知らせは、既読として出す(未読の表示は7日以内だけ)
 const READ_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 // Realtime Database は、起動時・一定時間ごと・画面に戻ったときだけ REST で読む(つながりを常時張らない)
@@ -172,8 +174,10 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   }, [studentId, idsKey]);
 
   const [state, setState] = useState(() => {
-    const cached = source && !source.empty ? peekLive(source.key, reviveItems) : null;
-    return cached ? { status: 'ready', items: cached } : { status: 'loading', items: [] };
+    const cached = studentId
+      ? (source && !source.empty ? peekLive(source.key, reviveItems) : null) || peekLive(lastFeedKey(studentId), reviveItems)
+      : null;
+    return cached && cached.length ? { status: 'ready', items: cached } : { status: 'loading', items: [] };
   });
   const [readIds, setReadIds] = useState(loadReadIds);
   // Firestore の購読を始めてよいか。自分の授業の時刻が覚えたものと同じなら、端末の保存をそのまま出す(読み取りなし)
@@ -234,7 +238,8 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
 
   useEffect(() => {
     if (!studentId || !source) return undefined;
-    if (source.empty) { setState({ status: 'ready', items: [] }); return undefined; }
+    // 授業の一覧がまだ無いときは、今の表示を消さない(空に戻すと、一覧が届いたあとに読み直しになる)
+    if (source.empty) { setState((prev) => (prev.items.length ? prev : { status: 'ready', items: [] })); return undefined; }
     const cached = peekLive(source.key, reviveItems);
     setState((prev) => (prev.items.length || prev.status === 'ready' ? prev : cached ? { status: 'ready', items: cached } : { status: 'loading', items: [] }));
     // 変わっていなければ、端末の保存をそのまま出して読まない。端末に保存が無い授業(新しく入った授業など)は読む
@@ -250,6 +255,7 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
             const seq = Object.fromEntries(ids.filter((c) => seqNow.current[c] != null).map((c) => [c, seqNow.current[c]]));
             rememberValue(seqKey(studentId), { seq, at: Date.now() });
           }
+          if (studentId) rememberValue(lastFeedKey(studentId), itemsToStored(items));
           setState({ status: 'ready', items });
         },
         onError: (error) => {
