@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadFirestore, markAnnouncementReadRemote } from '../data/firestoreLazy';
 import { watchLive, peekLive, rememberValue } from '../data/liveStore';
-import { claimedCourseIds, CLAIMS_EVENT } from '../data/claims';
+import { claimedCourseIds, CLAIMS_EVENT, refreshClaims, watchClaims } from '../data/claims';
 import { clearUnread, fetchCourseSeq, fetchReadState, readKeyOf, setRead } from '../data/seq';
 import { storage } from '../data/storage';
 import { cleanTeacher, cleanText, courseKey, courseLabel, joinTitleAndBody, kindOf, shortCourse } from './filters';
@@ -152,8 +152,17 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     const load = () => claimedCourseIds().then((c) => { if (alive) setClaimed(c); });
     load();
     window.addEventListener(CLAIMS_EVENT, load);
-    return () => { alive = false; window.removeEventListener(CLAIMS_EVENT, load); };
+    const off = watchClaims(load); // トークンが自然に更新されたときも、読み直す
+    return () => { alive = false; window.removeEventListener(CLAIMS_EVENT, load); off(); };
   }, []);
+  // 授業はあるのに権限がまだ届いていないとき、GAS が権限を付けるのを待って、トークンを取り直す(20秒おきに6回まで)
+  const claimsMissing = courseIds !== null && claimed !== null && courseIds.some((c) => !claimed.includes(c));
+  useEffect(() => {
+    if (!claimsMissing) return undefined;
+    let n = 0;
+    const timer = setInterval(() => { if (++n > 6) clearInterval(timer); else refreshClaims(); }, 20000);
+    return () => clearInterval(timer);
+  }, [claimsMissing]);
   const shown = courseIds === null || claimed === null ? null : courseIds.filter((c) => claimed.includes(c));
   const idsKey = shown === null ? null : shown.slice(0, COURSE_IDS_LIMIT).join(',');
   const source = useMemo(() => {
