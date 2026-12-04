@@ -13,6 +13,7 @@ const QUIET_START_HOUR = 23;       // 通知停止時間
 const QUIET_END_HOUR = 6;          // 通知開始時間
 const OVERLAP_MS = 5 * 60 * 1000;  // 取りこぼし防止に前回より5分前から探す
 const MAX_THREADS = 20;
+const IMPORT_THREADS = 50;       // 登録直後に、さかのぼって保存する投稿(メールの束)の数
 const BATCH_THRESHOLD = 5;         // 新着がこの件数以上なら1通にまとめる
 
 
@@ -65,7 +66,7 @@ function setupClassroomNotification() {
   if (!label) label = GmailApp.createLabel(LABEL_NAME);
 
   const props = PropertiesService.getUserProperties();
-  props.setProperty('importPending', '1'); // 直近1日の投稿は、最初の確認で、通知なしで授業に保存する(ラベルだけ付けると、新しい人に見えない)
+  props.setProperty('importPending', '1'); // 直近の投稿は、最初の確認で、通知なしで授業に保存する(ラベルだけ付けると、新しい人に見えない)
   saveSchoolEmail_(studentInfo.studentId, email);
   props.setProperty('studentId', studentInfo.studentId);
   props.setProperty('isSetup', 'true');
@@ -168,12 +169,14 @@ function checkNewAssignments() {
   const startedAt = Date.now();
   const label = GmailApp.getUserLabelByName(LABEL_NAME) || GmailApp.createLabel(LABEL_NAME);
 
+  const importing = props.getProperty('importPending') === '1'; // 登録直後の最初の確認
   const lastChecked = Number(props.getProperty('lastCheckedMs') || 0);
   const timeQuery = lastChecked
     ? `after:${Math.floor((lastChecked - OVERLAP_MS) / 1000)}`
     : 'newer_than:1d';
-  const query = `from:(classroom.google.com) -label:${LABEL_NAME} ${timeQuery}`;
-  const threads = GmailApp.search(query, 0, MAX_THREADS);
+  // 登録直後は、ラベルや日数に関係なく、直近 IMPORT_THREADS 件をさかのぼる(再連携でも、保存し直せる)
+  const query = importing ? 'from:(classroom.google.com)' : `from:(classroom.google.com) -label:${LABEL_NAME} ${timeQuery}`;
+  const threads = GmailApp.search(query, 0, importing ? IMPORT_THREADS : MAX_THREADS);
 
   const fresh = [];
   threads.forEach(thread => {
@@ -189,14 +192,14 @@ function checkNewAssignments() {
       // お知らせ本体は授業ごとに1回だけ書く(生徒ごとには書かない)。自分の未読の印だけ、Realtime Database に置く
       if (ref) {
         try { ensureMember_(studentId, ref.courseId); } catch (e) { console.error(e); }
-        markUnread_(studentId, ref.postKey, message.getDate(), info);
+        if (!importing) markUnread_(studentId, ref.postKey, message.getDate(), info); // さかのぼる分は、未読にしない
       }
       if (!info.deleted) fresh.push({ info, docId, rec, msgId: message.getId() });
     });
   });
 
   // 登録直後の最初の確認: すでに来ている投稿を、通知なしで授業に保存する(ほかの人は、すでに通知を受けている)
-  if (props.getProperty('importPending') === '1') {
+  if (importing) {
     let imported = true;
     fresh.forEach(function (item) {
       const ref = parsePostLink_(item.info.link);
@@ -210,10 +213,8 @@ function checkNewAssignments() {
     });
     if (imported) {
       if (threads.length > 0) addLabelInBatches_(label, threads);
-      if (threads.length < MAX_THREADS) {
-        props.setProperty('lastCheckedMs', String(startedAt));
-        props.deleteProperty('importPending');
-      }
+      props.setProperty('lastCheckedMs', String(startedAt));
+      props.deleteProperty('importPending');
     }
     return;
   }
