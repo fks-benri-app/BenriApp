@@ -4,8 +4,9 @@
 import { auth } from './firebase';
 import { firebaseConfig } from '../../config';
 
-// RTDB の鍵(投稿の鍵を URL の形にして、「.」を %2E にする)。GAS の unreadKey_ と同じ作り方
-export const readKeyOf = (postKey) => encodeURIComponent(postKey).replace(/\./g, '%2E');
+// RTDB の鍵(投稿の鍵を URL の形にして、キーに使えない「.」を「,」、「%」を「~」にする)。GAS の unreadKey_ と同じ作り方。
+// 「%2E」にすると、RTDB が「.」に戻してしまい、書けない恐れがあるため、安全な文字だけにする
+export const readKeyOf = (postKey) => encodeURIComponent(postKey).replace(/[.%]/g, (c) => (c === '.' ? ',' : '~'));
 
 // ログイン中の本人のトークンで、RTDB を1回だけ呼ぶ。body が無ければ読む。失敗したら例外
 async function rtdb(method, path, { body, query = '' } = {}) {
