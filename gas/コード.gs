@@ -64,10 +64,8 @@ function setupClassroomNotification() {
   let label = GmailApp.getUserLabelByName(LABEL_NAME);
   if (!label) label = GmailApp.createLabel(LABEL_NAME);
 
-  const existingThreads = GmailApp.search('from:(classroom.google.com) newer_than:1d', 0, 50);
-  if (existingThreads.length > 0) addLabelInBatches_(label, existingThreads);
-
   const props = PropertiesService.getUserProperties();
+  props.setProperty('importPending', '1'); // 直近1日の投稿は、最初の確認で、通知なしで授業に保存する(ラベルだけ付けると、新しい人に見えない)
   saveSchoolEmail_(studentInfo.studentId, email);
   props.setProperty('studentId', studentInfo.studentId);
   props.setProperty('isSetup', 'true');
@@ -196,6 +194,29 @@ function checkNewAssignments() {
       if (!info.deleted) fresh.push({ info, docId, rec, msgId: message.getId() });
     });
   });
+
+  // 登録直後の最初の確認: すでに来ている投稿を、通知なしで授業に保存する(ほかの人は、すでに通知を受けている)
+  if (props.getProperty('importPending') === '1') {
+    let imported = true;
+    fresh.forEach(function (item) {
+      const ref = parsePostLink_(item.info.link);
+      if (!ref || !item.rec) return;
+      try {
+        saveCoursePost_(ref.courseId, ref.postId, item.rec, Date.now(), false);
+      } catch (e) {
+        imported = false;
+        console.error('登録直後の投稿の保存に失敗: ' + e);
+      }
+    });
+    if (imported) {
+      if (threads.length > 0) addLabelInBatches_(label, threads);
+      if (threads.length < MAX_THREADS) {
+        props.setProperty('lastCheckedMs', String(startedAt));
+        props.deleteProperty('importPending');
+      }
+    }
+    return;
+  }
 
   // 保存と送信が済んだものだけ、ラベルと「前回の確認」を進める。失敗したら次の確認で同じメールを読み直す
   saveFailed_ = false;
