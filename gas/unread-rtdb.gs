@@ -1,9 +1,9 @@
 // 未読の印(Realtime Database の unread/{生徒ID}/{投稿の鍵})。生徒ごとのお知らせは書かず、未読の再通知に必要な分だけ置く。
-// 鍵は投稿の鍵(授業ID.種類.投稿ID)を URL の形にしたもの。RTDB のキーに使えない「.」だけ %2E にする(アプリと同じ)。
+// 鍵は投稿の鍵(授業ID.種類.投稿ID)を URL の形にしたもの。RTDB のキーに使えない「.」を「,」、「%」を「~」にする(アプリの readKeyOf と同じ)。
 const UNREAD_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // これより古い未読は、再通知せず消す(既読の印も、同じ期間だけ残す)
 
 function unreadKey_(postKey) {
-  return encodeURIComponent(postKey).replace(/\./g, '%2E');
+  return encodeURIComponent(postKey).replace(/[.%]/g, function (c) { return c === '.' ? ',' : '~'; });
 }
 
 // 生徒の未読を1件、覚える(受け取ったとき)。送るのに要る文面も、いっしょに置く

@@ -95,7 +95,7 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 | `prefs/{生徒ID}` | 通知の設定の写し(normalizePrefs と同じ形) | アプリ(設定を保存したとき) | GAS(admin) |
 | `members/{授業ID}/{生徒ID}` | 会員(`true`) | GAS(`ensureMember_`、`backfillRtdbMirror`) | GAS(admin)。クライアントは不可 |
 
-- 投稿の鍵は `授業ID.種類.投稿ID`(授業 ID は数字。`parsePostLink_` と、アプリの `toAnnouncement` で同じ作り方)。RTDB のキーには `.` が使えないので、`encodeURIComponent` のあと `.` を `%2E` にする(`readKeyOf`)。
+- 投稿の鍵は `授業ID.種類.投稿ID`(授業 ID は数字。`parsePostLink_` と、アプリの `toAnnouncement` で同じ作り方)。RTDB のキーには `.` が使えないので、`encodeURIComponent` のあと `.` を `,`、`%` を `~` にする(`readKeyOf`、GAS の `unreadKey_`)。`%2E` にすると、RTDB が `.` に戻して書けない恐れがある。
 - 読み書きはアプリが REST で行う(ID トークンを `?auth=` で付ける)。常時のつながりは張らない(Spark の同時接続数の上限のため)。
 - `state` の掃除: GAS が毎日3時に、7日より古い印を消す(`pruneReadState`)。
 - 通知の設定と会員は、初回だけ `backfillRtdbMirror()` で写す。
