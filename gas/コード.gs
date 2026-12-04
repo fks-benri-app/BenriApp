@@ -13,7 +13,8 @@ const QUIET_START_HOUR = 23;       // 通知停止時間
 const QUIET_END_HOUR = 6;          // 通知開始時間
 const OVERLAP_MS = 5 * 60 * 1000;  // 取りこぼし防止に前回より5分前から探す
 const MAX_THREADS = 20;
-const IMPORT_THREADS = 50;       // 登録直後に、さかのぼって保存する投稿(メールの束)の数
+const IMPORT_THREADS = 50;       // さかのぼって保存する投稿(メールの束)の数
+const IMPORT_EPOCH = '20261204'; // これと違う生徒は、1回だけ、さかのぼって保存する。もう一度やりたいときは、この値を変える
 const BATCH_THRESHOLD = 5;         // 新着がこの件数以上なら1通にまとめる
 
 
@@ -65,8 +66,10 @@ function setupClassroomNotification() {
   let label = GmailApp.getUserLabelByName(LABEL_NAME);
   if (!label) label = GmailApp.createLabel(LABEL_NAME);
 
+  const existingThreads = GmailApp.search('from:(classroom.google.com) newer_than:1d', 0, 50);
+  if (existingThreads.length > 0) addLabelInBatches_(label, existingThreads);
+
   const props = PropertiesService.getUserProperties();
-  props.setProperty('importPending', '1'); // 直近の投稿は、最初の確認で、通知なしで授業に保存する(ラベルだけ付けると、新しい人に見えない)
   saveSchoolEmail_(studentInfo.studentId, email);
   props.setProperty('studentId', studentInfo.studentId);
   props.setProperty('isSetup', 'true');
@@ -126,6 +129,39 @@ function setCheckInterval1Min() {
 // ==================================================
 
 // 定期監視(トリガーから呼ばれるメイン処理)
+// 取りこぼした投稿を、1回だけ、さかのぼって授業に保存する(通知はしない。ラベルや未読の印も変えない)。
+// 全員が同じ分に始めないよう、確認のたびに一部の生徒だけが始める。保存した投稿は RTDB の savedPosts に印を付け、ほかの生徒は飛ばす(書き込みを、投稿の数に抑えるため)。
+function importRecentPosts_(studentId, props) {
+  if (props.getProperty('importedEpoch') === IMPORT_EPOCH) return;
+  if (Math.random() > 0.1) return;
+  const saved = rtdbGet_('savedPosts') || {};
+  const threads = GmailApp.search('from:(classroom.google.com)', 0, IMPORT_THREADS);
+  let ok = true;
+  threads.forEach(function (thread) {
+    thread.getMessages().forEach(function (message) {
+      const info = parseClassroomEmail_(message);
+      const ref = parsePostLink_(info.link);
+      if (!ref || info.deleted) return;
+      const key = ref.postKey.replace(/[.$#\[\]\/]/g, '_'); // RTDB のキーに使えない文字を避ける
+      if (saved[key]) return;
+      try {
+        ensureMember_(studentId, ref.courseId);
+        const rec = Object.assign({}, info, {
+          teacher: info.teacher || parseSenderName_(message.getFrom()),
+          receivedAt: message.getDate(),
+        });
+        saveCoursePost_(ref.courseId, ref.postId, rec, Date.now(), false);
+        saved[key] = true;
+        rtdbPut_(['savedPosts/' + key], true);
+      } catch (e) {
+        ok = false;
+        console.error('さかのぼりの保存に失敗(' + ref.postKey + '): ' + e);
+      }
+    });
+  });
+  if (ok) props.setProperty('importedEpoch', IMPORT_EPOCH); // 失敗があれば、次の確認でやり直す
+}
+
 function checkNewAssignments() {
   if (isQuietHour_()) return;
 
@@ -156,6 +192,7 @@ function checkNewAssignments() {
   // 在籍の授業を、メンバーとして記録する(失敗しても、メールの見回りは続ける)
   try { syncCourses_(studentId); } catch (e) { console.error('授業の同期に失敗: ' + e); }
   try { retryClaims_(studentId); } catch (e) { console.error('権限の再試行に失敗: ' + e); }
+  try { importRecentPosts_(studentId, props); } catch (e) { console.error('さかのぼりの保存に失敗: ' + e); }
   // 他の人が送信中だった投稿を、もう一度確認する(送られていなければ、自分で送る)
   try { flushPendingShared_(studentId); } catch (e) { console.error(e); }
   if (props.getProperty('nameSaved') !== 'true') {
@@ -169,14 +206,12 @@ function checkNewAssignments() {
   const startedAt = Date.now();
   const label = GmailApp.getUserLabelByName(LABEL_NAME) || GmailApp.createLabel(LABEL_NAME);
 
-  const importing = props.getProperty('importPending') === '1'; // 登録直後の最初の確認
   const lastChecked = Number(props.getProperty('lastCheckedMs') || 0);
   const timeQuery = lastChecked
     ? `after:${Math.floor((lastChecked - OVERLAP_MS) / 1000)}`
     : 'newer_than:1d';
-  // 登録直後は、ラベルや日数に関係なく、直近 IMPORT_THREADS 件をさかのぼる(再連携でも、保存し直せる)
-  const query = importing ? 'from:(classroom.google.com)' : `from:(classroom.google.com) -label:${LABEL_NAME} ${timeQuery}`;
-  const threads = GmailApp.search(query, 0, importing ? IMPORT_THREADS : MAX_THREADS);
+  const query = `from:(classroom.google.com) -label:${LABEL_NAME} ${timeQuery}`;
+  const threads = GmailApp.search(query, 0, MAX_THREADS);
 
   const fresh = [];
   threads.forEach(thread => {
@@ -192,32 +227,11 @@ function checkNewAssignments() {
       // お知らせ本体は授業ごとに1回だけ書く(生徒ごとには書かない)。自分の未読の印だけ、Realtime Database に置く
       if (ref) {
         try { ensureMember_(studentId, ref.courseId); } catch (e) { console.error(e); }
-        if (!importing) markUnread_(studentId, ref.postKey, message.getDate(), info); // さかのぼる分は、未読にしない
+        markUnread_(studentId, ref.postKey, message.getDate(), info);
       }
       if (!info.deleted) fresh.push({ info, docId, rec, msgId: message.getId() });
     });
   });
-
-  // 登録直後の最初の確認: すでに来ている投稿を、通知なしで授業に保存する(ほかの人は、すでに通知を受けている)
-  if (importing) {
-    let imported = true;
-    fresh.forEach(function (item) {
-      const ref = parsePostLink_(item.info.link);
-      if (!ref || !item.rec) return;
-      try {
-        saveCoursePost_(ref.courseId, ref.postId, item.rec, Date.now(), false);
-      } catch (e) {
-        imported = false;
-        console.error('登録直後の投稿の保存に失敗: ' + e);
-      }
-    });
-    if (imported) {
-      if (threads.length > 0) addLabelInBatches_(label, threads);
-      props.setProperty('lastCheckedMs', String(startedAt));
-      props.deleteProperty('importPending');
-    }
-    return;
-  }
 
   // 保存と送信が済んだものだけ、ラベルと「前回の確認」を進める。失敗したら次の確認で同じメールを読み直す
   saveFailed_ = false;
