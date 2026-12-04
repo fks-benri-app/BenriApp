@@ -228,6 +228,11 @@ function syncCoursesForCaller_() {
   } while (token);
   // 権限(カスタムクレーム courses)を、開くたびに所属に合わせる。失われていても、次に開けば直る
   try { syncCourseClaims_(info.studentId); } catch (e) { console.error('権限の同期に失敗: ' + e); }
+  // 氏名も、アプリを開いたときに保存する(確認の定期処理が、まだ動いていない・権限が足りないときでも、設定の名前が入るように)
+  const userProps = PropertiesService.getUserProperties();
+  if (userProps.getProperty('nameSaved') !== 'true') {
+    try { saveDisplayName_(info.studentId); userProps.setProperty('nameSaved', 'true'); } catch (e) { console.error('氏名の保存に失敗: ' + e); }
+  }
   // アプリを開いたときは、端末の登録が新しくなっているかもしれないので、1日1回まで購読を合わせ直す
   if (Date.now() - Number(PropertiesService.getUserProperties().getProperty('fcmSyncAt') || 0) > FCM_SYNC_INTERVAL_MS) markFcmDirty_();
   return { count: count };
