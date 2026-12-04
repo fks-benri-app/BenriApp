@@ -8,15 +8,23 @@ const READ_TABS_ = ['決定版', '提案版', '臨時版', '特曜日日程', '�
 
 function doPost(e) {
   let res;
+  let lock = null;
   try {
     const body = JSON.parse(e.postData.contents);
     const expected = PropertiesService.getScriptProperties().getProperty('WRITER_SECRET');
     if (!expected || body.secret !== expected) throw new Error('許可されていません');
     const op = OPS_[body.op];
     if (!op) throw new Error('操作が違います');
+    // 書き込みだけ直列化する。同時投票で追記・集計・書き戻しが競合しないため
+    if (body.op !== 'read' && body.op !== 'readMany') {
+      lock = LockService.getScriptLock();
+      lock.waitLock(10000);
+    }
     res = op(body.args);
   } catch (err) {
     res = { error: String(err.message || err) };
+  } finally {
+    if (lock) lock.releaseLock();
   }
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -36,8 +44,34 @@ function doGet() {
   return ContentService.createTextOutput(JSON.stringify({ ok: true, sheetSet: Boolean(props.getProperty('TIMETABLE_SHEET_ID')), secretSet: Boolean(props.getProperty('WRITER_SECRET')) })).setMimeType(ContentService.MimeType.JSON);
 }
 
+// openById は高いので、1回の実行では1回だけ開く
+let ssCache_ = null;
+const sheetCache_ = {};
+
 function ssOf_() {
-  return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID'));
+  if (!ssCache_) ssCache_ = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('TIMETABLE_SHEET_ID'));
+  return ssCache_;
+}
+
+function sheetOf_(name) {
+  if (!(name in sheetCache_)) sheetCache_[name] = ssOf_().getSheetByName(name);
+  return sheetCache_[name];
+}
+
+function logSheet_() {
+  return sheetOf_('記録') || (sheetCache_['記録'] = ssOf_().insertSheet('記録'));
+}
+
+// appendRow は末尾探索が遅いので、最終行の次へまとめて書く
+function appendRow_(sheet, row) {
+  sheet.getRange(sheet.getLastRow() + 1, 1, 1, row.length).setValues([row]);
+}
+
+// 記録の B:F(誰・日付・鍵・案・種類)だけを値で読む。表示文字列化と全列読みを避ける
+function logRows_() {
+  const log = sheetOf_('記録');
+  if (!log || log.getLastRow() < 2) return [];
+  return log.getRange(2, 2, log.getLastRow() - 1, 5).getValues();
 }
 
 // 日付の見た目を、「M/D」か「base」に直す。シートは「12/3」を日付として保存することがあり、そのまま比べると一致しなくなる
@@ -53,104 +87,101 @@ function canon_(s) {
   try { return JSON.stringify(JSON.parse(s)); } catch (e) { return ''; }
 }
 
-// シートを、見た目どおりの文字で読む(日付の変換の影響を受けない)
-function displayRows_(sheet) {
-  return sheet ? sheet.getDataRange().getDisplayValues() : [];
-}
-
 // 投票を記録し、件数を数える。確定は、件数が threshold 以上の案(最も多い案。同数なら先の行)
 function voteWrite_(a) {
-  const ss = ssOf_();
-  const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
   const candidate = canon_(a.candidate);
   if (!candidate) throw new Error('案の形が違います');
-  log.appendRow([new Date().toISOString(), a.me, a.date, a.key, candidate, '投票']);
+  const rows = logRows_(); // 追記前に1回だけ読む。自分の票は下でメモリに足す
+  appendRow_(logSheet_(), [new Date().toISOString(), a.me, a.date, a.key, candidate, '投票']);
+  rows.push([a.me, a.date, a.key, candidate, '投票']);
 
   // 同じ人は、最新の1票だけを数える
   const latest = {};
-  displayRows_(log).slice(1).forEach((r) => {
-    if (dateKey_(r[2]) === a.date && r[3] === a.key && r[4] && (r[5] || '投票') === '投票') latest[r[1]] = canon_(r[4]);
+  rows.forEach((r) => {
+    if (dateKey_(r[1]) === a.date && r[2] === a.key && r[3] && (r[4] || '投票') === '投票') latest[r[0]] = canon_(r[3]);
   });
   const counts = {};
   Object.keys(latest).forEach((id) => { counts[latest[id]] = (counts[latest[id]] || 0) + 1; });
 
-  if (a.date === BASE_DATE_) return voteBase_(ss, a, candidate, counts);
+  if (a.date === BASE_DATE_) return voteBase_(a, candidate, counts, rows);
 
   // 授業変更の案(臨時版)。件数を書き、確定を付ける
-  const temp = ss.getSheetByName('臨時版');
-  const rows = displayRows_(temp);
-  const mine = (r, i) => i > 0 && dateKey_(r[0]) === a.date && r[1] === a.key && r[2];
+  const temp = sheetOf_('臨時版');
+  const tempRows = temp.getLastRow() < 2 ? [] : temp.getRange(2, 1, temp.getLastRow() - 1, 5).getValues();
+  const mine = (r) => dateKey_(r[0]) === a.date && r[1] === a.key && r[2];
   let winner = null;
-  rows.forEach((r, i) => {
-    if (!mine(r, i)) return;
+  let winnerVotes = 0;
+  tempRows.forEach((r) => {
+    if (!mine(r)) return;
     const c = canon_(r[2]);
-    if ((counts[c] || 0) >= a.threshold && (counts[c] || 0) > 0) winner = c;
+    const n = counts[c] || 0;
+    if (n >= a.threshold && n > winnerVotes) { winner = c; winnerVotes = n; }
   });
-  rows.forEach((r, i) => {
-    if (!mine(r, i)) return;
-    const c = canon_(r[2]);
-    temp.getRange(i + 1, 4, 1, 2).setValues([[counts[c] || 0, c === winner]]); // D: 件数、E: 確定
-  });
+  // D:件数、E:確定 を、対象行を含む区間だけ1回の setValues で書く(他行は読んだ値をそのまま戻す)
+  const targets = [];
+  tempRows.forEach((r, i) => { if (mine(r)) targets.push(i); });
+  if (targets.length) {
+    const first = targets[0];
+    const last = targets[targets.length - 1];
+    const out = tempRows.slice(first, last + 1).map((r) => [r[3], r[4]]);
+    targets.forEach((i) => {
+      const c = canon_(tempRows[i][2]);
+      out[i - first] = [counts[c] || 0, c === winner];
+    });
+    temp.getRange(first + 2, 4, out.length, 2).setValues(out);
+  }
   return { counts, total: a.total, threshold: a.threshold, confirmed: winner };
 }
 
 // 提案版の投票。最新の提案に、閾値以上の票が入ったら、決定版へ上書きする(1回だけ)
-function voteBase_(ss, a, candidate, counts) {
-  const cur = latestOf_(ss, a.key, '案');   // いま提案版にある案
-  const done = latestOf_(ss, a.key, '確定'); // 決定版に入れた案
+function voteBase_(a, candidate, counts, rows) {
+  let cur = null;  // いま提案版にある案
+  let done = null; // 決定版に入れた案
+  rows.forEach((r) => {
+    if (dateKey_(r[1]) !== BASE_DATE_ || r[2] !== a.key || !r[3]) return;
+    if (r[4] === '案') cur = canon_(r[3]);
+    if (r[4] === '確定') done = canon_(r[3]);
+  });
   const n = counts[candidate] || 0;
   if (n >= a.threshold && candidate === cur && candidate !== done) {
     if (!a.range || !rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
     if (canon_(JSON.stringify(a.block)) !== candidate) throw new Error('案と表が違います');
-    bodyRange_(ss.getSheetByName('決定版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
-    const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
-    log.appendRow([new Date().toISOString(), a.me, BASE_DATE_, a.key, candidate, '確定']);
+    bodyRange_(sheetOf_('決定版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
+    appendRow_(logSheet_(), [new Date().toISOString(), a.me, BASE_DATE_, a.key, candidate, '確定']);
     return { counts, total: a.total, threshold: a.threshold, confirmed: candidate, applied: true };
   }
   return { counts, total: a.total, threshold: a.threshold, confirmed: done === candidate ? candidate : null, applied: false };
-}
-
-// 記録から、提案版(base)の、その種類(案・確定)の最新の案を取る。無ければ null
-function latestOf_(ss, key, kind) {
-  const log = ss.getSheetByName('記録');
-  if (!log) return null;
-  let found = null;
-  displayRows_(log).slice(1).forEach((r) => {
-    if (dateKey_(r[2]) === BASE_DATE_ && r[3] === key && r[5] === kind && r[4]) found = canon_(r[4]);
-  });
-  return found;
 }
 
 // 修正の案(提案版: 決定版と同じ表の形を、クラスごとに1つ置く)
 function proposeWrite_(a) {
   if (a.date === 'base') {
     if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
-    bodyRange_(ssOf_().getSheetByName('提案版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
+    bodyRange_(sheetOf_('提案版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
     logProposal_(a);
     return { added: true };
   }
   // 授業変更の案(臨時版、1つの変更につき最大3つ)。同じ案は1つにまとめる
-  const sheet = ssOf_().getSheetByName('臨時版');
-  const rows = sheet.getDataRange().getValues().slice(1).filter((r) => r[0] === a.date && r[1] === a.key);
-  if (rows.some((r) => r[2] && JSON.stringify(JSON.parse(r[2])) === a.candidate)) return { added: false };
+  const sheet = sheetOf_('臨時版');
+  const all = sheet.getLastRow() < 2 ? [] : sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues();
+  const rows = all.filter((r) => dateKey_(r[0]) === a.date && r[1] === a.key);
+  if (rows.some((r) => r[2] && canon_(r[2]) === a.candidate)) return { added: false };
   if (rows.length >= WRITE_MAX_CANDIDATES_) throw new Error('この変更の案は3つまでです');
-  sheet.appendRow([a.date, a.key, a.candidate, 0, false]); // D: 件数、E: 確定
+  appendRow_(sheet, [a.date, a.key, a.candidate, 0, false]); // D: 件数、E: 確定
   logProposal_(a);
   return { added: true };
 }
 
 // 修正・交換の案を、記録に1行足す(誰が、いつ、何を出したか)。投票と同じ列で、種類だけ「案」
 function logProposal_(a) {
-  const ss = ssOf_();
-  const log = ss.getSheetByName('記録') || ss.insertSheet('記録');
-  log.appendRow([new Date().toISOString(), a.me, a.date, a.key, a.candidate, '案']);
+  appendRow_(logSheet_(), [new Date().toISOString(), a.me, a.date, a.key, a.candidate, '案']);
 }
 
 // 時間割の表を読んで返す(生徒の権限では開けないので、この GAS が読む)。タブ名と範囲は、許可したものだけ
 function readWrite_(a) {
   if (READ_TABS_.indexOf(a.tab) < 0) throw new Error('タブの名前が違います');
   if (a.range && !rangeOk_(a.range)) throw new Error('範囲の形式が違います');
-  const sheet = ssOf_().getSheetByName(a.tab);
+  const sheet = sheetOf_(a.tab);
   if (!sheet) throw new Error('タブが見つかりません: ' + a.tab);
   return { values: (a.range ? sheet.getRange(a.range) : sheet.getDataRange()).getDisplayValues() };
 }
@@ -164,7 +195,7 @@ function readManyWrite_(a) {
 // 決定版の空の表に、初めて書く。埋まっていれば書かない
 function initBaseWrite_(a) {
   if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
-  const body = bodyRange_(ssOf_().getSheetByName('決定版'), a.range);
+  const body = bodyRange_(sheetOf_('決定版'), a.range);
   if (body.getDisplayValues().some((r) => r.some((c) => c !== ''))) throw new Error('この表には既に授業予定表があります');
   body.setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
   return { written: true };
