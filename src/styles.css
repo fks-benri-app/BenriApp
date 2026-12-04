@@ -17,6 +17,7 @@
   --text-body: #374151;      /* 本文 */
   --text-muted: #6b7280;     /* 補足 */
   --text-faint: #9ca3af;     /* 無効・ほとんど目立たない文字 */
+  --hairline: #e5e7eb;       /* 1px の区切り線(Apple の hairline) */
   --ink: #111827;            /* 黒いボタンの背景 */
   --on-ink: #ffffff;         /* 黒いボタンの文字 */
   --on-accent: #ffffff;      /* 色のついた面(青のボタン・選択中のタグ)の文字 */
@@ -161,6 +162,7 @@ html[data-theme="dark"] {
   --text-body: #d6d6db;
   --text-muted: #b0b0b8;
   --text-faint: #8a8a93;
+  --hairline: #3a3a40;
   --ink: #e5e7eb;
   --on-ink: #111827;
   --on-accent: #f2f2f4;
