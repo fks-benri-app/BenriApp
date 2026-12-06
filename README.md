@@ -3,9 +3,9 @@
 Google Classroom のお知らせ・課題を、スマホのプッシュ通知で受け取り、アプリ内で一覧できる PWA です。
 画面は GitHub Pages で配信する React アプリです。新着の検知と通知の送信は、Google Apps Script(GAS)が行います。
 
-> **現在の状態(2026-12-02)**
+> **現在の状態(2026-12-07)**
 > 通知は FCM だけで送ります(OneSignal は撤去済み)。お知らせは授業ごとに1回だけ保存し、授業に入っている生徒が読みます。既読・未読の印・通知の設定・会員の写しは Realtime Database に置きます。
-> 読み取りと書き込みの見積もりは [読み取り・書き込みの見積もり](docs/read-write-budget.md)、項目の約束は [Firestore の項目の約束](docs/firestore-schema.md) を見てください。通知の仕様は [通知の仕様(改訂版)](docs/notification-spec.md) を見ますが、一部は今の実装と違います(下の注意を見る)。
+> 読み取りと書き込みの見積もりは [読み取り・書き込みの見積もり](docs/read-write-budget.md)、項目の約束は [Firestore の項目の約束](docs/firestore-schema.md) を見てください。通知の仕様は [通知の仕様(改訂版)](docs/notification-spec.md) を見ますが、一部は今の実装と違います(docs/notification-spec.md の冒頭の注意を見る)。
 
 ## 目次
 
