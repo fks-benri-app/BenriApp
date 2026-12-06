@@ -18,10 +18,8 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 | --- | --- | --- | --- | --- |
 | `schoolEmail` | 文字列 | GAS | `Class.jsx`(`liveStore` 経由) | 学校のメールアドレス |
 | `name` | 文字列 | GAS | `account.js` | Google アカウントの表示名(先頭の6桁の数字は画面で外す) |
-| `pushKey` | 文字列 | GAS | `pushStatus.js`(`usePushKey`) | OneSignal の External ID。推測できない値(生徒IDそのものは使わない) |
+| `pushKey` | 文字列 | GAS(今も書く) | なし(送信には使わない) | 以前の OneSignal の External ID の名残。推測できない値 |
 | `pushBroken` | 真偽 | GAS | `pushStatus.js`(`usePushBroken`) | 通知が届かない状態の印 |
-| `pushSubs` | 配列 `{id, enabled}` | GAS(30分に1回まで確認) | `pushStatus.js`(`usePushSubs`) | OneSignal 側の購読の一覧 |
-| `pushSubsCheckedAt` | 時刻 | GAS | なし | `pushSubs` を最後に確認した時刻 |
 | `notifyPrefs` | マップ | **アプリ** | `notifyPrefs.js` | 通知の設定(下記) |
 
 `notifyPrefs`
