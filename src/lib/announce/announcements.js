@@ -143,6 +143,22 @@ function toAnnouncement(doc) {
 // 将来ログインを入れて保存先のパスが変わっても、ここだけ直せば画面は変わらない。
 // @returns {{ status: 'loading'|'ready'|'error', items: Array, markRead: (id: string) => void, markAllRead: (ids: string[]) => void }}
 export function useAnnouncements(studentId, { limitTo } = {}) {
+  // 個人宛ての投稿(users/{自分}/announcements)。授業の投稿とは別に読み、一覧で合わせる
+  const [personalItems, setPersonalItems] = useState(() => (studentId && USE_COURSE_POSTS ? peekLive('personal:' + studentId, reviveItems) || [] : []));
+  useEffect(() => {
+    if (!studentId || !USE_COURSE_POSTS) return undefined;
+    return watchLive(
+      'personal:' + studentId,
+      ({ fs, db }) => fs.query(
+        fs.collection(db, 'users', studentId, 'announcements'),
+        fs.orderBy('receivedAt', 'desc'),
+        fs.limit(ANNOUNCEMENT_LIMIT)
+      ),
+      { onValue: (items) => setPersonalItems(items), onError: () => {} },
+      // 移行前の古い announcements(全員宛ての写し)を読まないよう、個人宛ての印がある文書だけを出す
+      { derive: (snap) => snap.docs.filter((doc) => doc.data().audienceMode === 'INDIVIDUAL_STUDENTS').map(toAnnouncement).filter((a) => !a.deleted), toStored: itemsToStored }
+    );
+  }, [studentId]);
   // 本人の授業ID(授業ごとの投稿を読むときに使う)。まだ届いていなければ null
   const [courseIds, setCourseIds] = useState(() => (studentId && USE_COURSE_POSTS ? peekLive(coursesKey(studentId)) : null));
   // 別の端末で読んだ既読(RTDB の state。キーは readKeyOf の形)
@@ -311,14 +327,23 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     syncRead(ids);
   }, [syncRead]);
 
-  itemsRef.current = state.items;
+  // 授業の投稿と個人宛ての投稿を合わせる(同じ投稿が両方にあれば、授業の方を出す)
+  const merged = useMemo(() => {
+    if (!USE_COURSE_POSTS || !personalItems.length) return state.items;
+    const seen = new Set(state.items.map((a) => a.postKey));
+    const extra = personalItems.filter((a) => !seen.has(a.postKey));
+    if (!extra.length) return state.items;
+    return [...state.items, ...extra].sort((x, y) => y.receivedAtMs - x.receivedAtMs);
+  }, [state.items, personalItems]);
+
+  itemsRef.current = merged;
 
   const items = useMemo(
-    () => (limitTo ? state.items.slice(0, limitTo) : state.items).map((a) => ({
+    () => (limitTo ? merged.slice(0, limitTo) : merged).map((a) => ({
       ...a,
       isUnread: !(readIds.has(a.id) || serverReads.has(readKeyOf(a.postKey)) || a.receivedAtMs < Date.now() - READ_WINDOW_MS),
     })),
-    [state.items, readIds, serverReads, limitTo]
+    [merged, readIds, serverReads, limitTo]
   );
 
   return {
@@ -337,5 +362,8 @@ export async function fetchAnnouncementById(studentId, postKey) {
   if (!m) return null;
   const { fs, db } = await loadFirestore();
   const snap = await fs.getDoc(fs.doc(db, 'courses', m[1], 'posts', m[2]));
-  return snap.exists() ? toAnnouncement(snap) : null;
+  if (snap.exists()) return toAnnouncement(snap);
+  // 個人宛ての投稿は授業の投稿に無い。本人の announcements から読む(文書IDは投稿の鍵)
+  const own = await fs.getDoc(fs.doc(db, 'users', studentId, 'announcements', postKey));
+  return own.exists() && own.data().audienceMode === 'INDIVIDUAL_STUDENTS' ? toAnnouncement(own) : null;
 }

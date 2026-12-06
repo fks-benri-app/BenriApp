@@ -29,7 +29,7 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 
 既定値は `NOTIFY_PREFS_DEFAULT`(GAS)と `DEFAULT_PREFS`(`notifyPrefs.js`)にある。**2つは同じ値に保つ**。
 
-### `users/{生徒ID}/announcements/{投稿ID}`(個人ごとのお知らせ。2026-12-02 から GAS は書かない)
+### `users/{生徒ID}/announcements/{投稿ID}`(個人ごとのお知らせ。個人宛ての投稿だけを GAS が書く)
 
 | 項目 | 型 | 書く人 | 意味 |
 | --- | --- | --- | --- |
@@ -42,8 +42,9 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 | `deleted` | 真偽 | GAS | 先生が削除した投稿(画面では出さない) |
 | `read` / `readAt` | 真偽 / 時刻 | GAS が `read:false` で作る(移行の分は `read:true`)。**アプリが既読にする** | 既読 |
 | `reminded` / `unreadNotified` | 真偽 | GAS | 期限の知らせ / 未読の再通知を送った印 |
+| `audienceMode` | 文字列 | GAS | 個人宛ての投稿にだけ付く印(`INDIVIDUAL_STUDENTS`)。アプリは、この印のある文書だけを個人宛てとして読む(移行前の写しと区別するため) |
 
-- 今は読まない・書かない。残っているのは移行前の分だけ。読み取りは授業の投稿(`courses/*/posts`)に移った。
+- 個人宛て(`assigneeMode` が `INDIVIDUAL_STUDENTS`)の投稿だけを書く。全員宛ては授業の投稿(`courses/*/posts`)に書く。アプリは授業の投稿と合わせて読む。
 - 古い投稿の移行(`gas/migrate-personal.gs`)は、`reminded:true`・`read:true` で書く。古い投稿で通知が鳴らないようにするため。既にある文書は上書きしない(`currentDocument.exists=false`)。
 
 ### `courses/{授業ID}/posts/{投稿ID}`(授業ごとの投稿。全員宛て)
@@ -54,6 +55,11 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 - `courseId`(文字列): 授業のID(数字)。GAS が書く。
 - 書くのは、送る役を取れた1人の GAS(`notifyShared_`)。アプリは、この文書を読む(`USE_COURSE_POSTS` が true)。
 - 読めるのは、その授業の会員(`users/{生徒ID}/courses/{授業ID}` がある本人)。この所属の確認は、ルールで `exists()` を使う。課金の扱いは `docs/read-write-budget.md` を見る(見直し中)。
+
+### `classroomUsers/{ClassroomユーザーID}`
+
+- `studentId`(文字列): 対応する生徒ID。GAS が、本人の Classroom ユーザーID(`UserProfiles.get('me')`)と一緒に書く。個人宛ての投稿の送り先を決めるためだけに使う。
+- アプリは読めない(ルールに無いので既定で拒否)。読み書きは GAS だけ。
 
 ### `users/{生徒ID}/readState/main`(廃止。2026-12-02)
 

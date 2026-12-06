@@ -69,7 +69,7 @@
 
 詳細と数字は `docs/read-write-budget.md`、項目の約束は `docs/firestore-schema.md`。
 
-- 授業の投稿は、送る役の GAS が `courses/{授業ID}/posts` に1回だけ書く。アプリはこれを読む(`USE_COURSE_POSTS` が true)。生徒ごとの `users/{ID}/announcements` は書かない(今は読まない)。
+- 授業の投稿は、送る役の GAS が `courses/{授業ID}/posts` に1回だけ書く。アプリはこれを読む(`USE_COURSE_POSTS` が true)。個人宛て(`assigneeMode` が `INDIVIDUAL_STUDENTS`)の投稿は授業の投稿に書かず、対象の生徒の `users/{ID}/announcements` にだけ書く。アプリは両方を合わせて読む。送り先は `classroomUsers` の対応表(Classroom ユーザーID → 生徒ID)で決める。
 - Realtime Database(場所は `src/config.js` の `databaseURL`):
   - `courseSeq/{授業ID}`: 授業の最後の時刻。アプリは自分の授業だけ見て、変わったときだけ Firestore の購読を始める。
   - `unread/{生徒ID}/{投稿の鍵}`: 未読の印(再通知の材料)。既読にすると消す。
