@@ -564,8 +564,8 @@ function flushPendingShared_(studentId) {
     let selfSend = false;
     try {
       const c = readClaim_(p.postKey);
-      // 送る役が保存できずに止まった投稿は、見回りの生徒が保存を引き継ぐ(印が無く、送信の印も無いときだけ)
-      if (c && !c.savedAtMs && !c.sentAtMs && now - c.claimedAtMs > SHARE_CLAIM_STALE_MS) takeOverSave_(p, studentId);
+      // 送る役が保存できなかった投稿は、通知を送れたあとでも、見回りの生徒が保存を引き継ぐ(保存の印が無いときだけ)
+      if (c && !c.savedAtMs && now - c.claimedAtMs > SHARE_CLAIM_STALE_MS) takeOverSave_(p, studentId);
       if (!c) selfSend = true;
       else if (c.sentAtMs) selfSend = c.notified.indexOf(studentId) < 0; // 自分に届いていれば、何もしない
       else if (now - c.claimedAtMs > SHARE_CLAIM_STALE_MS || now - p.since > SHARE_PENDING_MAX_MS) selfSend = true;
