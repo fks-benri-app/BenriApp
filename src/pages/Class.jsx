@@ -24,7 +24,7 @@ import { peekBootOpen, takeBootOpen } from '../lib/announce/bootOpen';
 import { courseTheme } from '../lib/ui/courseTheme';
 import { usePageMemory, useScrollMemory } from '../lib/ui/pageMemory';
 import { usePins } from '../lib/announce/pins';
-import { useReminders } from '../lib/announce/reminders';
+import { useReminders, showReminderNotice } from '../lib/announce/reminders';
 import AnnouncementMenu from './class/AnnouncementMenu';
 import { ReminderDialog, DueReminderDialog } from './class/ReminderDialog';
 
@@ -215,6 +215,16 @@ export default function Class() {
   const menuAnn = menuId ? items.find((a) => a.id === menuId) || null : null;
   const remindAnn = remindId ? items.find((a) => a.id === remindId) || null : null;
   const dueAnns = items.filter((a) => dueIds.includes(a.id));
+
+  // 時刻になったお知らせを、端末の通知としても出す(1件につき1回)
+  const noticedRef = useRef(new Set());
+  useEffect(() => {
+    dueAnns.forEach((a) => {
+      if (noticedRef.current.has(a.id)) return;
+      noticedRef.current.add(a.id);
+      showReminderNotice(a);
+    });
+  }, [dueAnns]);
   // ピン留めは、絞り込み・検索をしていない「すべて」の一覧のときだけ、一番上に出す
   const plainView = activeFilter === 'all' && !courseValue && !kind && !query.trim();
   const pinnedShown = plainView ? filteredAnnouncements.filter((a) => pinSet.has(a.id)) : [];
