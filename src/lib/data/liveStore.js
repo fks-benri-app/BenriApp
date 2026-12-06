@@ -2,6 +2,7 @@
 // ・画面を離れても購読は止めない。次に開いたとき、覚えてある直近の値をすぐ出す(読み直さない)。
 // ・変わったところだけ、Firestore が届けてくる(差分)。
 // ・失敗したら間隔をあけて数回だけやり直す。何度やっても駄目なら止める(読み取りの繰り返しを防ぐ)。
+// ・画面が裏に回って1分たったら、購読を止める。戻ったら、覚えてある値を出したまま、購読を再開する(裏で開いたままのタブが、読み取りを続けないように)。
 import { subscribe, userDoc } from './firestoreLazy';
 import { storage } from './storage';
 
@@ -9,6 +10,8 @@ import { storage } from './storage';
 const STORE_PREFIX = 'live:';
 
 const MAX_ATTEMPTS = 5;
+const PAUSE_AFTER_HIDDEN_MS = 60 * 1000;
+let paused = false; // 裏に回って、購読を止めている間は true
 const entries = new Map(); // key → { makeRef, opts, hasValue, snap, value, listeners: Set, stop, timer, attempt }
 const memory = new Map(); // key → 画面用に加工した直近の値(購読がまだ値を受け取る前でも、すぐ出せる)
 
@@ -70,6 +73,35 @@ function connect(entry, key) {
   );
 }
 
+function pauseAll() {
+  paused = true;
+  entries.forEach((entry) => {
+    if (entry.stop) { entry.stop(); entry.stop = null; }
+    clearTimeout(entry.timer);
+    entry.timer = null;
+    entry.paused = true;
+  });
+}
+
+function resumeAll() {
+  paused = false;
+  entries.forEach((entry, key) => {
+    if (!entry.paused) return;
+    entry.paused = false;
+    entry.attempt = 0;
+    connect(entry, key);
+  });
+}
+
+if (typeof document !== 'undefined') {
+  let pauseTimer = null;
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(pauseTimer);
+    if (document.hidden) pauseTimer = setTimeout(pauseAll, PAUSE_AFTER_HIDDEN_MS);
+    else resumeAll();
+  });
+}
+
 // key の購読に、listener({ onSnap, onValue, onError }) を登録する。戻り値は、この listener だけを外す関数。
 // 直近の値が覚えてあれば、登録した時点で渡す。
 // opts(最初に購読を作る呼び出しの分だけ使われる):
@@ -80,7 +112,8 @@ export function watchLive(key, makeRef, listener, opts = {}) {
   if (!entry) {
     entry = { makeRef, opts, hasValue: false, snap: null, value: null, listeners: new Set(), stop: null, timer: null, attempt: 0 };
     entries.set(key, entry);
-    connect(entry, key);
+    if (paused) entry.paused = true; // 止めている間に作られた購読は、戻ってから始める
+    else connect(entry, key);
   }
   entry.listeners.add(listener);
   if (entry.hasValue) {
