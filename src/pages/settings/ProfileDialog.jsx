@@ -63,14 +63,10 @@ export default function ProfileDialog({ studentId, profile, avatar, onAvatarChan
     onAvatarChange('');
   }
 
-  // 群ごとに選べる数(pick)を超えるときは、同じ群のいちばん古い選択を外す
-  function toggleSubject(name, group) {
-    setDraftSubjects((prev) => {
-      if (prev.includes(name)) return prev.filter((x) => x !== name);
-      const inGroup = prev.filter((x) => group.subjects.includes(x));
-      const others = prev.filter((x) => !group.subjects.includes(x));
-      return [...others, ...inGroup.slice(Math.max(0, inGroup.length - group.pick + 1)), name];
-    });
+  // 群ごとに選べる数(pick)に達していたら、ほかは選べない(外してから選び直す)
+  const fullIn = (g) => draftSubjects.filter((x) => g.subjects.includes(x)).length >= g.pick;
+  function toggleSubject(name, g) {
+    setDraftSubjects((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : g.subjects.filter((x) => prev.includes(x)).length < g.pick ? [...prev, name] : prev));
   }
 
   async function save() {
@@ -164,11 +160,11 @@ export default function ProfileDialog({ studentId, profile, avatar, onAvatarChan
             <div style={{ fontSize: '0.857em', color: 'var(--text-muted)', marginBottom: '0.5em' }}>{t('profile.subject')}</div>
             {Object.entries(electiveGroupsOf(gradeOf(studentId))).map(([group, g]) => (
               <div key={group} style={{ marginBottom: '0.8em' }}>
-                <div style={{ fontSize: '0.786em', color: 'var(--text-muted)', marginBottom: '0.4em' }}>{group}</div>
+                <div style={{ fontSize: '0.786em', color: 'var(--text-muted)', marginBottom: '0.4em' }}>{group}・{t('profile.pickHint').replace('{n}', g.pick)}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
                   {g.subjects.map((name) => (
-                    <label key={name} style={{ display: 'flex', alignItems: 'center', gap: '0.6em', color: 'var(--text-strong)', cursor: 'pointer' }}>
-                      <Checkbox checked={draftSubjects.includes(name)} onCheckedChange={() => toggleSubject(name, g)} aria-label={name} />
+                    <label key={name} style={{ display: 'flex', alignItems: 'center', gap: '0.6em', color: 'var(--text-strong)', cursor: 'pointer', opacity: !draftSubjects.includes(name) && fullIn(g) ? 0.45 : 1 }}>
+                      <Checkbox checked={draftSubjects.includes(name)} disabled={!draftSubjects.includes(name) && fullIn(g)} onCheckedChange={() => toggleSubject(name, g)} aria-label={name} />
                       {name}
                     </label>
                   ))}
