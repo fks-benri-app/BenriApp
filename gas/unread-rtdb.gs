@@ -49,8 +49,8 @@ const RTDB_TOKEN_CACHE_ = 'RTDB_TOKEN2';
 // Realtime Database へ要求する。401(Unauthorized)のときは、キャッシュのトークンを捨てて、取り直し、1回だけ再試行する。
 // 一時的に拒否されても、投稿の保存と通知が止まらないようにするため。
 // method は 'get' | 'put' | 'patch'。payload が無いときは本文を付けない。
-function rtdbRequest_(method, path, payload) {
-  const url = RTDB_URL_ + '/' + path + '.json';
+function rtdbRequest_(method, path, payload, query) {
+  const url = RTDB_URL_ + '/' + path + '.json' + (query ? '?' + query : '');
   let res = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt === 1) CacheService.getScriptCache().remove(RTDB_TOKEN_CACHE_); // 2回目は、新しいトークンで送る
@@ -73,8 +73,8 @@ function rtdbPatch_(path, value) {
 }
 
 // Realtime Database の値を読む(無ければ null)
-function rtdbGet_(path) {
-  const res = rtdbRequest_('get', path);
+function rtdbGet_(path, query) {
+  const res = rtdbRequest_('get', path, undefined, query);
   if (res.getResponseCode() !== 200) throw new Error('Realtime Database の読み取りに失敗(' + path + '): ' + res.getContentText()); // どの場所で失敗したかをログに残す
   return JSON.parse(res.getContentText());
 }

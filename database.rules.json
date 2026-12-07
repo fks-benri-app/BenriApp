@@ -28,10 +28,13 @@
       ".read": false,
       ".write": false
     },
-    "reminders": {
-      "$studentId": {
-        ".read": "auth != null && auth.uid == $studentId",
-        ".write": "auth != null && auth.uid == $studentId"
+    "dueReminders": {
+      ".indexOn": [
+        "at"
+      ],
+      "$key": {
+        ".read": "auth != null && data.child('sid').val() == auth.uid",
+        ".write": "auth != null && (newData.child('sid').val() == auth.uid || data.child('sid').val() == auth.uid)"
       }
     }
   }
