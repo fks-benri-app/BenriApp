@@ -44,6 +44,10 @@ export const setRead = (studentId, postKey, receivedAtMs) => rtdb('PUT', 'state/
 // 通知の設定の写し(prefs/{生徒ID})。GAS が読む
 export const setPrefsMirror = (studentId, prefs) => rtdb('PUT', 'prefs/' + studentId, { body: prefs });
 
+// リマインドの時刻を、サーバーにも残す。時刻になったら GAS が端末へ通知を送る(アプリを閉じていても届く)
+export const setReminderRemote = (studentId, id, at) => rtdb('PUT', 'reminders/' + studentId + '/' + readKeyOf(id), { body: { at, id } });
+export const clearReminderRemote = (studentId, id) => rtdb('DELETE', 'reminders/' + studentId + '/' + readKeyOf(id));
+
 // 既読の印のうち、since(投稿の時刻)以降のものを取る(キーは readKeyOf の形)
 export const fetchReadState = async (studentId, sinceMs) => (
   (await rtdb('GET', 'state/' + studentId, { query: 'orderBy=' + encodeURIComponent('"$value"') + '&startAt=' + sinceMs })) || {}

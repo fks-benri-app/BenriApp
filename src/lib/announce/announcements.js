@@ -75,6 +75,24 @@ const reviveItems = (raw) => (Array.isArray(raw)
   : []);
 const itemsToStored = (items) => items.slice(0, CACHE_SAVE_MAX).map(({ body, rawBody, ...rest }) => rest);
 
+// 既読を書けなかったもの(通知から起動した直後など)を、端末に覚えておく
+const PENDING_READ_KEY = 'pendingReadIds';
+function addPendingRead(ids) {
+  try {
+    const cur = JSON.parse(storage.get(PENDING_READ_KEY) || '[]');
+    storage.set(PENDING_READ_KEY, JSON.stringify([...new Set([...cur, ...ids])].slice(-200)));
+  } catch { /* 覚えられなくても続ける */ }
+}
+function takePendingRead() {
+  try {
+    const cur = JSON.parse(storage.get(PENDING_READ_KEY) || '[]');
+    storage.set(PENDING_READ_KEY, '[]');
+    return Array.isArray(cur) ? cur : [];
+  } catch {
+    return [];
+  }
+}
+
 function loadReadIds() {
   try {
     return new Set(JSON.parse(storage.get(READ_KEY) || '[]'));
@@ -287,21 +305,32 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   // 画面に出している一覧を、既読の書き込みから引けるように覚える
   const itemsRef = useRef([]);
 
-  // 既読は端末にも、Firestore にも書く(サーバーが未読の再通知を判断するため)
+  // 既読は端末にも、サーバーにも書く(サーバーが未読の再通知を判断するため)。
+  // 生徒の情報や一覧がまだ無いとき(通知から起動した直後など)は、覚えておいて、読めたときに書く
   const syncRead = useCallback((ids) => {
-    if (!studentId || !ids.length) return;
+    if (!ids.length) return;
+    if (!studentId) { addPendingRead(ids); return; }
     const warn = (e) => console.warn('既読を保存できませんでした', e && e.code);
     if (!USE_COURSE_POSTS) {
       ids.forEach((id) => markAnnouncementReadRemote(studentId, id).catch(warn));
       return;
     }
+    const waiting = [];
     ids.forEach((id) => {
       const item = itemsRef.current.find((a) => a.id === id);
-      if (!item) return;
+      if (!item) { waiting.push(id); return; } // 一覧にまだ無い(読み込み中)。読めたときに書く
       setRead(studentId, item.postKey, item.receivedAtMs).catch(warn); // 既読の印(RTDB)
       clearUnread(studentId, item.postKey).catch(warn); // 未読の再通知の印を消す
     });
+    if (waiting.length) addPendingRead(waiting);
   }, [studentId]);
+
+  // 生徒の情報や一覧が揃ったら、待たせていた既読を書く
+  useEffect(() => {
+    if (!studentId) return;
+    const pending = takePendingRead();
+    if (pending.length) syncRead(pending);
+  }, [studentId, state.items, syncRead]);
 
   const markRead = useCallback((id) => {
     setReadIds((prev) => {

@@ -1,7 +1,7 @@
 // お知らせのリマインド(時刻)を、生徒ごとに端末へ残して読み書きするフック。と、時刻の候補を作る関数。
 import { useCallback, useEffect, useState } from 'react';
 import { peekLive, rememberValue } from '../data/liveStore';
-import { t } from '../ui/text';
+import { clearReminderRemote, setReminderRemote } from '../data/seq';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -24,31 +24,21 @@ export function useReminders(studentId) {
   const [map, setMap] = useState(() => readMap(studentId));
   useEffect(() => { setMap(readMap(studentId)); }, [studentId]);
 
-  const setReminder = useCallback((id, ms) => {
+  // opts.localOnly: この端末の表示だけを消す(時刻になった分は、サーバーが通知を送って消すため)
+  const setReminder = useCallback((id, ms, opts = {}) => {
     setMap((prev) => {
       const next = { ...prev };
       if (ms) next[id] = ms; else delete next[id];
       if (studentId) rememberValue(keyOf(studentId), next);
       return next;
     });
+    if (studentId && !opts.localOnly) {
+      const p = ms ? setReminderRemote(studentId, id, ms) : clearReminderRemote(studentId, id);
+      p.catch((e) => console.warn('リマインドをサーバーに保存できませんでした', e && e.message));
+    }
   }, [studentId]);
 
   return { reminders: map, setReminder };
-}
-
-// リマインドの時刻になったお知らせを、端末の通知として出す(許可されているときだけ。開いている間に動く)
-export function showReminderNotice(ann) {
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const title = t('class.reminder.dueTitle');
-  const body = ann.subject || '';
-  const url = `${location.origin}${BASE}?open=${encodeURIComponent(ann.id)}`;
-  navigator.serviceWorker
-    .getRegistration(`${BASE}fcm/`)
-    .then((reg) => {
-      if (reg) return reg.showNotification(title, { body, tag: 'remind:' + ann.id, data: { url } });
-      return new Notification(title, { body });
-    })
-    .catch(() => {});
 }
 
 // ダイアログの候補。いまから1時間後・明日の朝8時・明日の夕方18時(ms)
