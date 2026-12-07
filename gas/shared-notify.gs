@@ -12,7 +12,7 @@
 //     ・自分が入っていない / 2分たっても終わらない / 失敗した → 自分で送る(通知を取りこぼさない)
 //  メンバーは、その授業の投稿を自分のメールで見つけた人(courses/{授業ID}/members/{ID})。
 //
-// 注意: 先生が一部の生徒だけに出した投稿も、その授業の全員に届く(「授業の全員に同期する」を選んだため)。
+// 個人宛て(assigneeMode が INDIVIDUAL_STUDENTS)の投稿は、授業の投稿には書かず、対象の生徒の users/{ID}/announcements にだけ書き、通知も対象だけに送る(sendToTargets_)。
 // Firestore の TTL ポリシーで、コレクション posts のフィールド expireAt を設定すると、古い記録が自動で消える。
 // ==================================================
 const SHARE_CLAIM_STALE_MS = 2 * 60 * 1000;     // 送る役が、この時間たっても終わらなければ、自分で送る
@@ -331,6 +331,7 @@ function markClaimSent_(postKey, notifiedIds) {
 
 // 複数の生徒の users/{ID}/announcements/{docId} にまとめて保存(saveAnnouncement_ と同じ項目)。
 // 書けた生徒の ID だけを返す。opts(移行用): read=既読で書く、reminded=リマインド済みで書く、createOnly=既にあれば書かない。
+// opts.personal: 個人宛ての投稿として書く(audienceMode の印を付ける。アプリは、この印のある文書だけを個人宛てとして読む)。
 const RTDB_URL_ = 'https://fks-benri-application-default-rtdb.asia-southeast1.firebasedatabase.app';
 
 function saveAnnouncementsFor_(ids, docId, rec, opts) {
@@ -355,6 +356,7 @@ function saveAnnouncementsFor_(ids, docId, rec, opts) {
       postTitle: str(rec.postTitle),
       deleted: { booleanValue: !!rec.deleted },
       ...due,
+      ...(opts.personal ? { audienceMode: str('INDIVIDUAL_STUDENTS') } : {}),
       read: { booleanValue: !!opts.read },
     },
   });
@@ -421,6 +423,15 @@ function notifyShared_(studentId, item) {
   // 授業単位の投稿は、送る役を取った1人だけが書く(全員が書くと、1件で人数ぶんの書き込みになるため)。
   const claim = claimPost_(ref.postKey, studentId);
   if (claim === 'error') return false;
+  if (claim === 'won' && isPersonalPost_(item.rec)) {
+    // 個人宛ては、授業の投稿に書かず、対象の生徒だけに書いて送る
+    try {
+      return sendToTargets_(studentId, item, ref);
+    } catch (e) {
+      console.error('個人宛ての送信に失敗: ' + e);
+      return false; // 自分には、これまでどおり送る(ほかの対象は、自分の見回りで受け取る)
+    }
+  }
   if (claim === 'won' && USE_COURSE_STORE) {
     try {
       saveCoursePost_(ref.courseId, ref.postId, item.rec, Date.now(), false);
@@ -438,6 +449,87 @@ function notifyShared_(studentId, item) {
   // ここで読むと、授業の全員が投稿ごとに何度も読むことになるため。
   // 送る役が止まっていた場合も、見回りで自分に送る。
   addPendingShared_(item, ref.postKey);
+  return true;
+}
+
+// 個人宛ての投稿かどうか(先生が一部の生徒だけに出した投稿)
+function isPersonalPost_(rec) {
+  return !!(rec && rec.audience && rec.audience.mode === 'INDIVIDUAL_STUDENTS');
+}
+
+// 自分の Classroom ユーザーIDと生徒IDの対応を、classroomUsers に登録する(初回だけ)。
+// 個人宛ての投稿の送り先(Classroom ユーザーID)を、生徒IDに直すために使う。
+function registerClassroomUser_(studentId) {
+  const props = PropertiesService.getUserProperties();
+  if (props.getProperty('classroomUserSaved') === '1') return;
+  const me = Classroom.UserProfiles.get('me');
+  if (!me || !me.id) throw new Error('Classroom ユーザーIDが取れませんでした');
+  const res = fsRequest_(fsDocUrl_('/classroomUsers/' + encodeURIComponent(me.id)), 'patch', {
+    fields: { studentId: { stringValue: studentId } },
+  });
+  if (res.getResponseCode() >= 300) throw new Error('対応表の保存に失敗: ' + res.getContentText());
+  props.setProperty('classroomUserSaved', '1');
+}
+
+// Classroom ユーザーID → 生徒ID。対応表(classroomUsers)に無ければ null。結果は30分覚える
+function studentIdForClassroomUser_(classroomUserId) {
+  const cacheKey = 'classroomUser:' + classroomUserId;
+  try {
+    const hit = CacheService.getScriptCache().get(cacheKey);
+    if (hit) return hit === '-' ? null : hit;
+  } catch (e) { /* 覚えが壊れていれば、読み直す */ }
+  let sid = null;
+  const res = fsRequest_(fsDocUrl_('/classroomUsers/' + encodeURIComponent(classroomUserId)), 'get');
+  if (res.getResponseCode() === 200) {
+    const f = JSON.parse(res.getContentText()).fields || {};
+    sid = (f.studentId && f.studentId.stringValue) || null;
+  } else if (res.getResponseCode() !== 404) {
+    console.error('対応表の読み取りに失敗: ' + res.getResponseCode() + ' ' + res.getContentText());
+    return null; // 読めなかったときは覚えない(次に読み直す)
+  }
+  try { CacheService.getScriptCache().put(cacheKey, sid || '-', MEMBERS_CACHE_SEC); } catch (e) { /* 覚えられなくても続ける */ }
+  return sid;
+}
+
+// 個人宛ての投稿の送り先(生徒ID)。対応表で引けた生徒だけを返す(引けない生徒には書かない・送らない)
+function resolveTargetStudents_(rec) {
+  const classroomIds = (rec.audience && rec.audience.studentIds) || [];
+  const out = [];
+  classroomIds.forEach(function (cid) {
+    const sid = studentIdForClassroomUser_(cid);
+    if (sid) {
+      if (out.indexOf(sid) < 0) out.push(sid);
+    } else {
+      console.error('対応表に無い Classroom ユーザーID(この生徒には届きません): ' + cid);
+    }
+  });
+  return out;
+}
+
+// 個人宛ての投稿を、対象の生徒だけに書いて送る(授業の投稿・授業の全員には出さない)
+function sendToTargets_(studentId, item, ref) {
+  let targets = resolveTargetStudents_(item.rec);
+  if (targets.length === 0) targets = [studentId]; // 対応表で引けなかったときの保険。メールが届いた本人は対象の1人
+  const saved = saveAnnouncementsFor_(targets, ref.postKey, item.rec, { personal: true });
+  if (saved.length === 0) throw new Error('個人宛てのお知らせを保存できませんでした');
+  markSaved_(ref.postKey); // 保存できたという印(見回りの生徒が、保存を引き継がないように)
+
+  // 通知は、授業をオフにしていない対象だけに送る
+  const others = targets.filter(function (m) { return m !== studentId; });
+  const prefsById = getNotifyPrefsMany_(others);
+  const recipients = [studentId].concat(others.filter(function (id) {
+    return notifyAllowed_(prefsById[id] || NOTIFY_PREFS_DEFAULT, ref.courseId);
+  }));
+
+  const msg = buildMessage_(item);
+  const sent = sendPushToStudents_(recipients, msg.heading, msg.body, msg.url, msg.data);
+  if (!sent.ok) return false; // 送れなかった。自分には、これまでどおり送る(記録は未送信のまま → 対象のほかの人は後で自分で送る)
+
+  try {
+    markClaimSent_(ref.postKey, recipients);
+  } catch (e) {
+    console.error(e); // 送信は済んでいる。記録できなかっただけなので、true を返す
+  }
   return true;
 }
 
@@ -505,8 +597,15 @@ function takeOverSave_(p, studentId) {
     const ref = parsePostLink_(info.link);
     if (!ref || ref.postKey !== p.postKey) throw new Error('リンクが投稿の鍵と一致しません');
     const rec = Object.assign({}, info, { teacher: info.teacher || parseSenderName_(msg.getFrom()), receivedAt: msg.getDate() });
-    saveCoursePost_(ref.courseId, ref.postId, rec, Date.now(), false);
-    rtdbPut_(['courseSeq/' + encodeURIComponent(ref.courseId)], Date.now());
+    if (isPersonalPost_(rec)) {
+      // 個人宛ては授業の投稿に書かず、対象の生徒だけに書く
+      let targets = resolveTargetStudents_(rec);
+      if (targets.length === 0) targets = [studentId];
+      if (saveAnnouncementsFor_(targets, ref.postKey, rec, { personal: true }).length === 0) throw new Error('個人宛てのお知らせを保存できませんでした');
+    } else {
+      saveCoursePost_(ref.courseId, ref.postId, rec, Date.now(), false);
+      rtdbPut_(['courseSeq/' + encodeURIComponent(ref.courseId)], Date.now());
+    }
     markSaved_(p.postKey);
     console.log('保存を引き継ぎました: ' + p.postKey);
   } catch (e) {

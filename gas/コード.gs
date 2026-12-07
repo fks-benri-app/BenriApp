@@ -142,6 +142,7 @@ function importRecentPosts_(studentId, props) {
       const info = parseClassroomEmail_(message);
       const ref = parsePostLink_(info.link);
       if (!ref || info.deleted) return;
+      if (isPersonalPost_(info)) return; // 個人宛ては授業の投稿に保存しない(対象の生徒だけに書く。notifyShared_ が行う)
       const key = ref.postKey.replace(/[.$#\[\]\/]/g, '_'); // RTDB のキーに使えない文字を避ける
       if (saved[key]) return;
       try {
@@ -192,6 +193,8 @@ function checkNewAssignments() {
   // 在籍の授業を、メンバーとして記録する(失敗しても、メールの見回りは続ける)
   try { syncCourses_(studentId); } catch (e) { console.error('授業の同期に失敗: ' + e); }
   try { retryClaims_(studentId); } catch (e) { console.error('権限の再試行に失敗: ' + e); }
+  // 自分の Classroom ユーザーIDと生徒IDの対応を登録する(個人宛ての投稿の送り先を決めるため)
+  try { registerClassroomUser_(studentId); } catch (e) { console.error('Classroom ユーザーIDの登録に失敗: ' + e); }
   try { importRecentPosts_(studentId, props); } catch (e) { console.error('さかのぼりの保存に失敗: ' + e); }
   // 他の人が送信中だった投稿を、もう一度確認する(送られていなければ、自分で送る)
   try { flushPendingShared_(studentId); } catch (e) { console.error(e); }
@@ -329,16 +332,17 @@ function parseClassroomEmail_(message) {
   const teacherMatch = message.getPlainBody().match(/】\s*(.+?)\s*さん/);
   const teacher = teacherMatch ? teacherMatch[1].trim() : '';
   const post = fetchPost_(link);
-  return { 
+  return {
     category, courseName, title, description: truncatedDescription,
     body: description.slice(0, 3000), dueDate, link,
-    attachments: post.attachments, rawBody: post.rawBody, postTitle: post.postTitle, deleted: post.deleted 
+    attachments: post.attachments, rawBody: post.rawBody, postTitle: post.postTitle, deleted: post.deleted,
+    audience: post.audience
   };
 }
 
 // ClassroomのAPIから投稿詳細を取得
 function fetchPost_(link) {
-  const empty = { attachments: [], rawBody: '', postTitle: '', deleted: false };
+  const empty = { attachments: [], rawBody: '', postTitle: '', deleted: false, audience: null };
   try {
     const m = String(link || '').match(/\/c\/([^/?#]+)\/(a|p|m)\/([^/?#]+)/);
     if (!m) return empty;
@@ -348,7 +352,13 @@ function fetchPost_(link) {
     if (m[2] === 'a') { post = Classroom.Courses.CourseWork.get(courseId, postId); text = post.description; title = post.title; }
     else if (m[2] === 'p') { post = Classroom.Courses.Announcements.get(courseId, postId); text = post.text; }
     else { post = Classroom.Courses.CourseWorkMaterials.get(courseId, postId); text = post.description; title = post.title; }
-    
+
+    // 送り先の判別(全員宛てか、一部の生徒だけか)。個人宛ては individualStudentsOptions に Classroom ユーザーIDが入る
+    const audience = {
+      mode: post.assigneeMode || 'ALL_STUDENTS',
+      studentIds: (post.individualStudentsOptions && post.individualStudentsOptions.studentIds) || [],
+    };
+
     const attachments = (post.materials || []).map(function (x) {
       if (x.driveFile) { const f = x.driveFile.driveFile || {}; return { type: 'drive', title: f.title, url: f.alternateLink, thumb: f.thumbnailUrl || '', fileId: f.id || '' }; }
       if (x.link) return { type: 'link', title: x.link.title || x.link.url, url: x.link.url, thumb: x.link.thumbnailUrl || '' };
@@ -356,7 +366,7 @@ function fetchPost_(link) {
       if (x.form) return { type: 'form', title: x.form.title, url: x.form.formUrl, thumb: x.form.thumbnailUrl || '' };
       return null;
     }).filter(function (a) { return a && a.url; });
-    return { attachments: attachments, rawBody: String(text || ''), postTitle: String(title || ''), deleted: false };
+    return { attachments: attachments, rawBody: String(text || ''), postTitle: String(title || ''), deleted: false, audience: audience };
   } catch (e) {
     const gone = /not found|404/i.test(String(e.message));
     console.warn('投稿取得失敗(' + (gone ? '削除済み' : 'その他') + '): ' + e.message + ' / link=' + link);
