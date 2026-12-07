@@ -8,17 +8,29 @@ import { firebaseConfig } from '../../config';
 // 「%2E」にすると、RTDB が「.」に戻してしまい、書けない恐れがあるため、安全な文字だけにする
 export const readKeyOf = (postKey) => encodeURIComponent(postKey).replace(/[.%]/g, (c) => (c === '.' ? ',' : '~'));
 
+// 中途半端な回線で応答が無いとき、上限を過ぎたら諦める(呼び出し側は例外を受けて、端末の保存で表示を続ける)
+const RTDB_TIMEOUT_MS = 8000;
+
 // ログイン中の本人のトークンで、RTDB を1回だけ呼ぶ。body が無ければ読む。失敗したら例外
 async function rtdb(method, path, { body, query = '' } = {}) {
   const user = auth.currentUser;
   if (!user) throw new Error('未ログイン');
+  if (!navigator.onLine) throw new Error('オフライン');
   const token = await user.getIdToken();
   const qs = [query, 'auth=' + encodeURIComponent(token)].filter(Boolean).join('&');
-  const res = await fetch(firebaseConfig.databaseURL + '/' + path + '.json?' + qs, {
-    method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), RTDB_TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(firebaseConfig.databaseURL + '/' + path + '.json?' + qs, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) throw new Error('RTDB ' + res.status);
   return res.status === 204 ? null : res.json();
 }

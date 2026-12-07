@@ -1,12 +1,13 @@
 // GAS を JSONP(script タグ)で呼ぶ。CORS を避けるため。資料の取得と、在籍の授業の記録で使う。
 import { CONFIG, isGasConfigured } from '../../config';
 
-const TIMEOUT_MS = 60000;
+const TIMEOUT_MS = 30000; // 中途半端な回線で1分も待たないための上限(GAS の起動が遅いときは、この範囲で収まる)
 let seq = 0;
 
 export function gasJsonp(params) {
   return new Promise((resolve, reject) => {
     if (!isGasConfigured()) { reject(new Error('GAS が未設定です')); return; }
+    if (!navigator.onLine) { reject(new Error('オフラインです')); return; }
     const cb = `benriGas${Date.now().toString(36)}${seq++}`;
     const script = document.createElement('script');
     const timer = setTimeout(() => { cleanup(); reject(new Error('取得がタイムアウトしました')); }, TIMEOUT_MS);
