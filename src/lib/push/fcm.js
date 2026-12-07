@@ -6,6 +6,18 @@ import { app } from '../data/firebase';
 import { CONFIG } from '../../config';
 import { saveFcmTokenRemote, deleteFcmTokenRemote } from '../data/firestoreLazy';
 import { isPushOffByUser, setPushOffByUser } from './pushOffFlag';
+import { storage } from '../data/storage';
+
+// 登録トークンの保存は、トークンが変わったとき、または前回から1日たったときだけ(起動のたびに書かない)
+const TOKEN_SAVE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+export function tokenNeedsSave(saved, token, now = Date.now()) {
+  if (!saved || !saved.token || !saved.at) return true;
+  return saved.token !== token || now - saved.at >= TOKEN_SAVE_INTERVAL_MS;
+}
+const savedKey = (studentId) => 'fcmTokenSaved:' + studentId;
+function readSaved(studentId) {
+  try { return JSON.parse(storage.get(savedKey(studentId)) || 'null'); } catch { return null; }
+}
 
 const BASE = import.meta.env.BASE_URL; // 例: /BenriApp/
 
@@ -77,7 +89,9 @@ export async function refreshFcmTokenIfGranted(studentId) {
   const messaging = getMessaging(app);
   const token = await getToken(messaging, { vapidKey: CONFIG.FCM_VAPID_KEY, serviceWorkerRegistration: registration });
   if (!token) return false;
+  if (!tokenNeedsSave(readSaved(studentId), token)) return true; // 同じトークンを、最近保存したばかり
   await registerFcmToken(studentId, token);
+  storage.set(savedKey(studentId), JSON.stringify({ token, at: Date.now() })); // 保存できたときだけ覚える
   return true;
 }
 
