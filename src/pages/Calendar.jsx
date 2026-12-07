@@ -13,7 +13,7 @@ import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import { THEMES } from '../lib/ui/themes';
-import { fetchTimetableSheets, fetchTimetableBlock, blockFromTable, initBaseBlock } from '../lib/timetable/timetableSheet';
+import { fetchTimetableSheets, blockFromTable, initBaseBlock } from '../lib/timetable/timetableSheet';
 import { annualNoteOf, resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
@@ -238,17 +238,7 @@ export default function Calendar() {
     if (!key) return undefined;
     let alive = true;
     const cached = peekLive(sheetCacheKey(key));
-    if (cached) { setSheet(cached); setSheetLoad('ready'); }
-    // 決定版だけを先に取って、表を早く更新する(残りのタブは、そのあとで読む)
-    fetchTimetableBlock(key).then((block) => {
-      if (!alive || !hasBlock(block)) return;
-      setSheet((s) => {
-        if (!s || JSON.stringify(s.base) === JSON.stringify(block)) return s;
-        const n = { ...s, base: block };
-        rememberValue(sheetCacheKey(key), n);
-        return n;
-      });
-    }).catch(() => {});
+    if (cached) { setSheet(cached); setSheetLoad('ready'); } else setSheetLoad('loading');
     fetchTimetableSheets(key)
       .then(([base, annual, special, tpl, temp, proposal]) => {
         if (!alive) return;
@@ -267,9 +257,17 @@ export default function Calendar() {
       .catch(() => { if (alive && !cached) setSheetLoad('failed'); });
     return () => { alive = false; };
   }, [key, tick]);
+  const [slow, setSlow] = useState(false); // 読み込みが5秒を超えたら、待ってよいことを伝える
+  useEffect(() => {
+    setSlow(false);
+    if (sheetLoad !== 'loading') return undefined;
+    const id = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(id);
+  }, [sheetLoad]);
 
   const [table, setTable] = useState(() => (key ? loadTimetable(key) : null)); // 最初から読み、入口の画面が一瞬出ないように
   const [busy, setBusy] = useState(false);
+  const [voting, setVoting] = useState(false); // 投票を送っている間は、選択肢を押せないようにする
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // { day, period, value }
@@ -410,6 +408,7 @@ export default function Calendar() {
         <TitleHeader title={t('calendar.title')} />
         <main style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{t('calendar.reading')}</p>
+          {slow && <p style={{ color: 'var(--text-muted)', fontSize: '0.786em', margin: 0 }}>{t('calendar.readingSlow')}</p>}
         </main>
         <BottomNav active="calendar" onSelect={onSelectTab} />
       </div>
@@ -422,6 +421,10 @@ export default function Calendar() {
         <TitleHeader title={t('calendar.title')} />
         <main style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.857em', padding: '1.143em', boxSizing: 'border-box' }}>
           {sheetLoad === 'ready' && <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center' }}>{t('calendar.noTableYet')}</p>}
+          {sheetLoad === 'failed' && <>
+            <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center' }}>{t('calendar.loadFailed')}</p>
+            <button type="button" style={buttonStyle} onClick={() => setTick((n) => n + 1)}>{t('calendar.retry')}</button>
+          </>}
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => uploadRef.current?.click()}>{t('calendar.upload')}</button>
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => { setError(''); commit(emptyTable()); }}>{t('calendar.manual')}</button>
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => cameraRef.current?.click()}>{t('calendar.camera')}</button>
@@ -467,7 +470,7 @@ export default function Calendar() {
   // 送った後の表示は、待たずに先に変える。返った件数と確定で、臨時版の表の写しだけを直す(全体の読み直しはしない)
   const putTemp = (temp) => { const next = { ...sheet, temp }; rememberValue(sheetCacheKey(key), next); setSheet(next); };
   async function choose(r) {
-    setChoiceOpen(false);
+    setVoting(true);
     try {
       addMine(key, r[0], r[2]);
       const res = await voteTimetable({ date: r[0], key, candidate: JSON.parse(r[2]) });
@@ -478,6 +481,9 @@ export default function Calendar() {
       }));
     } catch (e) {
       setError(e.message);
+    } finally {
+      setVoting(false);
+      setChoiceOpen(false);
     }
   }
 
@@ -722,11 +728,12 @@ export default function Calendar() {
           actions={<DialogButton onClick={() => setChoiceOpen(false)}>{t('calendar.choiceClose')}</DialogButton>}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
             {dayCands.map((r) => (
-              <button key={r[2]} type="button" onClick={() => choose(r)} style={{ textAlign: 'left', padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', outline: '1px var(--line) solid', outlineOffset: '-1px', color: 'var(--text-strong)', fontFamily: 'inherit', cursor: 'pointer' }}>
+              <button key={r[2]} type="button" disabled={voting} onClick={() => choose(r)} style={{ textAlign: 'left', padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', outline: '1px var(--line) solid', outlineOffset: '-1px', color: 'var(--text-strong)', fontFamily: 'inherit', cursor: 'pointer' }}>
                 {changeLinesOf(r).map((l) => <div key={l} style={{ fontWeight: 600, fontSize: '0.9em' }}>{l}</div>)}
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.choiceCount').replace('{n}', r[3] || 0)}</div>
               </button>
             ))}
+            {voting && <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{t('calendar.sending')}</p>}
           </div>
         </ModalDialog>
       )}
