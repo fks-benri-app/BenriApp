@@ -62,7 +62,29 @@ function writerCall_(op, args) {
   const url = props.getProperty('WRITER_URL');
   const secret = props.getProperty('WRITER_SECRET');
   if (!url || !secret) throw new Error('書き込みの設定がありません(WRITER_URL / WRITER_SECRET)');
-  const res = JSON.parse(UrlFetchApp.fetch(url, { method: 'post', contentType: 'text/plain', payload: JSON.stringify({ secret, op, args }), muteHttpExceptions: true }).getContentText());
-  if (res.error) throw new Error(res.error);
+  // 書き込みの後は、読み取りの覚えを全部無効にする(書けたかどうかに関わらず、版番号を進める)
+  const isRead = op === 'read' || op === 'readMany';
+  try {
+    const res = JSON.parse(UrlFetchApp.fetch(url, { method: 'post', contentType: 'text/plain', payload: JSON.stringify({ secret, op, args }), muteHttpExceptions: true }).getContentText());
+    if (res.error) throw new Error(res.error);
+    return res;
+  } finally {
+    if (!isRead) CacheService.getScriptCache().put(TT_VER_, String(Date.now()), TT_CACHE_SEC);
+  }
+}
+
+// 時間割の読み取りを、書き込みの版番号で覚える(書き込みで版が変わると、古い覚えは使われない)
+const TT_VER_ = 'tt:ver';
+const TT_CACHE_SEC = 300; // 覚える時間(秒)。書き込みでは、この前でも無効になる
+function cachedRead_(op, args) {
+  const cache = CacheService.getScriptCache();
+  const ver = cache.get(TT_VER_) || '0';
+  const id = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, op + JSON.stringify(args)));
+  const key = 'tt:' + ver + ':' + id; // 鍵は250字まで
+  const hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  const res = writerCall_(op, args);
+  const text = JSON.stringify(res);
+  if (text.length < 95000) cache.put(key, text, TT_CACHE_SEC); // 1つの値は100KBまで
   return res;
 }
