@@ -26,9 +26,9 @@ export function courseLettersFor(id) {
   return grade ? (timetableLayout.grades[String(grade)]?.letters || []) : []; // 講座の記号は時間割の並びから読む
 }
 
-// 学年の選択教科の群(例: { 社会: [...], 理科: [...] })。選択教科が無い学年は空
+// 学年の選択教科の群(例: { 社会教科: { pick: 1, subjects: [...] } })。選択教科が無い学年は空
 export const electiveGroupsOf = (grade) => (grade ? (OPTIONS.electiveSubjectsByGrade[String(grade)] || {}) : {});
-export const electiveSubjectsOf = (grade) => Object.values(electiveGroupsOf(grade)).flat();
+export const electiveSubjectsOf = (grade) => Object.values(electiveGroupsOf(grade)).flatMap((g) => g.subjects);
 
 const EMPTY = { courseLetter: '', electiveSubjects: [] };
 const profileKey = (id) => 'profile:' + id;
