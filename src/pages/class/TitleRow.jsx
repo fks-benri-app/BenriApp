@@ -133,12 +133,12 @@ export default function TitleRow({ searchOpen, searchInputRef, query, setQuery, 
                 border: 'none',
                 background: 'transparent',
                 fontSize: 'inherit',
-                color: 'var(--text-body)',
+                color: 'var(--text-strong)',
                 cursor: 'pointer',
                 touchAction: 'manipulation'
               }}
             >
-              <Icon name="search" size="100%" />
+              <Icon name="search" size="100%" strokeWidth={2.4} />
             </button>
           </div>
         </>
