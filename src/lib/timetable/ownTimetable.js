@@ -1,6 +1,6 @@
 // 授業表(曜日×時限→授業名)の鍵・保存・OCR結果の変換。試作では端末にだけ保存する(GAS・スプレッドシートは次の段階)。
 import { storage } from '../data/storage';
-import { gradeOf, electiveSubjectsOf } from '../profile/profile';
+import { gradeOf, electiveSubjectsOf, electiveGroupsOf } from '../profile/profile';
 import subjects from '../../data/timetableSubjects.json';
 import settingsOptions from '../../data/settingsOptions.json';
 
@@ -35,6 +35,13 @@ export function saveTimetable(key, table) {
 export function subjectsFor(key) {
   const grade = key.split('-')[0];
   return [...new Set([...(subjects[grade] || []), ...electiveSubjectsOf(grade)])];
+}
+
+// 決定版の表で、教科群の名前(例: 社会教科)の枠を、生徒が選んだ教科名に置き換える。選んでいなければ群の名前のまま
+export function resolveElectiveBlock(block, grade, chosen = []) {
+  if (!Array.isArray(block)) return block;
+  const names = Object.fromEntries(Object.entries(electiveGroupsOf(grade)).map(([group, g]) => [group, g.subjects.find((s) => chosen.includes(s)) || group]));
+  return block.map((row) => row.map((c) => (typeof c === 'string' && names[c] !== undefined ? names[c] : c)));
 }
 
 // 全学年の選択教科(表の枠に選択教科の印を付けるため)

@@ -4,10 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import BottomNav from '../components/BottomNav';
 import { TitleHeader } from '../components/ClassBackdrop';
 import { useIdentity } from '../auth/identity';
-import { useProfile } from '../lib/profile/profile';
+import { useProfile, gradeOf } from '../lib/profile/profile';
 import { recognizeWithPaddle } from '../lib/timetable/paddleOcr';
 import { buildGridByLabels } from '../lib/timetable/timetableGrid';
-import { WEEKDAYS, PERIODS, timetableKeyOf, loadTimetable, saveTimetable, clearTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue } from '../lib/timetable/ownTimetable';
+import { WEEKDAYS, PERIODS, timetableKeyOf, loadTimetable, saveTimetable, clearTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock } from '../lib/timetable/ownTimetable';
 import { t } from '../lib/ui/text';
 import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
@@ -441,14 +441,14 @@ export default function Calendar() {
   const note = sheetLoad === 'ready' && sheet ? annualNoteOf(sheet.annual, dayDate) : ''; // 年間予定表の予定(B列)
   const temp = sheet?.temp || [];
   const mine = (key && peekLive(mineKey(key))) || [];
-  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine] }) : null;
+  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: resolveElectiveBlock(sheet.base, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine] }) : null;
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
   // この日の案。確定したものが無く、案が2つ以上あるときだけ「更新しますか？」を出す
   const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r));
   // 臨時版の案の中身を「今の授業 → 変更後」で並べる
   const curNameAt = (md, period) => {
     if (!sheet?.base) return '';
-    const items = resolveDay({ date: dateFromMd(md), key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [] });
+    const items = resolveDay({ date: dateFromMd(md), key, base: resolveElectiveBlock(sheet.base, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [] });
     return items.find((x) => x.period === period)?.name || '';
   };
   const changeLinesOf = (r) => {
@@ -540,7 +540,7 @@ export default function Calendar() {
     if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
     setEditMenu(false);
     const temporary = temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] }));
-    const days = WEEKDAYS.map((w) => resolveDay({ date: dateOf(w), key, base: sheet.base, annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary }));
+    const days = WEEKDAYS.map((w) => resolveDay({ date: dateOf(w), key, base: resolveElectiveBlock(sheet.base, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary }));
     const names = PERIODS.map((p) => WEEKDAYS.map((_, di) => days[di].find((x) => x.period === p)?.name || ''));
     setSwap({ names, orig: names, pairs: [], drag: null });
   };
