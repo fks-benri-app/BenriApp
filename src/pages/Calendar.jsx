@@ -707,6 +707,7 @@ export default function Calendar() {
               const w = day;
               const item = items?.find((x) => x.period === p);
               const { name, room } = items ? { name: item?.name || '', room: '' } : cellValue(table?.[w]?.[p]);
+              if (items && !name) return null; // 授業がない限は、限の表示も枠も出さない(年間予定表で消した限を含む)
               const theme = item?.color ? THEMES[item.color] : name ? courseThemeOrNull(name) : null; // 授業ごとの色(courseThemes.json、年間予定表の色)
               const isEditing = editing && editing.day === w && editing.period === p;
               const base = theme ? { ...cellStyle, background: shaded(theme.gradient), color: theme.textColor } : name ? cellStyle : emptyCellStyle;
