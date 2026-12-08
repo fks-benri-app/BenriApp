@@ -640,10 +640,10 @@ export default function Calendar() {
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
             <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
-              <Icon name="refresh" size="1.95em" strokeWidth={1.74} />
+              <Icon name="refresh" size={fontPx * 1.95} strokeWidth={1.74} />
             </button>
             <button type="button" aria-label={t('calendar.edit')} onClick={openEdit} style={HEADER_BUTTON}>
-              <Icon name="edit" size="1.95em" strokeWidth={1.74} />
+              <Icon name="edit" size={fontPx * 1.95} strokeWidth={1.74} />
             </button>
             <span style={HEADER_BUTTON}>
               <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
@@ -691,7 +691,7 @@ export default function Calendar() {
         )}
 
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
           <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => (
               <button key={w} type="button" role="tab" aria-selected={w === day} onClick={() => setDay(w)} style={w === day ? dayTabSelectedStyle : w === COLUMNS[todayIdx] ? dayTabTodayStyle : dayTabStyle}>
