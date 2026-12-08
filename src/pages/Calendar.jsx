@@ -637,6 +637,14 @@ export default function Calendar() {
     <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
       <TitleHeader
         title={t('calendar.title')}
+        below={(
+          // 表示の切り替え(今は授業表だけ。年間行事表と月のカレンダーは準備中)
+          <select aria-label={t('calendar.viewLabel')} defaultValue="timetable" style={selectStyle}>
+            <option value="year" disabled>{t('calendar.viewYear')}</option>
+            <option value="month" disabled>{t('calendar.viewMonth')}</option>
+            <option value="timetable">{t('calendar.viewTimetable')}</option>
+          </select>
+        )}
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
             <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
@@ -666,15 +674,6 @@ export default function Calendar() {
           gap: '0.857em',
         }}
       >
-        {/* 表示の切り替え(今は授業表だけ。年間行事表と月のカレンダーは準備中) */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', flexShrink: 0 }}>
-          <select aria-label={t('calendar.viewLabel')} defaultValue="timetable" style={selectStyle}>
-            <option value="year" disabled>{t('calendar.viewYear')}</option>
-            <option value="month" disabled>{t('calendar.viewMonth')}</option>
-            <option value="timetable">{t('calendar.viewTimetable')}</option>
-          </select>
-        </div>
-
         {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0 }}>{error}</p>}
 
         {proposalPending && (
