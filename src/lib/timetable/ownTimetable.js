@@ -2,7 +2,12 @@
 import { storage } from '../data/storage';
 import { gradeOf, electiveSubjectsOf, electiveGroupsOf } from '../profile/profile';
 import subjects from '../../data/timetableSubjects.json';
+import shortNames from '../../data/subjectShort.json';
+
 import settingsOptions from '../../data/settingsOptions.json';
+
+// 授業名の省略形(無ければ、そのままの名前)
+export const shortSubject = (name) => shortNames[name] || name;
 
 export const WEEKDAYS = ['月', '火', '水', '木', '金'];
 export const PERIODS = [1, 2, 3, 4, 5, 6, 7];
