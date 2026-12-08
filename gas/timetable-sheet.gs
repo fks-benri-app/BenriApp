@@ -14,7 +14,7 @@ function timetableResponse_(p) {
 function readTimetableSheet_(tab, range) {
   if (TIMETABLE_TABS_.indexOf(tab) < 0) throw new Error('タブの名前が違います');
   if (range && !/^[A-Z]{1,2}\d{1,4}:[A-Z]{1,2}\d{1,4}$/.test(range)) throw new Error('範囲の形式が違います');
-  return cachedRead_('read', { tab, range }).values; // シートは書き込み用の GAS(ボットの持ち物)が読む
+  return writerCall_('read', { tab, range }).values; // シートは書き込み用の GAS(ボットの持ち物)が読む
 }
 
 // 複数のタブ・範囲を、1回で読んで返す(reads は [{tab, range}] の JSON 文字列)
@@ -27,7 +27,7 @@ function timetableManyResponse_(p) {
       if (TIMETABLE_TABS_.indexOf(r.tab) < 0) throw new Error('タブの名前が違います');
       if (r.range && !/^[A-Z]{1,2}\d{1,4}:[A-Z]{1,2}\d{1,4}$/.test(r.range)) throw new Error('範囲の形式が違います');
     });
-    res = cachedRead_('readMany', { reads }).values;
+    res = writerCall_('readMany', { reads }).values;
   } catch (e) {
     res = { error: String(e.message || e) };
   }
