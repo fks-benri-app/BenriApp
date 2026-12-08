@@ -454,7 +454,7 @@ function notifyFresh_(studentId, fresh) {
       try {
         // タイトルは授業名だけにする(授業名が無いときは形式名)
         const heading = info.courseName || info.category;
-        const body = info.title; // 本文は投稿タイトルだけ(期限・本文は通知に入れない)
+        const body = info.postTitle || info.title; // 本文は投稿タイトルだけ(Classroom の全文を優先。メールの1行は途中で切れることがある)
         const url = APP_URL + '?open=' + encodeURIComponent(docId);
         const data = {
           docId: docId,
@@ -489,7 +489,7 @@ function notifyFresh_(studentId, fresh) {
     if (c && courses.indexOf(c) < 0) courses.push(c);
   });
   const heading = courses.length ? courses.join('・') : '新着のお知らせ';
-  const titles = fallback.map(function (x) { return x.info.title; }).join(' / ');
+  const titles = fallback.map(function (x) { return x.info.postTitle || x.info.title; }).join(' / ');
   const body = fallback.length + '件の新着: ' + titles;
   sendPushToStudent_(studentId, heading, body, APP_URL); // 送り方は push.gs に任せる
 }
