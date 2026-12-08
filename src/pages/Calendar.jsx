@@ -1,5 +1,5 @@
 // カレンダー画面(試作): 自分の学年・講座(組)の授業表を表示する。まだ無いときは、画像・手入力・撮影から作る。
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BottomNav from '../components/BottomNav';
 import { TitleHeader } from '../components/ClassBackdrop';
@@ -7,7 +7,7 @@ import { useIdentity } from '../auth/identity';
 import { useProfile, gradeOf } from '../lib/profile/profile';
 import { recognizeWithPaddle } from '../lib/timetable/paddleOcr';
 import { buildGridByLabels } from '../lib/timetable/timetableGrid';
-import { WEEKDAYS, PERIODS, timetableKeyOf, loadTimetable, saveTimetable, clearTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock } from '../lib/timetable/ownTimetable';
+import { WEEKDAYS, PERIODS, timetableKeyOf, loadTimetable, saveTimetable, clearTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock, shortSubject } from '../lib/timetable/ownTimetable';
 import { t } from '../lib/ui/text';
 import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
@@ -389,6 +389,36 @@ export default function Calendar() {
   // 授業交換の状態。Hook は、早期の return より前に置く(描画のたびに数が変わるとエラーになるため)
   const [swap, setSwap] = useState(null); // { names: 7行×5列, orig, pairs: [[a, b]], drag: 持ち上げている授業 }
   const pressRef = useRef(null);
+  const gridRef = useRef(null); // 授業交換の表(動きを付けるため)
+  const swapPrev = useRef({ names: null, rects: {} }); // 直前の並びと枠の位置(授業が動いたとき、元の枠から滑らせる)
+  const swapStyle = (name) => {
+    const th = name ? courseThemeOrNull(name) : null;
+    if (th) return { background: shaded(th.gradient), color: th.textColor };
+    return { background: name ? 'var(--surface-2, var(--surface))' : 'transparent', color: 'var(--text-strong)' };
+  };
+  // 授業が動いたら、元の枠の位置から新しい枠へ滑らせ、一瞬だけ縁を光らせる
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || !swap) { swapPrev.current = { names: null, rects: {} }; return; }
+    const prev = swapPrev.current;
+    const cells = [...grid.querySelectorAll('[data-cell]')];
+    if (prev.names && prev.names !== swap.names) {
+      const idsOf = (name) => Object.keys(prev.rects).filter((id) => { const [p, di] = id.split('-').map(Number); return prev.names[p - 1][di] === name; });
+      cells.forEach((el) => {
+        const [p, di] = el.dataset.cell.split('-').map(Number);
+        const name = swap.names[p - 1][di];
+        if (!name || prev.names[p - 1][di] === name) return;
+        const from = idsOf(name).map((id) => { const [q, dj] = id.split('-').map(Number); return swap.names[q - 1][dj] !== name ? prev.rects[id] : null; }).find(Boolean);
+        if (!from) return;
+        const to = el.getBoundingClientRect();
+        el.animate([
+          { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)`, boxShadow: '0 0 0 3px var(--accent)' },
+          { transform: 'none', boxShadow: '0 0 0 0 transparent' },
+        ], { duration: 380, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+      });
+    }
+    swapPrev.current = { names: swap.names, rects: Object.fromEntries(cells.map((el) => [el.dataset.cell, el.getBoundingClientRect()])) };
+  });
   if (!key) {
     return (
       <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
@@ -782,7 +812,7 @@ export default function Calendar() {
       )}
 
       {swap && (
-        <ModalDialog zIndex={70} onClose={() => setSwap(null)} title={t('calendar.editSwap')}
+        <ModalDialog zIndex={70} maxWidth="30em" onClose={() => setSwap(null)} title={t('calendar.editSwap')}
           actions={(
             <>
               <DialogButton onClick={() => setSwap({ ...swap, names: swap.orig.map((r) => [...r]), pairs: [], drag: null })}>{t('calendar.swapReset')}</DialogButton>
@@ -790,9 +820,9 @@ export default function Calendar() {
             </>
           )}>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: '0 0 0.8em' }}>{t('calendar.swapHint')}</p>
-          <div style={{ display: 'grid', gridTemplateColumns: '2em repeat(5, 1fr)', gap: '0.3em', userSelect: 'none' }}>
+          <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: '2em repeat(5, 1fr)', gap: '0.3em', userSelect: 'none' }}>
             <div />
-            {WEEKDAYS.map((w) => <div key={w} style={{ textAlign: 'center', fontWeight: 600 }}>{w}</div>)}
+            {WEEKDAYS.map((w) => <div key={w} style={{ textAlign: 'center', fontWeight: 600, lineHeight: 1.2 }}><div>{mdOfDate(dateOf(w))}</div><div style={{ fontSize: '0.8em', color: 'var(--text-muted)' }}>{w}</div></div>)}
             {PERIODS.map((p) => (
               <React.Fragment key={p}>
                 <div style={{ color: 'var(--text-muted)', alignSelf: 'center' }}>{p}</div>
@@ -800,8 +830,8 @@ export default function Calendar() {
                   const from = swap.drag?.from;
                   return (
                     <div key={w} data-cell={`${p}-${di}`} onPointerDown={(e) => pressStart(e, p, di)} onPointerMove={pressMove} onPointerUp={pressEnd} onPointerCancel={pressEnd}
-                      style={{ minHeight: '3.4em', borderRadius: '0.5em', background: swap.names[p - 1][di] ? 'var(--surface-2, var(--surface))' : 'transparent', outline: '1px var(--line) solid', outlineOffset: '-1px', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, color: 'var(--text-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
-                      {swap.names[p - 1][di]}
+                      style={{ minHeight: 'clamp(2.6em, 7vh, 3.4em)', borderRadius: '0.5em', ...swapStyle(swap.names[p - 1][di]), transition: 'background 0.2s', outline: '1px var(--line) solid', outlineOffset: '-1px', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
+                      {shortSubject(swap.names[p - 1][di])}
                     </div>
                   );
                 })}
@@ -809,7 +839,7 @@ export default function Calendar() {
             ))}
           </div>
           {swap.drag && (
-            <div style={{ position: 'fixed', left: swap.drag.x, top: swap.drag.y, transform: 'translate(-50%, -50%)', pointerEvents: 'none', padding: '0.4em 0.8em', borderRadius: '0.5em', background: ACCENT, color: 'var(--on-accent)', fontWeight: 600, zIndex: 90 }}>{swap.drag.name}</div>
+            <div style={{ position: 'fixed', left: swap.drag.x, top: swap.drag.y, transform: 'translate(-50%, -50%)', pointerEvents: 'none', padding: '0.4em 0.8em', borderRadius: '0.5em', ...swapStyle(swap.drag.name), fontWeight: 600, zIndex: 90, boxShadow: '0 6px 18px rgba(0, 0, 0, 0.25)' }}>{shortSubject(swap.drag.name)}</div>
           )}
         </ModalDialog>
       )}
