@@ -47,19 +47,18 @@ export function resolveDay({ date, key, base, annual, special, templates, tempor
 
   // 年間予定表: 時程のテンプレート(F列)と、変更内容(G列のJSON)。JSONは対象の学年だけに当てる
   const an = findRow(annual, md);
+  const flagged = !!an && String(an[GRADE_FLAG_COL[grade]]).toLowerCase() === 'true';
   let tName = wd === '木' ? '木曜日' : '通常';
-  if (an && an[5]) {
-    const flagged = String(an[GRADE_FLAG_COL[grade]]).toLowerCase() === 'true';
-    tName = an[5] === '考査' ? (flagged ? '考査_考査' : '考査_授業') : an[5];
-    if (flagged && an[6]) {
-      JSON.parse(an[6]).periods.forEach((c) => { cards[c.period] = { name: c.title, color: c.color }; });
-    }
+  if (an && an[5]) tName = an[5] === '考査' ? (flagged ? '考査_考査' : '考査_授業') : an[5];
+  if (flagged && an?.[6]) {
+    // タイトルが空の枠は、その限を出さない(時程テンプレートに時刻があっても)
+    JSON.parse(an[6]).periods.forEach((c) => { cards[c.period] = c.title === '' ? { name: '', color: null, hidden: true } : { name: c.title, color: c.color }; });
   }
 
   const times = templates[tName] || {};
   const out = [];
   for (let p = 1; p <= 7; p++) {
-    if (!times[p] && !cards[p].name) continue; // 7限がない表で、授業もない行は出さない
+    if (cards[p].hidden || (!times[p] && !cards[p].name)) continue; // 消した限や、7限がない表で授業もない行は出さない
     out.push({ period: p, name: cards[p].name, start: times[p]?.start || '', end: times[p]?.end || '', color: cards[p].color });
   }
   return out;
