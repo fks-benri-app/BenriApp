@@ -482,18 +482,15 @@ function notifyFresh_(studentId, fresh) {
 
   if (fallback.length === 0) return;
 
-  // タイトルは授業名(重複を除き、3つまで。残りは「ほか」)。本文は件数と投稿のタイトル
+  // タイトルは授業名(重複を除いて全部)。本文は件数と、投稿のタイトルを全部(省略しない)
   const courses = [];
   fallback.forEach(function (x) {
     const c = x.info.courseName;
     if (c && courses.indexOf(c) < 0) courses.push(c);
   });
-  const heading = courses.length
-    ? courses.slice(0, 3).join('・') + (courses.length > 3 ? ' ほか' + (courses.length - 3) + '授業' : '')
-    : '新着のお知らせ';
-  const titles = fallback.slice(0, 3).map(function (x) { return x.info.title; }).join(' / ');
-  const more = fallback.length > 3 ? ' ほか' + (fallback.length - 3) + '件' : '';
-  const body = fallback.length + '件の新着: ' + titles + more;
+  const heading = courses.length ? courses.join('・') : '新着のお知らせ';
+  const titles = fallback.map(function (x) { return x.info.title; }).join(' / ');
+  const body = fallback.length + '件の新着: ' + titles;
   sendPushToStudent_(studentId, heading, body, APP_URL); // 送り方は push.gs に任せる
 }
 
