@@ -30,6 +30,13 @@ const rangeOf = (p) => {
 };
 // 表示している曜日の、今週の日付(月〜金)
 const dateOf = (wd) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + WEEKDAYS.indexOf(wd)); return d; };
+// 曜日の見出し: 上に小さく曜日、下に日付
+const DayHead = ({ w }) => (
+  <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 }}>
+    <span style={{ fontSize: '0.7em', opacity: 0.8 }}>{w}</span>
+    <span>{dateOf(w).getDate()}</span>
+  </span>
+);
 const sheetCacheKey = (k) => 'timetableSheet:' + k;
 // 自分が出した・投票した臨時版の案。確定を待たず、本人の表示にはすぐ入れる(決定版は書き換えない)
 const mineKey = (k) => 'timetableMine:' + k;
@@ -684,18 +691,19 @@ export default function Calendar() {
         )}
 
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
-        <div style={{ flexShrink: 0, background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
           <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => (
               <button key={w} type="button" role="tab" aria-selected={w === day} onClick={() => setDay(w)} style={w === day ? dayTabSelectedStyle : w === COLUMNS[todayIdx] ? dayTabTodayStyle : dayTabStyle}>
-                {w}
+                <DayHead w={w} />
               </button>
             ))}
           </div>
 
-          <div style={{ position: 'relative', borderTop: '1.5px solid var(--text-faint)', paddingTop: `${SP.sm}px` }}>
-          <div aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(2.6em + ${SP.sm}px)`, width: 1.5, background: 'var(--text-faint)' }} />
+          <div aria-hidden style={{ height: 1, flexShrink: 0, background: 'var(--text-faint)' }} />
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingTop: `${SP.sm}px` }}>
           <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '2.6em 1fr', columnGap: `${SP.sm * 2}px`, rowGap: `${SP.sm}px` }}>
+          <div aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(2.6em + ${SP.sm}px)`, width: 1, background: 'var(--text-faint)' }} />
             {PERIODS.map((p) => {
               const w = day;
               const item = items?.find((x) => x.period === p);
@@ -822,7 +830,7 @@ export default function Calendar() {
           <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: '0 0 0.8em' }}>{t('calendar.swapHint')}</p>
           <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: '2em repeat(5, 1fr)', gap: '0.3em', userSelect: 'none' }}>
             <div />
-            {WEEKDAYS.map((w) => <div key={w} style={{ textAlign: 'center', fontWeight: 600, lineHeight: 1.2 }}><div>{mdOfDate(dateOf(w))}</div><div style={{ fontSize: '0.8em', color: 'var(--text-muted)' }}>{w}</div></div>)}
+            {WEEKDAYS.map((w) => <div key={w} style={{ textAlign: 'center', fontWeight: 600 }}><DayHead w={w} /></div>)}
             {PERIODS.map((p) => (
               <React.Fragment key={p}>
                 <div style={{ color: 'var(--text-muted)', alignSelf: 'center' }}>{p}</div>
