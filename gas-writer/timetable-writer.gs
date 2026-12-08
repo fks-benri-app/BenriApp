@@ -9,24 +9,60 @@ const READ_TABS_ = ['決定版', '提案版', '臨時版', '特曜日日程', '�
 function doPost(e) {
   let res;
   let lock = null;
+  let isWrite = false;
   try {
     const body = JSON.parse(e.postData.contents);
     const expected = PropertiesService.getScriptProperties().getProperty('WRITER_SECRET');
     if (!expected || body.secret !== expected) throw new Error('許可されていません');
     const op = OPS_[body.op];
     if (!op) throw new Error('操作が違います');
-    // 書き込みだけ直列化する。同時投票で追記・集計・書き戻しが競合しないため
-    if (body.op !== 'read' && body.op !== 'readMany') {
+    if (body.op === 'read' || body.op === 'readMany') {
+      res = cachedRead_(body.op, body.args, op);
+    } else {
+      // 書き込みだけ直列化する。同時投票で追記・集計・書き戻しが競合しないため
+      isWrite = true;
       lock = LockService.getScriptLock();
       lock.waitLock(10000);
+      res = op(body.args);
     }
-    res = op(body.args);
   } catch (err) {
     res = { error: String(err.message || err) };
   } finally {
     if (lock) lock.releaseLock();
+    if (isWrite) bumpVer_(); // 書けたかどうかに関わらず、読み取りの覚えを無効にする
   }
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// 読み取りの覚え(5分)。版番号を進めると、古い覚えは使われない。版は、この GAS の書き込みと、シートの直接の編集(onSheetChange_)で進む
+const VER_KEY_ = 'tt:ver';
+const READ_CACHE_SEC_ = 300;
+
+function bumpVer_() {
+  CacheService.getScriptCache().put(VER_KEY_, String(Date.now()), READ_CACHE_SEC_);
+}
+
+function cachedRead_(op, args, fn) {
+  const cache = CacheService.getScriptCache();
+  const ver = cache.get(VER_KEY_) || '0';
+  const id = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, op + JSON.stringify(args)));
+  const key = 'tt:' + ver + ':' + id; // 鍵は250字まで
+  const hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  const res = fn(args);
+  const text = JSON.stringify(res);
+  if (text.length < 95000) cache.put(key, text, READ_CACHE_SEC_); // 1つの値は100KBまで
+  return res;
+}
+
+// シートが編集されたら(トリガー)版を進める。ボットのアカウントで、installSheetChangeTrigger を1回実行して付ける
+function onSheetChange_() {
+  bumpVer_();
+}
+
+function installSheetChangeTrigger() {
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'onSheetChange_').forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('onSheetChange_').forSpreadsheet(ssOf_()).onChange().create();
 }
 
 // 範囲(例 I1:O8)と、表(8行×7列)の形を確かめる。書き込み先を広げないため
