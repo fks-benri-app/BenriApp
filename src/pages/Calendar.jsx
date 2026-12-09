@@ -533,7 +533,8 @@ export default function Calendar() {
   }
 
   const tableEmpty = Boolean(table) && WEEKDAYS.every((w) => Object.values(table[w] || {}).every((c) => !cellValue(c).name));
-  if (tableEmpty || (!table && (sheetLoad !== 'ready' || !hasBlock(sheet?.base)))) {
+  // 表が空: この端末の表が空、または決定版が空(読めたのに枠が無い)なら、入口の画面に戻す
+  if (tableEmpty || (sheetLoad === 'ready' ? !hasBlock(sheet?.base) : !table)) {
     return (
       <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
         <TitleHeader title={t('calendar.title')} />
