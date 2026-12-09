@@ -195,7 +195,23 @@ const dayTabStyle = {
   fontWeight: 600,
   cursor: 'pointer',
 };
-const NOTE_STYLE = { marginTop: `${SP.md}px`, padding: `${SP.base * 1.2}px ${SP.base * 1.3}px ${SP.base * 1.2}px calc(${SP.base * 1.3}px + 16px)`, position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: 'none', color: 'var(--text-strong)', fontWeight: 600, lineHeight: 1.6 }; // 年間予定表の予定のカード(白い面に細い枠。左の色棒はカードの中。影はつけない)
+// 年間予定表の予定(B列)を、予定ごとの { title, detail } に分ける。改行で区切られた予定を分け、
+// 時刻の範囲(08:50 - 09:20 など)があれば、時刻とその後ろの場所などを詳細行へ回す。
+const NOTE_TIME_RE = /(\d{1,2})[:：](\d{2})\s*[-〜~–―]\s*(\d{1,2})[:：](\d{2})/;
+const noteEventsOf = (note) => String(note).split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map((line) => {
+  const m = line.match(NOTE_TIME_RE);
+  if (!m) return { title: line, detail: '' };
+  const title = line.slice(0, m.index).replace(/[：:・/、,，\s]+$/, '');
+  if (!title) return { title: line, detail: '' };
+  const rest = line.slice(m.index + m[0].length).replace(/^[\s/・、,，:：-]+/, '');
+  const range = `${m[1].padStart(2, '0')}:${m[2]} - ${m[3].padStart(2, '0')}:${m[4]}`;
+  return { title, detail: rest ? `${range} / ${rest}` : range };
+});
+const NOTE_HEADING_STYLE = { margin: `0 0 ${SP.md}px`, fontSize: '1.05em', fontWeight: 700, color: 'var(--text-strong)' }; // 「10月24日(木)の予定」の見出し
+const NOTE_CARD_STYLE = { position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface)', boxShadow: 'var(--shadow-card)', padding: `${SP.base * 0.85}px ${SP.base * 1.1}px ${SP.base * 0.85}px calc(${SP.base * 1.1}px + 9px)` }; // 予定ごとのカード(白い面に薄い影。左端にオレンジの色棒)
+const NOTE_BAR_STYLE = { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5, background: '#FF7A1A' }; // カード左端の色棒
+const NOTE_TITLE_STYLE = { color: 'var(--text-strong)', fontWeight: 700, lineHeight: 1.5 }; // 予定の名前
+const NOTE_DETAIL_STYLE = { color: 'var(--text-muted)', fontSize: '0.88em', lineHeight: 1.5, marginTop: '0.2em' }; // 時刻・場所の行
 const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: 'var(--on-accent)' };
 const dayTabTodayStyle = { ...dayTabStyle, background: 'var(--line)', color: 'var(--text-strong)' }; // 今日の曜日(選ばれていないとき灰色)
 
@@ -901,11 +917,18 @@ export default function Calendar() {
           </div>
         </div>
         {note && (
-          <div style={NOTE_STYLE}>
-            <div aria-hidden style={{ position: 'absolute', left: 8, top: 10, bottom: 10, width: 4, borderRadius: 999, background: 'var(--accent, #1E6FD9)' }} />
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.8em', fontWeight: 500, marginBottom: '0.3em' }}>{t('calendar.annualTitle')}</div>
-            {note}
-          </div>
+          <section aria-label={t('calendar.annualTitle')} style={{ marginTop: SP.xl }}>
+            <h2 style={NOTE_HEADING_STYLE}>{t('calendar.dayPlanTitle', { m: dayDate.getMonth() + 1, d: dayDate.getDate(), w: COLUMNS[(dayDate.getDay() + 6) % 7] })}</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: SP.md }}>
+              {noteEventsOf(note).map((ev, i) => (
+                <div key={i} style={NOTE_CARD_STYLE}>
+                  <div aria-hidden style={NOTE_BAR_STYLE} />
+                  <div style={NOTE_TITLE_STYLE}>{ev.title}</div>
+                  {ev.detail && <div style={NOTE_DETAIL_STYLE}>{ev.detail}</div>}
+                </div>
+              ))}
+            </div>
+          </section>
         )}
       </main>
 
