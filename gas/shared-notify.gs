@@ -420,6 +420,18 @@ function notifyShared_(studentId, item) {
   const ref = parsePostLink_(item.info.link);
   if (!ref || item.docId !== ref.postKey || !item.rec) return false;
 
+  // 個人宛ての投稿は、対象の生徒だけが扱う。対象でない生徒の端末では、何もしない(通知も、あとの見回りの自分宛ての通知もしない)
+  if (isPersonalPost_(item.rec)) {
+    let mine = false;
+    try {
+      mine = resolveTargetStudents_(item.rec).indexOf(studentId) >= 0;
+    } catch (e) {
+      console.error('個人宛ての対象の確認に失敗(この端末では送らない): ' + e);
+      return true;
+    }
+    if (!mine) return true;
+  }
+
   // 授業単位の投稿は、送る役を取った1人だけが書く(全員が書くと、1件で人数ぶんの書き込みになるため)。
   const claim = claimPost_(ref.postKey, studentId);
   if (claim === 'error') return false;
