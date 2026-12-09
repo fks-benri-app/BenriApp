@@ -240,6 +240,8 @@ export default function Calendar() {
   const [proposalCount, setProposalCount] = useState(0);
   const [editDraft, setEditDraft] = useState(null); // 修正の下書き(決定版の表のコピー)。null なら閉じている
   const [editCol, setEditCol] = useState(1); // 編集中の曜日の列
+  const [manual, setManual] = useState(null); // 手入力の下書き(曜日→限→{name})。null なら閉じている
+  const [manualDay, setManualDay] = useState(WEEKDAYS[0]);
   const [editMenu, setEditMenu] = useState(false); // 鉛筆を押したときの「編集しますか？」
   useEffect(() => {
     if (!key) return undefined;
@@ -438,6 +440,52 @@ export default function Calendar() {
     );
   }
 
+  // 手入力: 曜日ごとに1〜7限の教科を選ぶ。× で閉じると、入口の画面に戻る
+  if (!table && manual) {
+    const dayRows = manual[manualDay] || {};
+    const saveManual = () => {
+      if (!WEEKDAYS.some((w) => PERIODS.some((p) => cellValue(manual[w]?.[p]).name))) { setError(t('calendar.manualEmpty')); return; }
+      setManual(null);
+      commit(manual);
+    };
+    return (
+      <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
+        <TitleHeader
+          title={t('calendar.manual')}
+          right={(
+            <button type="button" aria-label={t('calendar.closeLabel')} onClick={() => { setManual(null); setError(''); }} style={HEADER_BUTTON}>
+              <Icon name="closeSmall" size={fontPx * 1.95} strokeWidth={1.74} />
+            </button>
+          )}
+        />
+        <main style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0.857em 1.143em 1.143em', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '0.857em' }}>
+          <div role="tablist" style={{ display: 'flex', gap: '0.5em' }}>
+            {WEEKDAYS.map((w) => (
+              <button key={w} type="button" role="tab" aria-selected={w === manualDay} onClick={() => setManualDay(w)} style={{ flex: 1, padding: '0.5em 0', border: 'none', borderRadius: '999px', background: w === manualDay ? ACCENT : 'var(--surface-2, var(--surface))', color: w === manualDay ? 'var(--on-accent)' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{w}</button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
+            {PERIODS.map((p) => (
+              <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
+                <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{t('calendar.period', { n: p })}</span>
+                <select
+                  value={cellValue(dayRows[p]).name}
+                  onChange={(e) => setManual({ ...manual, [manualDay]: { ...dayRows, [p]: { name: e.target.value, room: '', elective: false } } })}
+                  style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}
+                >
+                  <option value="">{t('calendar.none')}</option>
+                  {subjectsFor(key).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+          {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{error}</p>}
+          <button type="button" style={buttonStyle} onClick={saveManual}>{t('calendar.manualSave')}</button>
+        </main>
+      </div>
+    );
+  }
+
   // 授業表がまだ無いとき: 3つの入口だけを出す
   if (!table && sheetLoad === 'loading') {
     return (
@@ -457,13 +505,13 @@ export default function Calendar() {
       <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
         <TitleHeader title={t('calendar.title')} />
         <main style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.857em', padding: '1.143em', boxSizing: 'border-box' }}>
-          {sheetLoad === 'ready' && <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center' }}>{t('calendar.noTableYet')}</p>}
+          {sheetLoad === 'ready' && <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center', whiteSpace: 'pre-line' }}>{t('calendar.noTableYet')}</p>}
           {sheetLoad === 'failed' && <>
             <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center' }}>{t('calendar.loadFailed')}</p>
             <button type="button" style={buttonStyle} onClick={() => setTick((n) => n + 1)}>{t('calendar.retry')}</button>
           </>}
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => uploadRef.current?.click()}>{t('calendar.upload')}</button>
-          <button type="button" style={buttonStyle} disabled={busy} onClick={() => { setError(''); commit(emptyTable()); }}>{t('calendar.manual')}</button>
+          <button type="button" style={buttonStyle} disabled={busy} onClick={() => { setError(''); setManual(emptyTable()); }}>{t('calendar.manual')}</button>
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => cameraRef.current?.click()}>{t('calendar.camera')}</button>
           <input ref={uploadRef} type="file" accept="image/*,application/pdf" onChange={onPick} style={{ display: 'none' }} />
           <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={onPick} style={{ display: 'none' }} />
