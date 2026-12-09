@@ -400,7 +400,7 @@ function buildMessage_(item) {
   const info = item.info;
   return {
     heading: info.courseName || info.category, // タイトルは授業名だけ
-    body: info.postTitle || info.title, // 本文は投稿タイトルだけ(Classroom の全文を優先。メールの1行は途中で切れることがある)
+    body: info.postTitle || info.rawBody || info.title, // 課題・資料は投稿タイトル、お知らせは本文の全文(メールの1行だけでは途中で切れる)
     url: APP_URL + '?open=' + encodeURIComponent(item.docId),
     data: {
       docId: item.docId,

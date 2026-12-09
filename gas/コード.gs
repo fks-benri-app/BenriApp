@@ -454,7 +454,7 @@ function notifyFresh_(studentId, fresh) {
       try {
         // タイトルは授業名だけにする(授業名が無いときは形式名)
         const heading = info.courseName || info.category;
-        const body = info.postTitle || info.title; // 本文は投稿タイトルだけ(Classroom の全文を優先。メールの1行は途中で切れることがある)
+        const body = info.postTitle || info.rawBody || info.title; // 課題・資料は投稿タイトル、お知らせは本文の全文(メールの1行だけでは途中で切れる)
         const url = APP_URL + '?open=' + encodeURIComponent(docId);
         const data = {
           docId: docId,
