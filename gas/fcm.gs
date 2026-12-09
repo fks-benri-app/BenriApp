@@ -62,6 +62,12 @@ function fcmRequest_(path, method, bodyObj) {
   return UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID + path, opts);
 }
 
+// 通知の右側の画像: 投稿の一番上の添付のサムネイル(無ければ空。空のときは後で既定の画像にする)
+function iconOfAttachments_(attachments) {
+  const first = Array.isArray(attachments) ? attachments[0] : null;
+  return first && first.thumb ? String(first.thumb) : '';
+}
+
 // 通知を1件送る。target は { topic: 'course_…' } か { token: '…' }。
 // data の値は、FCM の仕様で文字列にそろえる。戻り値は { ok, code, detail }。
 function fcmSend_(target, title, body, url, data) {
@@ -69,10 +75,11 @@ function fcmSend_(target, title, body, url, data) {
   Object.keys(data || {}).forEach(function (k) {
     dataStr[k] = data[k] == null ? '' : String(data[k]);
   });
+  const icon = dataStr.icon || ''; // 通知の右側の画像(data.icon)
   const message = Object.assign({}, target, {
     notification: { title: String(title || ''), body: String(body || '') },
     data: dataStr,
-    webpush: { fcm_options: { link: url || APP_URL } },
+    webpush: Object.assign({ fcm_options: { link: url || APP_URL } }, icon ? { notification: { icon: icon } } : {}),
   });
   const res = fcmRequest_('/messages:send', 'post', { message: message });
   const code = res.getResponseCode();

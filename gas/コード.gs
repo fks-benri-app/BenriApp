@@ -460,7 +460,8 @@ function notifyFresh_(studentId, fresh) {
           docId: docId,
           category: info.category,
           courseName: info.courseName,
-          title: info.title
+          title: info.title,
+          icon: iconOfAttachments_(info.attachments)
         };
         sendPushToStudent_(studentId, heading, body, url, data); // 送り方は push.gs に任せる
       } catch (e) {

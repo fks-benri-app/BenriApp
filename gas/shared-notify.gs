@@ -353,6 +353,7 @@ function saveAnnouncementsFor_(ids, docId, rec, opts) {
       body: str(rec.body),
       attachments: str(JSON.stringify(rec.attachments || [])),
       rawBody: str(rec.rawBody),
+      icon: iconOfAttachments_(rec.attachments),
       postTitle: str(rec.postTitle),
       deleted: { booleanValue: !!rec.deleted },
       ...due,
