@@ -797,7 +797,7 @@ export default function Calendar() {
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
             <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
-              <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite' : 'none' }}>
+              <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite reverse' : 'none' }}>
                 <Icon name="refresh" size={fontPx * 1.95} strokeWidth={1.74} />
               </span>
             </button>
@@ -911,17 +911,23 @@ export default function Calendar() {
 
       {warn && (
         <ModalDialog zIndex={70} onClose={() => setWarn(null)} title={t('calendar.warnTitle')}
-          actions={<DialogButton onClick={() => setWarn(null)}>{t('calendar.warnCancel')}</DialogButton>}>
-          <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: '0 0 0.8em', lineHeight: 1.6 }}>{t(warn.kind === 'base' ? 'calendar.warnBase' : 'calendar.warnTemp')}</p>
-          <DialogButton onClick={() => { const run = warn.run; setWarn(null); run(); }}>{t('calendar.warnOk')}</DialogButton>
-        </ModalDialog>
+          description={t(warn.kind === 'base' ? 'calendar.warnBase' : 'calendar.warnTemp')}
+          actions={(
+            <>
+              <DialogButton onClick={() => setWarn(null)}>{t('calendar.warnCancel')}</DialogButton>
+              <DialogButton primary onClick={() => { const run = warn.run; setWarn(null); run(); }}>{t('calendar.warnOk')}</DialogButton>
+            </>
+          )} />
       )}
       {discard && (
         <ModalDialog zIndex={70} onClose={() => setDiscard(null)} title={t('calendar.discardTitle')}
-          actions={<DialogButton onClick={() => setDiscard(null)}>{t('calendar.discardCancel')}</DialogButton>}>
-          <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: '0 0 0.8em' }}>{t('calendar.discardBody')}</p>
-          <DialogButton onClick={() => { rememberValue(mineBaseKey(key), null); rememberValue(sheetCacheKey(key), discard); setSheet(discard); setDiscard(null); }}>{t('calendar.discardOk')}</DialogButton>
-        </ModalDialog>
+          description={t('calendar.discardBody')}
+          actions={(
+            <>
+              <DialogButton onClick={() => setDiscard(null)}>{t('calendar.discardCancel')}</DialogButton>
+              <DialogButton primary onClick={() => { rememberValue(mineBaseKey(key), null); rememberValue(sheetCacheKey(key), discard); setSheet(discard); setDiscard(null); }}>{t('calendar.discardOk')}</DialogButton>
+            </>
+          )} />
       )}
 
       {proposalOpen && sheet?.proposal && (
@@ -1010,9 +1016,11 @@ export default function Calendar() {
                 <div style={{ color: 'var(--text-muted)', alignSelf: 'center' }}>{p}</div>
                 {WEEKDAYS.map((w, di) => {
                   const from = swap.drag?.from;
+                  // 持ち上げている枠と、名前を選んでいる枠は、青い枠線で囲む
+                  const hi = (from && from.p === p && from.di === di) || (swap.mode === 'name' && swap.picking && swap.picking.p === p && swap.picking.di === di);
                   return (
                     <div key={w} data-cell={`${p}-${di}`} onPointerDown={swap.mode === 'swap' ? (e) => pressStart(e, p, di) : undefined} onPointerMove={pressMove} onPointerUp={pressEnd} onPointerCancel={pressEnd} onClick={swap.mode === 'name' ? () => setSwap((x) => ({ ...x, picking: { p, di } })) : undefined}
-                      style={{ minHeight: 'clamp(2.6em, 7vh, 3.4em)', borderRadius: '0.5em', ...swapStyle(swap.names[p - 1][di]), transition: 'background 0.2s', outline: from && from.p === p && from.di === di ? '3px solid var(--accent, #1E6FD9)' : '1px var(--line) solid', outlineOffset: from && from.p === p && from.di === di ? '-3px' : '-1px', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
+                      style={{ minHeight: 'clamp(2.6em, 7vh, 3.4em)', borderRadius: '0.5em', ...swapStyle(swap.names[p - 1][di]), transition: 'background 0.2s', outline: hi ? '3px solid var(--accent, #1E6FD9)' : '1px var(--line) solid', outlineOffset: hi ? '-3px' : '-1px', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
                       {shortSubject(swap.names[p - 1][di])}
                     </div>
                   );
