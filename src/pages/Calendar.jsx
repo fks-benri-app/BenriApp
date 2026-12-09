@@ -68,6 +68,9 @@ const dateFromMd = (md) => { const [m, d] = String(md).split(/[/-]/).slice(-2).m
 const pendingBaseKey = (k) => 'timetablePending:' + k;
 // 修正案(提案版)を、見た印。違う案が出たら、また知らせる
 const seenProposalKey = (k) => 'timetableSeenProposal:' + k;
+// 自分が出した修正案(決定版の形)と、出したときの決定版。決定版が変わらない限り、この端末では自分の案を見せる
+const mineBaseKey = (k) => 'timetableMineBase:' + k;
+const sameBlock = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // 修正案の表(見出し＋1〜7限)
 function ProposalGrid({ block, base }) {
@@ -264,6 +267,7 @@ export default function Calendar() {
   const [sheetLoad, setSheetLoad] = useState(() => (key && peekLive(sheetCacheKey(key)) ? 'ready' : 'loading')); // 'loading' | 'ready' | 'failed'(失敗したら、端末の表を使う)
   const [sheet, setSheet] = useState(() => (key ? peekLive(sheetCacheKey(key)) : null));
   const [tick, setTick] = useState(0); // 再読み込み
+  const [discard, setDiscard] = useState(null); // 読み込んだ決定版が、未承認の自分の案を消すとき、その読み込み結果を置いておく
   const [choiceOpen, setChoiceOpen] = useState(false);
   const [proposalOpen, setProposalOpen] = useState(false); // 修正案(提案版)の確認と投票
   const [proposalCount, setProposalCount] = useState(0);
@@ -288,6 +292,12 @@ export default function Calendar() {
           else { shown = pending; sendFirstBase(key, pending); } // まだ空: 端末の表を使い、もう一度送る
         }
         const next = { base: shown, annual, special, templates: parseTemplates(tpl), temp: temp.slice(1).filter((r) => r[1] === key), proposal: hasBlock(proposal) ? proposal : null };
+        // 自分の修正案が出ている間: 決定版が変わらなければ案を残す。案どおりになったら案を消す。ほかに変わったら、確認してから読み込む
+        const mine = peekLive(mineBaseKey(key));
+        if (mine && !sameBlock(base, mine.from)) {
+          if (sameBlock(base, mine.block)) rememberValue(mineBaseKey(key), null);
+          else { setDiscard(next); return; }
+        }
         rememberValue(sheetCacheKey(key), next);
         setSheet(next);
         setSheetLoad('ready');
@@ -522,7 +532,8 @@ export default function Calendar() {
     );
   }
 
-  if (!table && (sheetLoad !== 'ready' || !hasBlock(sheet?.base))) {
+  const tableEmpty = Boolean(table) && WEEKDAYS.every((w) => Object.values(table[w] || {}).every((c) => !cellValue(c).name));
+  if (tableEmpty || (!table && (sheetLoad !== 'ready' || !hasBlock(sheet?.base)))) {
     return (
       <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
         <TitleHeader title={t('calendar.title')} />
@@ -560,14 +571,16 @@ export default function Calendar() {
   const note = sheetLoad === 'ready' && sheet ? annualNoteOf(sheet.annual, dayDate) : ''; // 年間予定表の予定(B列)
   const temp = sheet?.temp || [];
   const mine = (key && peekLive(mineKey(key))) || [];
-  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: resolveElectiveBlock(sheet.base, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine] }) : null;
+  const mineBase = key ? peekLive(mineBaseKey(key)) : null;
+  const viewBase = mineBase ? mineBase.block : sheet?.base; // 自分の修正案が出ていれば、それを見せる
+  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine] }) : null;
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
   // この日の案。確定したものが無く、案が2つ以上あるときだけ「更新しますか？」を出す
   const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r));
   // 臨時版の案の中身を「今の授業 → 変更後」で並べる
   const curNameAt = (md, period) => {
-    if (!sheet?.base) return '';
-    const items = resolveDay({ date: dateFromMd(md), key, base: resolveElectiveBlock(sheet.base, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [] });
+    if (!viewBase) return '';
+    const items = resolveDay({ date: dateFromMd(md), key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [] });
     return items.find((x) => x.period === period)?.name || '';
   };
   const changeLinesOf = (r) => {
@@ -611,7 +624,7 @@ export default function Calendar() {
   };
   const startFix = () => {
     setEditMenu(false);
-    setEditDraft(sheet.base.map((r) => [...r]));
+    setEditDraft((viewBase || sheet.base).map((r) => [...r]));
     setEditCol(1);
   };
   // 修正案に投票する。3票（固定）になったら、GAS が決定版に入れる。その場合は、この端末の表も入れ替える
@@ -646,6 +659,7 @@ export default function Calendar() {
     setEditDraft(null);
     try {
       await proposeTimetable({ date: 'base', key, candidate: draft });
+      rememberValue(mineBaseKey(key), { block: draft, from: sheet.base }); // 送れたものだけ、この端末で残す
     } catch (e) {
       setError(e.message);
     }
@@ -655,7 +669,7 @@ export default function Calendar() {
     if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
     setEditMenu(false);
     const temporary = temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] }));
-    const days = WEEKDAYS.map((w) => resolveDay({ date: dateOf(w), key, base: resolveElectiveBlock(sheet.base, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary }));
+    const days = WEEKDAYS.map((w) => resolveDay({ date: dateOf(w), key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary }));
     const names = PERIODS.map((p) => WEEKDAYS.map((_, di) => days[di].find((x) => x.period === p)?.name || ''));
     setSwap({ names, orig: names, pairs: [], drag: null, mode: 'swap', picking: null, changes: [] });
   };
@@ -833,6 +847,14 @@ export default function Calendar() {
         </div>
         {note && <div style={NOTE_STYLE}>{note}</div>}
       </main>
+
+      {discard && (
+        <ModalDialog zIndex={70} onClose={() => setDiscard(null)} title={t('calendar.discardTitle')}
+          actions={<DialogButton onClick={() => setDiscard(null)}>{t('calendar.discardCancel')}</DialogButton>}>
+          <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: '0 0 0.8em' }}>{t('calendar.discardBody')}</p>
+          <DialogButton onClick={() => { rememberValue(mineBaseKey(key), null); rememberValue(sheetCacheKey(key), discard); setSheet(discard); setDiscard(null); }}>{t('calendar.discardOk')}</DialogButton>
+        </ModalDialog>
+      )}
 
       {proposalOpen && sheet?.proposal && (
         <ModalDialog zIndex={70} onClose={closeProposal} title={t('calendar.proposalTitle')}
