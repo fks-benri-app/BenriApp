@@ -7,14 +7,14 @@ import { useIdentity } from '../auth/identity';
 import { useProfile, gradeOf } from '../lib/profile/profile';
 import { recognizeWithPaddle } from '../lib/timetable/paddleOcr';
 import { buildGridByLabels } from '../lib/timetable/timetableGrid';
-import { WEEKDAYS, PERIODS, manualSubjectsFor, timetableKeyOf, loadTimetable, saveTimetable, clearTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock, shortSubject } from '../lib/timetable/ownTimetable';
+import { WEEKDAYS, PERIODS, manualSubjectsFor, timetableKeyOf, loadTimetable, saveTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock, shortSubject } from '../lib/timetable/ownTimetable';
 import { t } from '../lib/ui/text';
 import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import { THEMES } from '../lib/ui/themes';
 import { fetchTimetableSheets, blockFromTable, initBaseBlock } from '../lib/timetable/timetableSheet';
-import { annualNoteOf, resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
+import { annualHas, annualNoteOf, resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
 import bellIcon from '../assets/images/icons/bell.svg';
@@ -22,7 +22,7 @@ import Icon from '../components/Icon';
 import ModalDialog, { DialogButton } from '../components/ModalDialog';
 
 const MANUAL_DAYS = [...WEEKDAYS, '特']; // 手入力の曜日(特は、特曜日の枠)
-const COLUMNS = WEEKDAYS; // 土曜は表示しない(特曜日は、運営のスプレッドシートで決めて、後から「特」の列として出す)
+const COLUMNS = [...WEEKDAYS, '土', '日']; // 土・日は、年間予定表に行があるときだけ選べる
 const LONG_PRESS_MS = 500; // カードを長押ししたら、授業名を直せる
 const TEMPLATE = timeTemplates.templates[timeTemplates.default]; // 時程(仮。運営が番号で管理する予定)
 const rangeOf = (p) => {
@@ -30,7 +30,7 @@ const rangeOf = (p) => {
   return x ? `${x.start}〜${x.end}` : '';
 };
 // 表示している曜日の、今週の日付(月〜金)
-const dateOf = (wd) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + WEEKDAYS.indexOf(wd)); return d; };
+const dateOf = (wd) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + COLUMNS.indexOf(wd)); return d; };
 // 曜日の見出し: 上に小さく曜日、下に日付
 const DayHead = ({ w }) => (
   <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 }}>
@@ -223,11 +223,37 @@ async function readPhoto(file, key, onStatus) {
   return { next, saved: saveTimetable(key, next) };
 }
 
+const SHEET_CLOSE = { width: '48px', height: '48px', border: 'none', background: 'transparent', borderRadius: '50%', color: 'var(--text-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' };
+const modeButtonStyle = (on) => ({ width: '2.2em', height: '2.2em', border: 'none', borderRadius: '999px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: on ? ACCENT : 'transparent', color: on ? 'var(--on-accent)' : 'var(--text-strong)' });
+
+// 下から出るシート(投稿詳細と同じ作り)。後ろの画面は動かさない。× か後ろを押すと閉じる
+function BottomSheet({ title, onClose, headerRight, footer, children }) {
+  return (
+    <>
+      <div onClick={onClose} className="motion-fade" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--overlay)' }} />
+      <div className="motion-sheet" role="dialog" aria-modal="true" aria-label={title} style={{
+        position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 61, display: 'flex', flexDirection: 'column', background: 'var(--surface)',
+        height: 'calc(100% - max(2.2rem, env(safe-area-inset-top)))', borderRadius: '16px 16px 0 0', boxShadow: 'var(--shadow-sheet)', overflow: 'hidden',
+      }}>
+        <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px', borderBottom: '1px solid var(--line)' }}>
+          <button type="button" onClick={onClose} aria-label={t('common.close')} style={SHEET_CLOSE}><Icon name="close" /></button>
+          <div style={{ flex: 1, minWidth: 0, fontSize: '1.143em', fontWeight: 600, color: 'var(--text-strong)' }}>{title}</div>
+          {headerRight}
+        </header>
+        <main style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0.857em 1.143em 1.143em', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '0.857em' }}>
+          {children}
+          {footer}
+        </main>
+      </div>
+    </>
+  );
+}
+
 export default function Calendar() {
   const navigate = useNavigate();
   const fontPx = useFontSize(); // 設定画面の文字の大きさ
   const [now, setNow] = useState(() => new Date());
-  const todayIdx = now.getDay() - 1; // 月=0 … 金=4(土・日は -1 以上にならず、どこも光らない)
+  const todayIdx = (now.getDay() + 6) % 7; // 月=0 … 日=6(COLUMNS と同じ並び)
   const { identity } = useIdentity();
   const studentId = identity?.id;
   const profile = useProfile(studentId);
@@ -279,9 +305,11 @@ export default function Calendar() {
   const [busy, setBusy] = useState(false);
   const [voting, setVoting] = useState(false); // 投票を送っている間は、選択肢を押せないようにする
   const [status, setStatus] = useState('');
+  const [percent, setPercent] = useState(null); // 文字認識の進み(%)。分からないときは null
+  const showProgress = (text, pct = null) => { setStatus(text); setPercent(pct); };
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // { day, period, value }
-  const [day, setDay] = useState(() => COLUMNS[todayIdx] || '月'); // 表示している曜日(タブで切り替え)
+  const [day, setDay] = useState(() => (todayIdx < 5 ? COLUMNS[todayIdx] : '月')); // 表示している曜日(タブで切り替え)
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(id);
@@ -296,7 +324,7 @@ export default function Calendar() {
     const reading = key && readingByKey.get(key);
     if (!reading) return;
     setBusy(true);
-    setStatus(t('calendar.reading'));
+    showProgress(t('calendar.reading'));
     const done = () => {
       setBusy(false);
       setStatus('');
@@ -348,8 +376,8 @@ export default function Calendar() {
     if (!file || !key) return;
     setBusy(true);
     setError('');
-    setStatus(t('calendar.reading'));
-    const reading = readPhoto(file, key, setStatus).finally(() => readingByKey.delete(key));
+    showProgress(t('calendar.reading'));
+    const reading = readPhoto(file, key, showProgress).finally(() => readingByKey.delete(key));
     readingByKey.set(key, reading);
     try {
       const { next, saved } = await reading;
@@ -451,44 +479,30 @@ export default function Calendar() {
       commit(manual);
     };
     return (
-      <>
-        <div onClick={() => setManual(null)} className="motion-fade" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--overlay)' }} />
-        <div className="motion-sheet" role="dialog" aria-modal="true" aria-label={t('calendar.manual')} style={{
-          position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 61, display: 'flex', flexDirection: 'column', background: 'var(--surface)',
-          height: 'calc(100% - max(2.2rem, env(safe-area-inset-top)))', borderRadius: '16px 16px 0 0', boxShadow: 'var(--shadow-sheet)', overflow: 'hidden',
-        }}>
-          <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px', borderBottom: '1px solid var(--line)' }}>
-            <button type="button" onClick={() => setManual(null)} aria-label={t('common.close')} style={{ width: '48px', height: '48px', border: 'none', background: 'transparent', borderRadius: '50%', color: 'var(--text-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-              <Icon name="close" />
-            </button>
-            <div style={{ flex: 1, minWidth: 0, fontSize: '1.143em', fontWeight: 600, color: 'var(--text-strong)' }}>{t('calendar.manual')}</div>
-          </header>
-          <main style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0.857em 1.143em 1.143em', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '0.857em' }}>
-            <div role="tablist" style={{ display: 'flex', gap: '0.4em' }}>
-              {MANUAL_DAYS.map((w) => (
-                <button key={w} type="button" role="tab" aria-selected={w === manualDay} onClick={() => setManualDay(w)} style={{ flex: 1, padding: '0.5em 0', border: 'none', borderRadius: '999px', background: w === manualDay ? ACCENT : 'var(--surface-2, var(--surface))', color: w === manualDay ? 'var(--on-accent)' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{w}</button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
-              {PERIODS.map((p) => (
-                <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
-                  <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{t('calendar.period', { n: p })}</span>
-                  <select
-                    value={cellValue(dayRows[p]).name}
-                    onChange={(e) => setManual({ ...manual, [manualDay]: { ...dayRows, [p]: { name: e.target.value, room: '', elective: false } } })}
-                    style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}
-                  >
-                    <option value="">{t('calendar.none')}</option>
-                    {options.map((n) => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </label>
-              ))}
-            </div>
-            {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{error}</p>}
-            <button type="button" style={{ ...buttonStyle, alignSelf: 'center' }} onClick={saveManual}>{t('calendar.manualSave')}</button>
-          </main>
+      <BottomSheet title={t('calendar.manual')} onClose={() => setManual(null)}
+        footer={<button type="button" style={{ ...buttonStyle, alignSelf: 'center' }} onClick={saveManual}>{t('calendar.manualSave')}</button>}>
+        <div role="tablist" style={{ display: 'flex', gap: '0.4em' }}>
+          {MANUAL_DAYS.map((w) => (
+            <button key={w} type="button" role="tab" aria-selected={w === manualDay} onClick={() => setManualDay(w)} style={{ flex: 1, padding: '0.5em 0', border: 'none', borderRadius: '999px', background: w === manualDay ? ACCENT : 'var(--surface-2, var(--surface))', color: w === manualDay ? 'var(--on-accent)' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{w}</button>
+          ))}
         </div>
-      </>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
+          {PERIODS.map((p) => (
+            <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
+              <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{t('calendar.period', { n: p })}</span>
+              <select
+                value={cellValue(dayRows[p]).name}
+                onChange={(e) => setManual({ ...manual, [manualDay]: { ...dayRows, [p]: { name: e.target.value, room: '', elective: false } } })}
+                style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}
+              >
+                <option value="">{t('calendar.none')}</option>
+                {options.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+        {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{error}</p>}
+      </BottomSheet>
     );
   })();
 
@@ -511,6 +525,13 @@ export default function Calendar() {
       <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
         <TitleHeader title={t('calendar.title')} />
         <main style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.857em', padding: '1.143em', boxSizing: 'border-box' }}>
+          {busy ? (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.857em' }}>
+              <Icon name="refresh" size={fontPx * 3} strokeWidth={1.6} style={{ animation: 'spin 1s linear infinite', color: 'var(--text-strong)' }} />
+              {percent !== null && <div style={{ fontSize: '1.6em', fontWeight: 700, color: 'var(--text-strong)' }}>{percent}%</div>}
+              {status && <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{status}</p>}
+            </div>
+          ) : (<>
           {sheetLoad === 'ready' && <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center', whiteSpace: 'pre-line' }}>{t('calendar.noTableYet')}</p>}
           {sheetLoad === 'failed' && <>
             <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center' }}>{t('calendar.loadFailed')}</p>
@@ -519,9 +540,10 @@ export default function Calendar() {
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => uploadRef.current?.click()}>{t('calendar.upload')}</button>
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => { setError(''); setManual(emptyTable()); }}>{t('calendar.manual')}</button>
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => cameraRef.current?.click()}>{t('calendar.camera')}</button>
+          </>)}
           <input ref={uploadRef} type="file" accept="image/*,application/pdf" onChange={onPick} style={{ display: 'none' }} />
           <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={onPick} style={{ display: 'none' }} />
-          {status && <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{status}</p>}
+          {status && !busy && <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{status}</p>}
           {manualSheet}
           {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{error}</p>}
           <p style={{ color: 'var(--text-faint)', fontSize: '0.786em', margin: 0, textAlign: 'center' }}>{t('calendar.localNote')}</p>
@@ -580,13 +602,6 @@ export default function Calendar() {
   }
 
   // 今の授業表を消して、入口の画面(画像・手入力)からやり直す
-  const redo = () => {
-    if (!window.confirm(t('calendar.resetConfirm'))) return;
-    clearTimetable(key);
-    setTable(null);
-    setEditDraft(null);
-  };
-
   // 修正: 決定版の表を下書きに写し、直した表を提案版に出す(同じ案は GAS でまとめる)
   const openEdit = () => {
     if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
@@ -640,7 +655,7 @@ export default function Calendar() {
     const temporary = temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] }));
     const days = WEEKDAYS.map((w) => resolveDay({ date: dateOf(w), key, base: resolveElectiveBlock(sheet.base, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary }));
     const names = PERIODS.map((p) => WEEKDAYS.map((_, di) => days[di].find((x) => x.period === p)?.name || ''));
-    setSwap({ names, orig: names, pairs: [], drag: null });
+    setSwap({ names, orig: names, pairs: [], drag: null, mode: 'swap', picking: null, changes: [] });
   };
   const pressStart = (e, p, di) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -673,15 +688,28 @@ export default function Calendar() {
     setSwap((s) => ({ ...s, drag: null }));
   };
   // shortcut: 入れ替えは、出した時点の表の順に、resolveDay が元の表から当てる(入れ替えが連なるとずれることがある)
+  // 授業名を変える(臨時の授業): 枠ごとに覚えて、入れ替えとは別に出す
+  const applySwapName = (p, di, title) => setSwap((s) => {
+    const names = s.names.map((row) => [...row]);
+    names[p - 1][di] = title;
+    const date = mdOfDate(dateOf(WEEKDAYS[di]));
+    return { ...s, names, changes: [...s.changes.filter((c) => !(c.date === date && c.period === p)), { date, period: p, title, color: null }] };
+  });
+  // 入れ替えは1つの案(swap)、授業名の変更は日ごとの案(periods)として、それぞれ出す
   const submitSwap = async () => {
-    if (!swap?.pairs.length) return;
-    const candidate = { swap: swap.pairs };
-    const date = swap.pairs[0][0].date;
+    if (!swap?.pairs.length && !swap?.changes.length) return;
+    const rows = [];
+    if (swap.pairs.length) rows.push({ date: swap.pairs[0][0].date, candidate: { swap: swap.pairs } });
+    const byDate = {};
+    swap.changes.forEach((c) => { (byDate[c.date] ||= []).push({ period: c.period, title: c.title, color: c.color }); });
+    Object.entries(byDate).forEach(([date, periods]) => rows.push({ date, candidate: { periods } }));
     setSwap(null);
     try {
-      addMine(key, date, JSON.stringify(candidate));
-      await proposeTimetable({ date, key, candidate });
-      putTemp([...(sheet.temp || []), [date, key, JSON.stringify(candidate), 0, false]]);
+      for (const r of rows) {
+        addMine(key, r.date, JSON.stringify(r.candidate));
+        await proposeTimetable({ date: r.date, key, candidate: r.candidate });
+      }
+      putTemp([...(sheet.temp || []), ...rows.map((r) => [r.date, key, JSON.stringify(r.candidate), 0, false])]);
     } catch (e) {
       setError(e.message);
     }
@@ -747,11 +775,14 @@ export default function Calendar() {
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
           <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
-            {COLUMNS.map((w) => (
-              <button key={w} type="button" role="tab" aria-selected={w === day} onClick={() => setDay(w)} style={w === day ? dayTabSelectedStyle : w === COLUMNS[todayIdx] ? dayTabTodayStyle : dayTabStyle}>
+            {COLUMNS.map((w) => {
+              const off = !WEEKDAYS.includes(w) && !annualHas(sheet?.annual, dateOf(w)); // 土・日は、年間予定表に行が無いと選べない(表示はする)
+              return (
+              <button key={w} type="button" role="tab" aria-selected={w === day} disabled={off} onClick={() => setDay(w)} style={{ ...(w === day ? dayTabSelectedStyle : w === COLUMNS[todayIdx] ? dayTabTodayStyle : dayTabStyle), ...(off ? { opacity: 0.35, cursor: 'default' } : {}) }}>
                 <DayHead w={w} />
               </button>
-            ))}
+              );
+            })}
           </div>
 
           <div aria-hidden style={{ height: 1, flexShrink: 0, background: 'var(--text-faint)' }} />
@@ -842,13 +873,8 @@ export default function Calendar() {
       )}
 
       {editDraft && (
-        <ModalDialog zIndex={70} onClose={() => setEditDraft(null)} title={t('calendar.edit')}
-          actions={(
-            <>
-              <DialogButton onClick={redo}>{t('calendar.reset')}</DialogButton>
-              <DialogButton onClick={submitEdit}>{t('calendar.proposeSubmit')}</DialogButton>
-            </>
-          )}>
+        <BottomSheet title={t('calendar.edit')} onClose={() => setEditDraft(null)}
+          footer={<button type="button" style={{ ...buttonStyle, alignSelf: 'center' }} onClick={submitEdit}>{t('calendar.proposeSubmit')}</button>}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5em', marginBottom: '0.8em' }}>
             {editDraft[0].map((h, i) => (i > 0 && h ? (
               <button key={i} type="button" onClick={() => setEditCol(i)} style={{ padding: '0.4em 0.9em', border: 'none', borderRadius: '999px', background: i === editCol ? ACCENT : 'var(--surface-2, var(--surface))', color: i === editCol ? 'var(--on-accent)' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{h}</button>
@@ -866,23 +892,24 @@ export default function Calendar() {
                 <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{t('calendar.period', { n: p })}</span>
                 <select value={editDraft[p][editCol] ?? ''} onChange={(e) => setCell(p, e.target.value)} style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}>
                   <option value="">{t('calendar.none')}</option>
-                  {[...new Set([...subjectsFor(key), editDraft[p][editCol] ?? ''])].filter(Boolean).map((n) => <option key={n} value={n}>{n}</option>)}
+                  {[...new Set([...manualSubjectsFor(key, profile.electiveSubjects), editDraft[p][editCol] ?? ''])].filter(Boolean).map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
             ))}
           </div>
-        </ModalDialog>
+        </BottomSheet>
       )}
 
       {swap && (
-        <ModalDialog zIndex={70} maxWidth="30em" onClose={() => setSwap(null)} title={t('calendar.editSwap')}
-          actions={(
-            <>
-              <DialogButton onClick={() => setSwap({ ...swap, names: swap.orig.map((r) => [...r]), pairs: [], drag: null })}>{t('calendar.swapReset')}</DialogButton>
-              <DialogButton onClick={submitSwap}>{t('calendar.swapSubmit')}</DialogButton>
-            </>
-          )}>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: '0 0 0.8em' }}>{t('calendar.swapHint')}</p>
+        <BottomSheet title={t('calendar.editSwap')} onClose={() => setSwap(null)}
+          headerRight={(
+            <div style={{ display: 'flex', gap: '0.25em', padding: '0.2em', borderRadius: '999px', background: 'var(--surface-2, var(--surface))' }}>
+              <button type="button" aria-label={t('calendar.modeSwap')} aria-pressed={swap.mode !== 'name'} onClick={() => setSwap({ ...swap, mode: 'swap', picking: null })} style={modeButtonStyle(swap.mode !== 'name')}><Icon name="swap" size={fontPx * 1.3} strokeWidth={1.8} /></button>
+              <button type="button" aria-label={t('calendar.modeName')} aria-pressed={swap.mode === 'name'} onClick={() => setSwap({ ...swap, mode: 'name', drag: null })} style={modeButtonStyle(swap.mode === 'name')}><Icon name="edit" size={fontPx * 1.3} strokeWidth={1.8} /></button>
+            </div>
+          )}
+          footer={<button type="button" style={{ ...buttonStyle, alignSelf: 'center' }} onClick={submitSwap}>{t('calendar.swapSubmit')}</button>}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{swap.mode === 'name' ? t('calendar.nameHint') : t('calendar.swapHint')}</p>
           <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: '2em repeat(5, 1fr)', gap: '0.3em', userSelect: 'none' }}>
             <div />
             {WEEKDAYS.map((w) => <div key={w} style={{ textAlign: 'center', fontWeight: 600 }}><DayHead w={w} /></div>)}
@@ -892,7 +919,7 @@ export default function Calendar() {
                 {WEEKDAYS.map((w, di) => {
                   const from = swap.drag?.from;
                   return (
-                    <div key={w} data-cell={`${p}-${di}`} onPointerDown={(e) => pressStart(e, p, di)} onPointerMove={pressMove} onPointerUp={pressEnd} onPointerCancel={pressEnd}
+                    <div key={w} data-cell={`${p}-${di}`} onPointerDown={swap.mode === 'swap' ? (e) => pressStart(e, p, di) : undefined} onPointerMove={pressMove} onPointerUp={pressEnd} onPointerCancel={pressEnd} onClick={swap.mode === 'name' ? () => setSwap((x) => ({ ...x, picking: { p, di } })) : undefined}
                       style={{ minHeight: 'clamp(2.6em, 7vh, 3.4em)', borderRadius: '0.5em', ...swapStyle(swap.names[p - 1][di]), transition: 'background 0.2s', outline: '1px var(--line) solid', outlineOffset: '-1px', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
                       {shortSubject(swap.names[p - 1][di])}
                     </div>
@@ -901,10 +928,24 @@ export default function Calendar() {
               </React.Fragment>
             ))}
           </div>
+          {swap.mode === 'name' && swap.picking && (() => {
+            const { p, di } = swap.picking;
+            const cur = swap.names[p - 1][di];
+            const opts = [...new Set([...manualSubjectsFor(key, profile.electiveSubjects), cur].filter(Boolean))];
+            return (
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
+                <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{WEEKDAYS[di]} {t('calendar.period', { n: p })}</span>
+                <select value={cur} onChange={(e) => applySwapName(p, di, e.target.value)} style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}>
+                  <option value="">{t('calendar.none')}</option>
+                  {opts.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            );
+          })()}
           {swap.drag && (
             <div style={{ position: 'fixed', left: swap.drag.x, top: swap.drag.y, transform: 'translate(-50%, -50%)', pointerEvents: 'none', padding: '0.4em 0.8em', borderRadius: '0.5em', ...swapStyle(swap.drag.name), fontWeight: 600, zIndex: 90, boxShadow: '0 6px 18px rgba(0, 0, 0, 0.25)' }}>{shortSubject(swap.drag.name)}</div>
           )}
-        </ModalDialog>
+        </BottomSheet>
       )}
 
       <BottomNav active="calendar" onSelect={onSelectTab} />

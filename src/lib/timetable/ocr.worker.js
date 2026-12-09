@@ -104,7 +104,7 @@ self.onmessage = async (e) => {
         if (p.type === 'det') post({ type: 'status', text: '文字を探しています…' });
         else if (p.type === 'rec' && p.progress) {
           if (tRec === null) tRec = performance.now();
-          post({ type: 'status', text: `読み取り中 ${p.progress.current}/${p.progress.total}` });
+          post({ type: 'status', text: `読み取り中 ${p.progress.current}/${p.progress.total}`, percent: Math.round((p.progress.current / p.progress.total) * 100) });
         }
       },
     });

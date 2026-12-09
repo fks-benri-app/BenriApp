@@ -2,7 +2,7 @@
 import React from 'react';
 import icons from '../data/icons.json';
 import {
-  TbBell, TbBellOff, TbCheck, TbChecks, TbChevronDown, TbChevronRight, TbCopy, TbLoader2, TbPencil, TbRefresh, TbSearch, TbUser, TbX,
+  TbArrowsExchange, TbBell, TbBellOff, TbCheck, TbChecks, TbChevronDown, TbChevronRight, TbCopy, TbLoader2, TbPencil, TbRefresh, TbSearch, TbUser, TbX,
 } from 'react-icons/tb';
 import { FcGoogle } from 'react-icons/fc';
 import { FaYoutube } from 'react-icons/fa6';
@@ -12,7 +12,7 @@ const LINE = {
   doneAll: TbChecks, readAll: TbChecks, check: TbCheck, chevronRight: TbChevronRight, chevronRightSmall: TbChevronRight,
   chevronDown: TbChevronDown, account: TbUser,
   copy: TbCopy, spinner: TbLoader2, closeSmall: TbX, refresh: TbRefresh, edit: TbPencil,
-  bell: TbBell, bellOff: TbBellOff, search: TbSearch,
+  bell: TbBell, bellOff: TbBellOff, search: TbSearch, swap: TbArrowsExchange,
 };
 // ブランドのロゴ(色つき。color は使わない)
 const BRAND = { google: FcGoogle };
