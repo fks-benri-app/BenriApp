@@ -195,7 +195,7 @@ const dayTabStyle = {
   fontWeight: 600,
   cursor: 'pointer',
 };
-const NOTE_STYLE = { marginTop: `${SP.md}px`, padding: `${SP.base}px ${SP.base * 1.3}px`, borderRadius: `${RADIUS.xl}px`, background: 'var(--surface-2, var(--surface))', borderLeft: '4px solid var(--accent, #1E6FD9)', boxShadow: '0 2px 10px rgba(0,0,0,0.08)', color: 'var(--text-strong)', fontWeight: 600, lineHeight: 1.6 }; // 年間予定表の予定のカード(左に青い帯・影)
+const NOTE_STYLE = { marginTop: `${SP.md}px`, padding: `${SP.base}px ${SP.base * 1.3}px`, borderRadius: `${RADIUS.xl}px`, background: 'var(--surface-2, var(--surface))', borderLeft: '6px solid var(--accent, #1E6FD9)', boxShadow: 'none', color: 'var(--text-strong)', fontWeight: 600, lineHeight: 1.6 }; // 年間予定表の予定のカード(左に青い帯。影はつけない)
 const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: 'var(--on-accent)' };
 const dayTabTodayStyle = { ...dayTabStyle, background: 'var(--line)', color: 'var(--text-strong)' }; // 今日の曜日(選ばれていないとき灰色)
 
@@ -813,8 +813,9 @@ export default function Calendar() {
 
       <main
         style={{
-          flexShrink: 0, // 表は自分の高さのまま。年間予定表の card は、その下に続けて見せる(表を押しつぶさない)
-          overflow: 'visible',
+          flex: '1 1 auto', // 画面の残りを使い、長いときは中だけ縦にスクロールする(下のタブバーは画面の下に固定)
+          minHeight: 0,
+          overflowY: 'auto',
           userSelect: 'none', // 文字を選べないように(長押しで青い選択が出ないように)
           WebkitUserSelect: 'none',
           WebkitTouchCallout: 'none',
