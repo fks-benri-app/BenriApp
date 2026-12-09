@@ -62,7 +62,11 @@ export function useNotifyPrefs(studentId) {
   useEffect(() => {
     if (!studentId) return undefined;
     return watchUser(studentId,
-      (snap) => setState({ loaded: true, prefs: normalizePrefs(snap.exists() ? snap.data().notifyPrefs : null) }),
+      (snap) => {
+        const prefs = normalizePrefs(snap.exists() ? snap.data().notifyPrefs : null);
+        setState({ loaded: true, prefs });
+        setPrefsMirror(studentId, prefs).catch((e) => console.warn('通知の設定を写せませんでした', e && e.code));
+      },
       () => setState({ loaded: true, prefs: DEFAULT_PREFS })
     );
   }, [studentId]);

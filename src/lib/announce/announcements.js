@@ -39,7 +39,8 @@ function pollWhileVisible(run) {
   go();
   const timer = setInterval(go, RTDB_POLL_MS);
   document.addEventListener('visibilitychange', go);
-  return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', go); };
+  window.addEventListener('benri:push', go); // 通知が届いたら、5分を待たずに確かめる
+  return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', go); window.removeEventListener('benri:push', go); };
 }
 
 // 読む元を決める。授業ごとの場合は ids(本人が入っている授業ID)で絞る。

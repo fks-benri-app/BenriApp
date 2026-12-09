@@ -112,6 +112,7 @@ export async function listenForegroundMessages() {
   if (!(await fcmSupported())) return () => {};
   const messaging = getMessaging(app);
   return onMessage(messaging, (payload) => {
+    window.dispatchEvent(new Event('benri:push')); // 投稿の一覧に、すぐ新しい投稿を読みに行かせる
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     const data = payload.data || {};
     const title = payload.notification?.title || data.title || 'お知らせ';
