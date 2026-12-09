@@ -6,6 +6,7 @@ import { markStartRedirectUsed, startsFromNotification } from './lib/announce/bo
 import { loadFirestore } from './lib/data/firestoreLazy';
 import { prefetchOcrParts } from './lib/timetable/paddleOcr';
 import { listenForegroundMessages } from './lib/push/fcm';
+import { useNotifyPrefs } from './lib/push/notifications';
 
 // 連携画面と設定画面は、開いたときに読み込む(最初の表示に必要な JS を減らす)
 const LinkPage = lazy(() => import('./pages/LinkPage'));
@@ -58,8 +59,14 @@ function HomeRoute() {
   return fromNotification ? <Navigate to="/class" replace /> : <Home />;
 }
 
+// 通知の設定の写し(RTDB)を、開くたびに Firestore と揃える。GAS の未読の再通知は、この写しを読むため
+function NotifyPrefsMirror({ studentId }) {
+  useNotifyPrefs(studentId);
+  return null;
+}
+
 export default function App() {
-  const { ready } = useIdentity();
+  const { ready, identity } = useIdentity();
   // FCM の前面通知(許可済みのときだけ)。ログインに関係なく、開いている間は一度だけ購読する
   useEffect(() => {
     let off = () => {};
@@ -87,6 +94,7 @@ export default function App() {
   if (!ready) return null;
   return (
     <Suspense fallback={null}>
+    {identity && <NotifyPrefsMirror studentId={identity.id} />}
     <Routes>
       <Route path="/" element={COMING_SOON ? <ComingSoonHome /> : <HomeRoute />} />
       <Route path="/dev/home" element={<HomeRoute />} />
