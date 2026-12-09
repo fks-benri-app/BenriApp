@@ -123,7 +123,7 @@ export async function listenForegroundMessages() {
       .getRegistration(`${BASE}fcm/`)
       .then((reg) => {
         // SW 経由で出すと、通知を押したときに SW が url を開く(ページの外でも動く)
-        if (reg) return reg.showNotification(title, { body, tag: data.docId || undefined, data: { url } });
+        if (reg) return reg.showNotification(title, { body, icon: data.icon || undefined, tag: data.docId || undefined, data: { url } });
         return new Notification(title, { body });
       })
       .catch(() => {});
