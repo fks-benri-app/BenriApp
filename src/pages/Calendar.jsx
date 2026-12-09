@@ -7,7 +7,7 @@ import { useIdentity } from '../auth/identity';
 import { useProfile, gradeOf } from '../lib/profile/profile';
 import { recognizeWithPaddle } from '../lib/timetable/paddleOcr';
 import { buildGridByLabels } from '../lib/timetable/timetableGrid';
-import { WEEKDAYS, PERIODS, timetableKeyOf, loadTimetable, saveTimetable, clearTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock, shortSubject } from '../lib/timetable/ownTimetable';
+import { WEEKDAYS, PERIODS, manualSubjectsFor, timetableKeyOf, loadTimetable, saveTimetable, clearTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock, shortSubject } from '../lib/timetable/ownTimetable';
 import { t } from '../lib/ui/text';
 import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
@@ -21,6 +21,7 @@ import bellIcon from '../assets/images/icons/bell.svg';
 import Icon from '../components/Icon';
 import ModalDialog, { DialogButton } from '../components/ModalDialog';
 
+const MANUAL_DAYS = [...WEEKDAYS, '特']; // 手入力の曜日(特は、特曜日の枠)
 const COLUMNS = WEEKDAYS; // 土曜は表示しない(特曜日は、運営のスプレッドシートで決めて、後から「特」の列として出す)
 const LONG_PRESS_MS = 500; // カードを長押ししたら、授業名を直せる
 const TEMPLATE = timeTemplates.templates[timeTemplates.default]; // 時程(仮。運営が番号で管理する予定)
@@ -241,7 +242,7 @@ export default function Calendar() {
   const [editDraft, setEditDraft] = useState(null); // 修正の下書き(決定版の表のコピー)。null なら閉じている
   const [editCol, setEditCol] = useState(1); // 編集中の曜日の列
   const [manual, setManual] = useState(null); // 手入力の下書き(曜日→限→{name})。null なら閉じている
-  const [manualDay, setManualDay] = useState(WEEKDAYS[0]);
+  const [manualDay, setManualDay] = useState(MANUAL_DAYS[0]);
   const [editMenu, setEditMenu] = useState(false); // 鉛筆を押したときの「編集しますか？」
   useEffect(() => {
     if (!key) return undefined;
@@ -440,51 +441,56 @@ export default function Calendar() {
     );
   }
 
-  // 手入力: 曜日ごとに1〜7限の教科を選ぶ。× で閉じると、入口の画面に戻る
-  if (!table && manual) {
+  // 手入力: 下から出るシート(入口の画面はそのまま)。曜日は 月〜金 と 特、教科は学年の一覧から選択教科を除き、選んだ選択教科を足したもの
+  const manualSheet = manual && (() => {
     const dayRows = manual[manualDay] || {};
+    const options = manualSubjectsFor(key, profile.electiveSubjects);
     const saveManual = () => {
-      if (!WEEKDAYS.some((w) => PERIODS.some((p) => cellValue(manual[w]?.[p]).name))) { setError(t('calendar.manualEmpty')); return; }
+      if (!MANUAL_DAYS.some((w) => PERIODS.some((p) => cellValue(manual[w]?.[p]).name))) { setError(t('calendar.manualEmpty')); return; }
       setManual(null);
       commit(manual);
     };
     return (
-      <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
-        <TitleHeader
-          title={t('calendar.manual')}
-          right={(
-            <button type="button" aria-label={t('calendar.closeLabel')} onClick={() => { setManual(null); setError(''); }} style={HEADER_BUTTON}>
-              <Icon name="closeSmall" size={fontPx * 1.95} strokeWidth={1.74} />
+      <>
+        <div onClick={() => setManual(null)} className="motion-fade" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--overlay)' }} />
+        <div className="motion-sheet" role="dialog" aria-modal="true" aria-label={t('calendar.manual')} style={{
+          position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 61, display: 'flex', flexDirection: 'column', background: 'var(--surface)',
+          height: 'calc(100% - max(2.2rem, env(safe-area-inset-top)))', borderRadius: '16px 16px 0 0', boxShadow: 'var(--shadow-sheet)', overflow: 'hidden',
+        }}>
+          <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '8px', borderBottom: '1px solid var(--line)' }}>
+            <button type="button" onClick={() => setManual(null)} aria-label={t('common.close')} style={{ width: '48px', height: '48px', border: 'none', background: 'transparent', borderRadius: '50%', color: 'var(--text-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+              <Icon name="close" />
             </button>
-          )}
-        />
-        <main style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0.857em 1.143em 1.143em', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '0.857em' }}>
-          <div role="tablist" style={{ display: 'flex', gap: '0.5em' }}>
-            {WEEKDAYS.map((w) => (
-              <button key={w} type="button" role="tab" aria-selected={w === manualDay} onClick={() => setManualDay(w)} style={{ flex: 1, padding: '0.5em 0', border: 'none', borderRadius: '999px', background: w === manualDay ? ACCENT : 'var(--surface-2, var(--surface))', color: w === manualDay ? 'var(--on-accent)' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{w}</button>
-            ))}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
-            {PERIODS.map((p) => (
-              <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
-                <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{t('calendar.period', { n: p })}</span>
-                <select
-                  value={cellValue(dayRows[p]).name}
-                  onChange={(e) => setManual({ ...manual, [manualDay]: { ...dayRows, [p]: { name: e.target.value, room: '', elective: false } } })}
-                  style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}
-                >
-                  <option value="">{t('calendar.none')}</option>
-                  {subjectsFor(key).map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-              </label>
-            ))}
-          </div>
-          {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{error}</p>}
-          <button type="button" style={buttonStyle} onClick={saveManual}>{t('calendar.manualSave')}</button>
-        </main>
-      </div>
+            <div style={{ flex: 1, minWidth: 0, fontSize: '1.143em', fontWeight: 600, color: 'var(--text-strong)' }}>{t('calendar.manual')}</div>
+          </header>
+          <main style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0.857em 1.143em 1.143em', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '0.857em' }}>
+            <div role="tablist" style={{ display: 'flex', gap: '0.4em' }}>
+              {MANUAL_DAYS.map((w) => (
+                <button key={w} type="button" role="tab" aria-selected={w === manualDay} onClick={() => setManualDay(w)} style={{ flex: 1, padding: '0.5em 0', border: 'none', borderRadius: '999px', background: w === manualDay ? ACCENT : 'var(--surface-2, var(--surface))', color: w === manualDay ? 'var(--on-accent)' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{w}</button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
+              {PERIODS.map((p) => (
+                <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
+                  <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{t('calendar.period', { n: p })}</span>
+                  <select
+                    value={cellValue(dayRows[p]).name}
+                    onChange={(e) => setManual({ ...manual, [manualDay]: { ...dayRows, [p]: { name: e.target.value, room: '', elective: false } } })}
+                    style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}
+                  >
+                    <option value="">{t('calendar.none')}</option>
+                    {options.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
+              ))}
+            </div>
+            {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{error}</p>}
+            <button type="button" style={{ ...buttonStyle, alignSelf: 'center' }} onClick={saveManual}>{t('calendar.manualSave')}</button>
+          </main>
+        </div>
+      </>
     );
-  }
+  })();
 
   // 授業表がまだ無いとき: 3つの入口だけを出す
   if (!table && sheetLoad === 'loading') {
@@ -516,6 +522,7 @@ export default function Calendar() {
           <input ref={uploadRef} type="file" accept="image/*,application/pdf" onChange={onPick} style={{ display: 'none' }} />
           <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={onPick} style={{ display: 'none' }} />
           {status && <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{status}</p>}
+          {manualSheet}
           {error && <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{error}</p>}
           <p style={{ color: 'var(--text-faint)', fontSize: '0.786em', margin: 0, textAlign: 'center' }}>{t('calendar.localNote')}</p>
         </main>
