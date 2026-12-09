@@ -49,8 +49,6 @@ const addMine = (k, date, json) => {
 function ProgressRing({ percent = 0, size }) {
   const p = Math.max(0, Math.min(100, Math.round(percent)));
   const r = 46;
-  const a = (p / 100) * 2 * Math.PI - Math.PI / 2;
-  const dot = { cx: 50 + r * Math.cos(a), cy: 50 + r * Math.sin(a) };
   const len = 2 * Math.PI * r;
   return (
     <div style={{ position: 'relative', width: size, height: size }}>
@@ -58,7 +56,6 @@ function ProgressRing({ percent = 0, size }) {
         <circle cx="50" cy="50" r={r} fill="none" stroke="var(--line)" strokeWidth="5" />
         <circle cx="50" cy="50" r={r} fill="none" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round"
           strokeDasharray={len} strokeDashoffset={len * (1 - p / 100)} transform="rotate(-90 50 50)" style={{ transition: 'stroke-dashoffset 0.3s' }} />
-        {p > 0 && <circle cx={dot.cx} cy={dot.cy} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />}
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.4em', color: 'var(--text-strong)' }}>{p}%</div>
     </div>
@@ -811,7 +808,7 @@ export default function Calendar() {
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
             <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
-              <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite reverse' : 'none' }}>
+              <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite' : 'none' }}>
                 <Icon name="refresh" size={fontPx * 1.95} strokeWidth={1.74} />
               </span>
             </button>
@@ -858,7 +855,7 @@ export default function Calendar() {
         )}
 
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
-        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px` }}>
+        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
           <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => {
               const off = !WEEKDAYS.includes(w) && !annualHas(sheet?.annual, dateOf(w)); // 土・日は、年間予定表に行が無いと選べない(表示はする)
@@ -872,7 +869,7 @@ export default function Calendar() {
 
           <div aria-hidden style={{ height: 1, flexShrink: 0, background: 'var(--text-faint)' }} />
           <div style={{ paddingTop: `${SP.sm}px` }}>
-          <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '2.6em 1fr', columnGap: `${SP.sm * 2}px`, rowGap: `${SP.sm}px` }}>
+          <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '2.6em 1fr', gridTemplateRows: 'repeat(7, minmax(0, 1fr))', height: `calc(7 * 5.2em + ${SP.sm * 6}px)`, columnGap: `${SP.sm * 2}px`, rowGap: `${SP.sm}px` }}>
           <div aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(2.6em + ${SP.sm}px)`, width: 1, background: 'var(--text-faint)' }} />
             {PERIODS.map((p) => {
               const w = day;
