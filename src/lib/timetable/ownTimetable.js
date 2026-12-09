@@ -49,6 +49,13 @@ export function resolveElectiveBlock(block, grade, chosen = []) {
   return block.map((row) => row.map((c) => (typeof c === 'string' && names[c] !== undefined ? names[c] : c)));
 }
 
+// 手入力の候補: 学年の教科から、選択教科の群の教科を外し、選んだ選択教科だけを足す
+export function manualSubjectsFor(key, chosen = []) {
+  const grade = key.split('-')[0];
+  const electives = electiveSubjectsOf(grade);
+  return [...new Set([...(subjects[grade] || []).filter((n) => !electives.includes(n)), ...chosen])];
+}
+
 // 全学年の選択教科(表の枠に選択教科の印を付けるため)
 const ALL_ELECTIVES = Object.keys(settingsOptions.electiveSubjectsByGrade).flatMap((g) => electiveSubjectsOf(g));
 
