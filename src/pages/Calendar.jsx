@@ -207,8 +207,7 @@ const noteEventsOf = (note) => String(note).split(/\r?\n/).map((s) => s.trim()).
   const range = `${m[1].padStart(2, '0')}:${m[2]} - ${m[3].padStart(2, '0')}:${m[4]}`;
   return { title, detail: rest ? `${range} / ${rest}` : range };
 });
-const NOTE_HEADING_STYLE = { margin: `0 0 ${SP.md}px`, fontSize: '1.05em', fontWeight: 700, color: 'var(--text-strong)' }; // 「10月24日(木)の予定」の見出し
-const NOTE_CARD_STYLE = { position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface)', boxShadow: 'var(--shadow-card)', padding: `${SP.base * 0.85}px ${SP.base * 1.1}px ${SP.base * 0.85}px calc(${SP.base * 1.1}px + 9px)` }; // 予定ごとのカード(白い面に薄い影。左端にオレンジの色棒)
+const NOTE_CARD_STYLE = { position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface-2, var(--surface))', boxShadow: 'none', padding: `${SP.base * 0.85}px ${SP.base * 1.1}px ${SP.base * 0.85}px calc(${SP.base * 1.1}px + 9px)` }; // 予定ごとのカード(白い面に薄い影。左端にオレンジの色棒)
 const NOTE_BAR_STYLE = { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5, background: '#FF7A1A' }; // カード左端の色棒
 const NOTE_TITLE_STYLE = { color: 'var(--text-strong)', fontWeight: 700, lineHeight: 1.5 }; // 予定の名前
 const NOTE_DETAIL_STYLE = { color: 'var(--text-muted)', fontSize: '0.88em', lineHeight: 1.5, marginTop: '0.2em' }; // 時刻・場所の行
@@ -917,8 +916,7 @@ export default function Calendar() {
           </div>
         </div>
         {note && (
-          <section aria-label={t('calendar.annualTitle')} style={{ marginTop: SP.xl }}>
-            <h2 style={NOTE_HEADING_STYLE}>{t('calendar.dayPlanTitle', { m: dayDate.getMonth() + 1, d: dayDate.getDate(), w: COLUMNS[(dayDate.getDay() + 6) % 7] })}</h2>
+          <section aria-label={t('calendar.annualTitle')} style={{ marginTop: SP.md }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: SP.md }}>
               {noteEventsOf(note).map((ev, i) => (
                 <div key={i} style={NOTE_CARD_STYLE}>
