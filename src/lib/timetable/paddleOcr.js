@@ -40,10 +40,10 @@ function getWorker() {
   if (!worker) {
     worker = new Worker(new URL('./ocr.worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => {
-      const { id, type, text, items, message, timing } = e.data;
+      const { id, type, text, items, message, timing, percent } = e.data;
       const job = pending.get(id);
       if (!job) return;
-      if (type === 'status') job.onStatus(text);
+      if (type === 'status') job.onStatus(text, percent);
       else {
         pending.delete(id);
         if (type === 'done') {

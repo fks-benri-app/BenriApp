@@ -7,6 +7,7 @@ const mdOf = (s) => String(s).split(/[/-]/).slice(-2).map((x) => +x).join('/');
 const findRow = (rows, date) => (rows || []).find((r) => r[0] && mdOf(r[0]) === mdOf(date));
 export const sameMd = (s, date) => mdOf(s) === `${date.getMonth() + 1}/${date.getDate()}`;
 // 年間予定表の B 列の予定の文言(「通常」や空なら、空の文字)
+export const annualHas = (annual, date) => !!findRow(annual, `${date.getMonth() + 1}/${date.getDate()}`); // 年間予定表に、その日の行があるか(土・日の表示に使う)
 export const annualNoteOf = (annual, date) => { const t = findRow(annual, `${date.getMonth() + 1}/${date.getDate()}`)?.[1]; return t && t !== '通常' ? String(t) : ''; };
 const nameOf = (v) => (typeof v === 'string' ? v : v?.name || '');
 
@@ -15,7 +16,8 @@ const nameOf = (v) => (typeof v === 'string' ? v : v?.name || '');
 export function resolveDay({ date, key, base, annual, special, templates, temporary = [] }) {
   const wd = DAY_COL[date.getDay()];
   const md = `${date.getMonth() + 1}/${date.getDate()}`;
-  if (!wd) return []; // 土・日は表示しない
+  const an = findRow(annual, md); // 土・日は、年間予定表に行があるときだけ出す
+  if (!wd && !an) return [];
   const [grade] = String(key).split('-');
   const col = base[0].indexOf(wd);
   const tokuCol = base[0].indexOf('特');
@@ -46,7 +48,6 @@ export function resolveDay({ date, key, base, annual, special, templates, tempor
   }
 
   // 年間予定表: 時程のテンプレート(F列)と、変更内容(G列のJSON)。JSONは対象の学年だけに当てる
-  const an = findRow(annual, md);
   const flagged = !!an && String(an[GRADE_FLAG_COL[grade]]).toLowerCase() === 'true';
   let tName = wd === '木' ? '木曜日' : '通常';
   if (an && an[5]) tName = an[5] === '考査' ? (flagged ? '考査_考査' : '考査_授業') : an[5];
