@@ -676,7 +676,8 @@ export default function Calendar() {
   const pressStart = (e, p, di) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     const rec = { x: e.clientX, y: e.clientY };
-    rec.timer = setTimeout(() => setSwap((s) => ({ ...s, drag: { from: { p, di }, name: s.names[p - 1][di], x: rec.x, y: rec.y } })), 350);
+    const box = e.currentTarget.getBoundingClientRect(); // 持ち上げる札を、元の枠と同じ大きさにする
+    rec.timer = setTimeout(() => setSwap((s) => ({ ...s, drag: { from: { p, di }, name: s.names[p - 1][di], x: rec.x, y: rec.y, w: box.width, h: box.height } })), 350);
     pressRef.current = rec;
   };
   const pressMove = (e) => {
@@ -967,7 +968,7 @@ export default function Calendar() {
             );
           })()}
           {swap.drag && (
-            <div style={{ position: 'fixed', left: swap.drag.x, top: swap.drag.y, transform: 'translate(-50%, -50%)', pointerEvents: 'none', padding: '0.4em 0.8em', borderRadius: '0.5em', ...swapStyle(swap.drag.name), fontWeight: 600, zIndex: 90, boxShadow: '0 6px 18px rgba(0, 0, 0, 0.25)' }}>{shortSubject(swap.drag.name)}</div>
+            <div style={{ position: 'fixed', left: swap.drag.x, top: swap.drag.y, transform: 'translate(-50%, -50%)', pointerEvents: 'none', width: swap.drag.w, height: swap.drag.h, boxSizing: 'border-box', borderRadius: '0.5em', ...swapStyle(swap.drag.name), padding: '0.3em', fontSize: '0.8em', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', zIndex: 90, boxShadow: '0 6px 18px rgba(0, 0, 0, 0.25)' }}>{shortSubject(swap.drag.name)}</div>
           )}
         </BottomSheet>
       )}
