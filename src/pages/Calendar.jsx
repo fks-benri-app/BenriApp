@@ -45,6 +45,25 @@ const addMine = (k, date, json) => {
   const list = peekLive(mineKey(k)) || [];
   if (!list.some((x) => x.date === date && x.json === json)) rememberValue(mineKey(k), [...list, { date, json }]);
 };
+// 読み込みの進み: 真ん中の大きな円に%(12時から時計回りに伸びる)
+function ProgressRing({ percent = 0, size }) {
+  const p = Math.max(0, Math.min(100, Math.round(percent)));
+  const r = 46;
+  const a = (p / 100) * 2 * Math.PI - Math.PI / 2;
+  const dot = { cx: 50 + r * Math.cos(a), cy: 50 + r * Math.sin(a) };
+  const len = 2 * Math.PI * r;
+  return (
+    <div style={{ position: 'relative', width: size, height: size }}>
+      <svg viewBox="0 0 100 100" width={size} height={size} style={{ position: 'absolute', inset: 0 }}>
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--line)" strokeWidth="5" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round"
+          strokeDasharray={len} strokeDashoffset={len * (1 - p / 100)} transform="rotate(-90 50 50)" style={{ transition: 'stroke-dashoffset 0.3s' }} />
+        {p > 0 && <circle cx={dot.cx} cy={dot.cy} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />}
+      </svg>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.4em', color: 'var(--text-strong)' }}>{p}%</div>
+    </div>
+  );
+}
 const nameOfCell = (v) => (typeof v === 'string' ? v : v?.name || '');
 // 修正案と決定版の違い(変わったコマだけ)
 function diffBlocks(base, next) {
@@ -540,8 +559,7 @@ export default function Calendar() {
         <main style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.857em', padding: '1.143em', boxSizing: 'border-box' }}>
           {busy ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.857em' }}>
-              <Icon name="refresh" size={fontPx * 3} strokeWidth={1.6} style={{ animation: 'spin 1s linear infinite', color: 'var(--text-strong)' }} />
-              {percent !== null && <div style={{ fontSize: '1.6em', fontWeight: 700, color: 'var(--text-strong)' }}>{percent}%</div>}
+              <ProgressRing percent={percent ?? 0} size={fontPx * 8} />
               {status && <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0, textAlign: 'center' }}>{status}</p>}
             </div>
           ) : (<>

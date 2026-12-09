@@ -20,7 +20,7 @@ async function fetchBuffer(url) {
 function loadService(post) {
   if (!servicePromise) {
     servicePromise = (async () => {
-      post({ type: 'status', text: 'モデルを読み込み中…(初回だけ約20MB)' });
+      post({ type: 'status', text: 'モデルを読み込み中…(初回だけ約20MB)', percent: 5 });
       const ort = await import(/* @vite-ignore */ ORT_MODULE_URL);
       ort.env.wasm.wasmPaths = ORT_BASE;
       ort.env.wasm.numThreads = 1; // 複数スレッドには、特別な HTTP ヘッダーが要るので使わない
@@ -51,7 +51,7 @@ function loadService(post) {
       const lines = dictText.split(/\r?\n/);
       if (lines[lines.length - 1] === '') lines.pop();
       const dictionary = ['', ...lines.slice(1), ' '];
-      post({ type: 'status', text: '文字認識を準備中…' });
+      post({ type: 'status', text: '文字認識を準備中…', percent: 15 });
       return PaddleOcrService.createInstance({
         ort: ortGpu,
         modelPreset: 'PP-OCRv5_mobile',
@@ -92,19 +92,19 @@ self.onmessage = async (e) => {
     const t0 = performance.now();
     const service = await loadService(post);
     const tLoaded = performance.now();
-    post({ type: 'status', text: '写真を読み込み中…' });
+    post({ type: 'status', text: '写真を読み込み中…', percent: 25 });
     const pixels = await fileToPixels(file);
-    post({ type: 'status', text: '文字を探しています…' });
+    post({ type: 'status', text: '文字を探しています…', percent: 30 });
     // 段階の時間: 読み込み(初回だけ大きい)・検出(最初の認識の知らせまで)・認識(残り)
     const tStart = performance.now();
     let tRec = null;
     const results = await service.recognize(pixels, {
       detection: detectionOptions(fine),
       onProgress(p) {
-        if (p.type === 'det') post({ type: 'status', text: '文字を探しています…' });
+        if (p.type === 'det') post({ type: 'status', text: '文字を探しています…', percent: 35 });
         else if (p.type === 'rec' && p.progress) {
           if (tRec === null) tRec = performance.now();
-          post({ type: 'status', text: `読み取り中 ${p.progress.current}/${p.progress.total}`, percent: Math.round((p.progress.current / p.progress.total) * 100) });
+          post({ type: 'status', text: `読み取り中 ${p.progress.current}/${p.progress.total}`, percent: 35 + Math.round((p.progress.current / p.progress.total) * 65) });
         }
       },
     });
