@@ -141,6 +141,7 @@ function markFcmDirty_() {
 }
 
 function fcmSyncStudent_(studentId) {
+  setReadLabel_('fcmSyncStudent');
   if (!USE_FCM) return;
   const props = PropertiesService.getUserProperties();
   const last = Number(props.getProperty('fcmSyncAt') || 0);

@@ -18,6 +18,7 @@ const CLEANUP_MAX_ROUNDS = 50;    // 1回の実行での上限(暴走防止)
 const CLEANUP_TIME_BUDGET_MS = 4 * 60 * 1000; // 1回の実行の時間の上限(GAS の 6 分より前で止める)
 
 function cleanupExpiredPosts() {
+  setReadLabel_('cleanupExpiredPosts');
   const nowIso = new Date().toISOString();
   const startedAt = Date.now();
   let deletedTotal = 0;

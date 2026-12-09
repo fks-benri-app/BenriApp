@@ -24,6 +24,7 @@ function unreadRemove_(studentId, key) {
 
 // 既読の印(state/{生徒ID}/{鍵} = 投稿の受け取った時刻)のうち、7日より古いものを消す。毎日1回のトリガーから呼ぶ
 function pruneReadState() {
+  setReadLabel_('pruneReadState');
   const now = Date.now();
   const all = rtdbGet_('state') || {};
   Object.keys(all).forEach(function (id) {
