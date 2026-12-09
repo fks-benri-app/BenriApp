@@ -152,8 +152,6 @@ const cellStyle = {
   flexDirection: 'column',
   justifyContent: 'space-between', // 上に授業名、下に教室と時間(Canva の見本)
   background: 'var(--surface-2, var(--surface))',
-  outline: '1px var(--line) solid',
-  outlineOffset: '-1px',
   minWidth: 0,
   overflow: 'hidden',
   padding: `${SP.base}px`,
@@ -859,7 +857,7 @@ export default function Calendar() {
         )}
 
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, outline: '1px var(--line) solid', outlineOffset: '-1px', padding: `${SP.md}px` }}>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px` }}>
           <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => {
               const off = !WEEKDAYS.includes(w) && !annualHas(sheet?.annual, dateOf(w)); // 土・日は、年間予定表に行が無いと選べない(表示はする)
@@ -1041,7 +1039,7 @@ export default function Calendar() {
                   const hi = (from && from.p === p && from.di === di) || (swap.mode === 'name' && swap.picking && swap.picking.p === p && swap.picking.di === di);
                   return (
                     <div key={w} data-cell={`${p}-${di}`} onPointerDown={swap.mode === 'swap' ? (e) => pressStart(e, p, di) : undefined} onPointerMove={pressMove} onPointerUp={pressEnd} onPointerCancel={pressEnd} onClick={swap.mode === 'name' ? () => setSwap((x) => ({ ...x, picking: { p, di } })) : undefined}
-                      style={{ minHeight: 'clamp(2.6em, 7vh, 3.4em)', borderRadius: '0.5em', ...swapStyle(swap.names[p - 1][di]), transition: 'background 0.2s', outline: hi ? '3px solid var(--accent, #1E6FD9)' : '1px var(--line) solid', outlineOffset: hi ? '-3px' : '-1px', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
+                      style={{ minHeight: 'clamp(2.6em, 7vh, 3.4em)', borderRadius: '0.5em', ...swapStyle(swap.names[p - 1][di]), transition: 'background 0.2s', outline: hi ? '3px solid var(--accent, #1E6FD9)' : 'none', outlineOffset: hi ? '-3px' : '0', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
                       {shortSubject(swap.names[p - 1][di])}
                     </div>
                   );
