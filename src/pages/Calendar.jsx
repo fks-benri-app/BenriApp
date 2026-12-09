@@ -195,7 +195,7 @@ const dayTabStyle = {
   fontWeight: 600,
   cursor: 'pointer',
 };
-const NOTE_STYLE = { marginTop: `${SP.md}px`, padding: `${SP.base}px ${SP.base * 1.3}px`, position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface-2, var(--surface))', boxShadow: 'none', color: 'var(--text-strong)', fontWeight: 600, lineHeight: 1.6 }; // 年間予定表の予定のカード(角は lg、左の青い帯は中に置く。影はつけない)
+const NOTE_STYLE = { marginTop: `${SP.md}px`, padding: `${SP.base}px ${SP.base * 1.3}px ${SP.base}px calc(${SP.base * 1.3}px + 16px)`, position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface-2, var(--surface))', boxShadow: 'none', color: 'var(--text-strong)', fontWeight: 600, lineHeight: 1.6 }; // 年間予定表の予定のカード(角は lg。左の色棒はカードの中に入れる。影はつけない)
 const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: 'var(--on-accent)' };
 const dayTabTodayStyle = { ...dayTabStyle, background: 'var(--line)', color: 'var(--text-strong)' }; // 今日の曜日(選ばれていないとき灰色)
 
@@ -902,7 +902,7 @@ export default function Calendar() {
         </div>
         {note && (
           <div style={NOTE_STYLE}>
-            <div aria-hidden style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, background: 'var(--accent, #1E6FD9)' }} />
+            <div aria-hidden style={{ position: 'absolute', left: 8, top: 10, bottom: 10, width: 4, borderRadius: 999, background: 'var(--accent, #1E6FD9)' }} />
             <div style={{ color: 'var(--text-muted)', fontSize: '0.8em', fontWeight: 600, marginBottom: '0.3em' }}>{t('calendar.annualTitle')}</div>
             {note}
           </div>
