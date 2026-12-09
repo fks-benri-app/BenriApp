@@ -205,7 +205,7 @@ const noteEventsOf = (note) => String(note).split(/\r?\n/).map((s) => s.trim()).
   const range = `${m[1].padStart(2, '0')}:${m[2]} - ${m[3].padStart(2, '0')}:${m[4]}`;
   return { title, detail: rest ? `${range} / ${rest}` : range };
 });
-const NOTE_CARD_STYLE = { position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface-2, var(--surface))', boxShadow: 'none', padding: `${SP.base * 0.85}px ${SP.base * 1.1}px ${SP.base * 0.85}px calc(${SP.base * 1.1}px + 9px)` }; // 予定ごとのカード(白い面に薄い影。左端にオレンジの色棒)
+const NOTE_CARD_STYLE = { position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface-2, var(--surface))', boxShadow: 'none', padding: `${SP.base * 1.2}px ${SP.base * 1.1}px ${SP.base * 1.2}px calc(${SP.base * 1.1}px + 9px)` }; // 予定ごとのカード(白い面に薄い影。左端にオレンジの色棒)
 const NOTE_BAR_STYLE = { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5, background: '#FF7A1A' }; // カード左端の色棒
 const NOTE_TITLE_STYLE = { color: 'var(--text-strong)', fontWeight: 700, lineHeight: 1.5 }; // 予定の名前
 const NOTE_DETAIL_STYLE = { color: 'var(--text-muted)', fontSize: '0.88em', lineHeight: 1.5, marginTop: '0.2em' }; // 時刻・場所の行
@@ -227,6 +227,7 @@ const selectStyle = {
   padding: '0.429em 0.857em',
   borderRadius: '999px',
   border: '1px var(--line) solid',
+  outline: 'none', // 選んだときに太い枠が出ないように
   background: 'var(--surface)',
   color: 'var(--text-strong)',
 };
@@ -792,8 +793,8 @@ export default function Calendar() {
       <TitleHeader
         title={t('calendar.title')}
         below={(
-          // 表示の切り替え(今は授業表だけ。年間行事表と月のカレンダーは準備中)
-          <>
+          // 表示の切り替え(今は授業表だけ。年間行事表と月のカレンダーは準備中)。負の余白で、ヘッダーの間隔を詰める
+          <div style={{ marginTop: '-0.357em', marginBottom: '-0.643em' }}>
           <select aria-label={t('calendar.viewLabel')} defaultValue="timetable" style={selectStyle}>
             <option value="year" disabled>{t('calendar.viewYear')}</option>
             <option value="month" disabled>{t('calendar.viewMonth')}</option>
@@ -805,7 +806,7 @@ export default function Calendar() {
               <button type="button" onClick={() => setTick((n) => n + 1)} style={{ padding: '0.4em 0.9em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.retry')}</button>
             </div>
           )}
-          </>
+          </div>
         )}
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
@@ -857,7 +858,7 @@ export default function Calendar() {
         )}
 
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px` }}>
+        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px` }}>
           <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => {
               const off = !WEEKDAYS.includes(w) && !annualHas(sheet?.annual, dateOf(w)); // 土・日は、年間予定表に行が無いと選べない(表示はする)
@@ -870,7 +871,7 @@ export default function Calendar() {
           </div>
 
           <div aria-hidden style={{ height: 1, flexShrink: 0, background: 'var(--text-faint)' }} />
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingTop: `${SP.sm}px` }}>
+          <div style={{ paddingTop: `${SP.sm}px` }}>
           <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '2.6em 1fr', columnGap: `${SP.sm * 2}px`, rowGap: `${SP.sm}px` }}>
           <div aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, left: `calc(2.6em + ${SP.sm}px)`, width: 1, background: 'var(--text-faint)' }} />
             {PERIODS.map((p) => {
@@ -914,7 +915,7 @@ export default function Calendar() {
           </div>
         </div>
         {note && (
-          <section aria-label={t('calendar.annualTitle')} style={{ marginTop: SP.md }}>
+          <section aria-label={t('calendar.annualTitle')} style={{ marginTop: 0 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: SP.md }}>
               {noteEventsOf(note).map((ev, i) => (
                 <div key={i} style={NOTE_CARD_STYLE}>
