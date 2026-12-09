@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import BottomNav from '../components/BottomNav';
 import { TitleHeader } from '../components/ClassBackdrop';
 import { useIdentity } from '../auth/identity';
-import { useProfile, gradeOf } from '../lib/profile/profile';
+import { useProfile, gradeOf, electiveGroupsOf } from '../lib/profile/profile';
 import { recognizeWithPaddle } from '../lib/timetable/paddleOcr';
 import { buildGridByLabels } from '../lib/timetable/timetableGrid';
 import { WEEKDAYS, PERIODS, manualSubjectsFor, timetableKeyOf, loadTimetable, saveTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock, shortSubject } from '../lib/timetable/ownTimetable';
@@ -258,6 +258,8 @@ export default function Calendar() {
   const studentId = identity?.id;
   const profile = useProfile(studentId);
   const key = studentId ? timetableKeyOf(studentId, profile.courseLetter) : null;
+  // みんなに届く案(修正・臨時)の候補: 選択教科の群の名前と、選択教科ではない教科だけ(個人の選択は入れない)
+  const sharedSubjects = [...Object.keys(electiveGroupsOf(gradeOf(studentId))), ...manualSubjectsFor(key, [])];
   // 前に読んだシートを端末に残し、次はそれを先に出す(読み込みが終わったら差し替える)
   const [sheetLoad, setSheetLoad] = useState(() => (key && peekLive(sheetCacheKey(key)) ? 'ready' : 'loading')); // 'loading' | 'ready' | 'failed'(失敗したら、端末の表を使う)
   const [sheet, setSheet] = useState(() => (key ? peekLive(sheetCacheKey(key)) : null));
@@ -892,7 +894,7 @@ export default function Calendar() {
                 <span style={{ width: '2.5em', color: 'var(--text-muted)' }}>{t('calendar.period', { n: p })}</span>
                 <select value={editDraft[p][editCol] ?? ''} onChange={(e) => setCell(p, e.target.value)} style={{ flex: 1, minWidth: 0, padding: '0.5em 0.7em', borderRadius: '0.6em', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' }}>
                   <option value="">{t('calendar.none')}</option>
-                  {[...new Set([...manualSubjectsFor(key, profile.electiveSubjects), editDraft[p][editCol] ?? ''])].filter(Boolean).map((n) => <option key={n} value={n}>{n}</option>)}
+                  {[...new Set([...sharedSubjects, editDraft[p][editCol] ?? ''])].filter(Boolean).map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
             ))}
@@ -931,7 +933,7 @@ export default function Calendar() {
           {swap.mode === 'name' && swap.picking && (() => {
             const { p, di } = swap.picking;
             const cur = swap.names[p - 1][di];
-            const opts = [...new Set([...manualSubjectsFor(key, profile.electiveSubjects), cur].filter(Boolean))];
+            const opts = [...new Set([...sharedSubjects, cur].filter(Boolean))];
             return (
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.6em' }}>
                 <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{WEEKDAYS[di]} {t('calendar.period', { n: p })}</span>
