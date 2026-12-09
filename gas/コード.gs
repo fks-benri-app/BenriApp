@@ -164,6 +164,7 @@ function importRecentPosts_(studentId, props) {
 }
 
 function checkNewAssignments() {
+  setReadLabel_('checkNewAssignments');
   if (isQuietHour_()) return;
 
   const props = PropertiesService.getUserProperties();

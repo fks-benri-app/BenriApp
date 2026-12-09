@@ -35,7 +35,12 @@ function fsRequest_(url, method, bodyObj) {
     opts.contentType = 'application/json';
     opts.payload = JSON.stringify(bodyObj);
   }
-  return UrlFetchApp.fetch(url, opts);
+  const res = UrlFetchApp.fetch(url, opts);
+  // 読み取りだけ数える(書き込み・削除は数えない)。数えられなくても、読み取りの結果には影響させない
+  if (String(method).toLowerCase() === 'get' || url.indexOf(':runQuery') >= 0 || url.indexOf(':batchGet') >= 0) {
+    try { countReads_(readCountOf_(url, res)); } catch (e) { console.error('読み取りの計測に失敗: ' + e); }
+  }
+  return res;
 }
 
 // Classroom の投稿リンクから、全員で同じになる鍵を作る。作れなければ null(これまでどおりの通知にする)
@@ -86,6 +91,7 @@ function retryClaims_(studentId) {
 // 所属の授業を、本人の権限(カスタムクレーム courses)に書く。投稿の読み取りは、この一覧で判定する(ルールは exists を使わない)。
 // アプリは取り直したトークンで反映される。生徒がまだ一度もログインしていないとアカウントが無く、失敗する(次回また試す)。
 function syncCourseClaims_(studentId) {
+  setReadLabel_('appOpenClaims');
   const courses = fsListDocs_('/users/' + encodeURIComponent(studentId) + '/courses').map(function (d) {
     return decodeURIComponent(d.name.split('/').pop());
   });
@@ -418,6 +424,7 @@ var saveFailed_ = false;
 // 新着1件の通知を、授業の中で共有する。
 // true を返したら、この投稿の通知は済んだ(自分で送らなくてよい)。false なら、これまでどおり自分に送る。
 function notifyShared_(studentId, item) {
+  setReadLabel_('notifyShared');
   const ref = parsePostLink_(item.info.link);
   if (!ref || item.docId !== ref.postKey || !item.rec) return false;
 
@@ -636,6 +643,7 @@ function recordSaveFailure_(postKey, studentId, error) {
 
 // 毎朝、前日までの保存の失敗を、管理者(スクリプトプロパティ ADMIN_EMAIL)にまとめて知らせる。知らせたものは消す
 function reportSaveFailures() {
+  setReadLabel_('reportSaveFailures');
   const all = rtdbGet_('ops/saveFailures') || {};
   const ids = Object.keys(all);
   if (ids.length === 0) return;
@@ -660,6 +668,7 @@ function setupReportTrigger() {
 }
 
 function flushPendingShared_(studentId) {
+  setReadLabel_('flushPendingShared');
   const props = PropertiesService.getUserProperties();
   const raw = props.getProperty('sharePending');
   if (!raw) return;

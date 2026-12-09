@@ -13,6 +13,7 @@ const REMINDER_STALE_MS = 3 * 24 * 3600 * 1000;
 const TOKEN_CACHE_SEC = 1800;
 
 function sendScheduledReminders() {
+  setReadLabel_('sendScheduledReminders');
   const now = Date.now();
   // indexOn("at") を使い、時刻が今より前のものだけを取る(全員分を丸ごと読まない)
   const query = 'orderBy=' + encodeURIComponent('"at"') + '&endAt=' + now + '&limitToFirst=' + REMINDER_BATCH_MAX;
