@@ -13,7 +13,7 @@ import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import { THEMES } from '../lib/ui/themes';
-import { fetchTimetableSheets, blockFromTable, initBaseBlock } from '../lib/timetable/timetableSheet';
+import { fetchTimetableSheets, fetchTimetableBlock, blockFromTable, initBaseBlock } from '../lib/timetable/timetableSheet';
 import { annualHas, annualNoteOf, resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
@@ -195,7 +195,7 @@ const dayTabStyle = {
   fontWeight: 600,
   cursor: 'pointer',
 };
-const NOTE_STYLE = { marginTop: `${SP.md}px`, padding: `${SP.base}px`, borderRadius: `${RADIUS.xl}px`, background: 'var(--surface-2, var(--surface))', outline: '1px var(--line) solid', outlineOffset: '-1px', color: 'var(--text-strong)', fontWeight: 600 }; // 年間予定表の予定のカード
+const NOTE_STYLE = { marginTop: `${SP.md}px`, padding: `${SP.base}px ${SP.base * 1.3}px`, borderRadius: `${RADIUS.xl}px`, background: 'var(--surface-2, var(--surface))', borderLeft: '4px solid var(--accent, #1E6FD9)', boxShadow: '0 2px 10px rgba(0,0,0,0.08)', color: 'var(--text-strong)', fontWeight: 600, lineHeight: 1.6 }; // 年間予定表の予定のカード(左に青い帯・影)
 const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: 'var(--on-accent)' };
 const dayTabTodayStyle = { ...dayTabStyle, background: 'var(--line)', color: 'var(--text-strong)' }; // 今日の曜日(選ばれていないとき灰色)
 
@@ -286,7 +286,10 @@ export default function Calendar() {
   const [sheetLoad, setSheetLoad] = useState(() => (key && peekLive(sheetCacheKey(key)) ? 'ready' : 'loading')); // 'loading' | 'ready' | 'failed'(失敗したら、端末の表を使う)
   const [sheet, setSheet] = useState(() => (key ? peekLive(sheetCacheKey(key)) : null));
   const [tick, setTick] = useState(0); // 再読み込み
+  const [reloading, setReloading] = useState(false); // 読み直し中(押したときに回す)
+  const [reloadFailed, setReloadFailed] = useState(false); // 読み直しに失敗した(表は前回のまま)
   const [discard, setDiscard] = useState(null); // 読み込んだ決定版が、未承認の自分の案を消すとき、その読み込み結果を置いておく
+  const [warn, setWarn] = useState(null); // 送る前の確認: 通常の授業の修正 / 授業交換・臨時授業
   const [choiceOpen, setChoiceOpen] = useState(false);
   const [proposalOpen, setProposalOpen] = useState(false); // 修正案(提案版)の確認と投票
   const [proposalCount, setProposalCount] = useState(0);
@@ -300,6 +303,20 @@ export default function Calendar() {
     let alive = true;
     const cached = peekLive(sheetCacheKey(key));
     if (cached) { setSheet(cached); setSheetLoad('ready'); } else setSheetLoad('loading');
+    setReloading(true);
+    setReloadFailed(false);
+    // 決定版だけを先に取って、表を早く出す(残りのタブは後から読む)。自分の案や待ちがあるときは、全体の結果に任せる
+    fetchTimetableBlock(key).then((block) => {
+      if (!alive || !hasBlock(block)) return;
+      if (peekLive(pendingBaseKey(key)) || peekLive(mineBaseKey(key))) return;
+      setSheet((s) => {
+        if (!s || JSON.stringify(s.base) === JSON.stringify(block)) return s;
+        const n = { ...s, base: block };
+        rememberValue(sheetCacheKey(key), n);
+        return n;
+      });
+      setSheetLoad('ready');
+    }).catch(() => {});
     fetchTimetableSheets(key)
       .then(([base, annual, special, tpl, temp, proposal]) => {
         if (!alive) return;
@@ -321,7 +338,12 @@ export default function Calendar() {
         setSheet(next);
         setSheetLoad('ready');
       })
-      .catch(() => { if (alive && !cached) setSheetLoad('failed'); });
+      .catch(() => {
+        if (!alive) return;
+        if (!cached) setSheetLoad('failed');
+        else setReloadFailed(true); // 前回の表は残す。失敗したことを知らせる(黙って止まって見えないように)
+      })
+      .finally(() => { if (alive) setReloading(false); });
     return () => { alive = false; };
   }, [key, tick]);
   const [slow, setSlow] = useState(false); // 読み込みが5秒を超えたら、待ってよいことを伝える
@@ -514,7 +536,7 @@ export default function Calendar() {
         footer={<button type="button" style={{ ...buttonStyle, alignSelf: 'center' }} onClick={saveManual}>{t('calendar.manualSave')}</button>}>
         <div role="tablist" style={{ display: 'flex', gap: '0.4em' }}>
           {MANUAL_DAYS.map((w) => (
-            <button key={w} type="button" role="tab" aria-selected={w === manualDay} onClick={() => setManualDay(w)} style={{ flex: 1, padding: '0.5em 0', border: 'none', borderRadius: '999px', background: w === manualDay ? ACCENT : 'var(--surface-2, var(--surface))', color: w === manualDay ? 'var(--on-accent)' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{w}</button>
+            <button key={w} type="button" role="tab" aria-selected={w === manualDay} onClick={() => setManualDay(w)} style={{ flex: 1, padding: '0.5em 0', textAlign: 'center', border: 'none', borderRadius: '999px', background: w === manualDay ? ACCENT : 'var(--surface-2, var(--surface))', color: w === manualDay ? 'var(--on-accent)' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{w}</button>
           ))}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em' }}>
@@ -758,16 +780,26 @@ export default function Calendar() {
         title={t('calendar.title')}
         below={(
           // 表示の切り替え(今は授業表だけ。年間行事表と月のカレンダーは準備中)
+          <>
           <select aria-label={t('calendar.viewLabel')} defaultValue="timetable" style={selectStyle}>
             <option value="year" disabled>{t('calendar.viewYear')}</option>
             <option value="month" disabled>{t('calendar.viewMonth')}</option>
             <option value="timetable">{t('calendar.viewTimetable')}</option>
           </select>
+          {reloadFailed && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.8em', marginTop: '0.6em', fontSize: '0.857em', color: 'var(--text-strong)' }}>
+              <span style={{ flex: 1, minWidth: 0 }}>{t('calendar.reloadFailed')}</span>
+              <button type="button" onClick={() => setTick((n) => n + 1)} style={{ padding: '0.4em 0.9em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.retry')}</button>
+            </div>
+          )}
+          </>
         )}
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
             <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
-              <Icon name="refresh" size={fontPx * 1.95} strokeWidth={1.74} />
+              <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite' : 'none' }}>
+                <Icon name="refresh" size={fontPx * 1.95} strokeWidth={1.74} />
+              </span>
             </button>
             <button type="button" aria-label={t('calendar.edit')} onClick={openEdit} style={HEADER_BUTTON}>
               <Icon name="edit" size={fontPx * 1.95} strokeWidth={1.74} />
@@ -781,9 +813,11 @@ export default function Calendar() {
 
       <main
         style={{
-          flex: 1,
-          minHeight: 0,
-          overflow: 'hidden', // 1画面に収める(スクロールしない)
+          flexShrink: 0, // 表は自分の高さのまま。年間予定表の card は、その下に続けて見せる(表を押しつぶさない)
+          overflow: 'visible',
+          userSelect: 'none', // 文字を選べないように(長押しで青い選択が出ないように)
+          WebkitUserSelect: 'none',
+          WebkitTouchCallout: 'none',
           padding: '0.857em 0 1.143em',
           paddingLeft: `max(${SP.xl}px, env(safe-area-inset-left, 0px))`,
           paddingRight: `max(${SP.xl}px, env(safe-area-inset-right, 0px))`,
@@ -865,9 +899,21 @@ export default function Calendar() {
           </div>
           </div>
         </div>
-        {note && <div style={NOTE_STYLE}>{note}</div>}
+        {note && (
+          <div style={NOTE_STYLE}>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.8em', fontWeight: 600, marginBottom: '0.3em' }}>{t('calendar.annualTitle')}</div>
+            {note}
+          </div>
+        )}
       </main>
 
+      {warn && (
+        <ModalDialog zIndex={70} onClose={() => setWarn(null)} title={t('calendar.warnTitle')}
+          actions={<DialogButton onClick={() => setWarn(null)}>{t('calendar.warnCancel')}</DialogButton>}>
+          <p style={{ color: 'var(--text-strong)', fontSize: '0.857em', margin: '0 0 0.8em', lineHeight: 1.6 }}>{t(warn.kind === 'base' ? 'calendar.warnBase' : 'calendar.warnTemp')}</p>
+          <DialogButton onClick={() => { const run = warn.run; setWarn(null); run(); }}>{t('calendar.warnOk')}</DialogButton>
+        </ModalDialog>
+      )}
       {discard && (
         <ModalDialog zIndex={70} onClose={() => setDiscard(null)} title={t('calendar.discardTitle')}
           actions={<DialogButton onClick={() => setDiscard(null)}>{t('calendar.discardCancel')}</DialogButton>}>
@@ -918,7 +964,7 @@ export default function Calendar() {
 
       {editDraft && (
         <BottomSheet title={t('calendar.edit')} onClose={() => setEditDraft(null)}
-          footer={<button type="button" style={{ ...buttonStyle, alignSelf: 'center' }} onClick={submitEdit}>{t('calendar.proposeSubmit')}</button>}>
+          footer={<button type="button" style={{ ...buttonStyle, alignSelf: 'center' }} onClick={() => setWarn({ kind: 'base', run: submitEdit })}>{t('calendar.proposeSubmit')}</button>}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5em', marginBottom: '0.8em' }}>
             {editDraft[0].map((h, i) => (i > 0 && h ? (
               <button key={i} type="button" onClick={() => setEditCol(i)} style={{ padding: '0.4em 0.9em', border: 'none', borderRadius: '999px', background: i === editCol ? ACCENT : 'var(--surface-2, var(--surface))', color: i === editCol ? 'var(--on-accent)' : 'var(--text-strong)', fontWeight: 600, cursor: 'pointer' }}>{h}</button>
@@ -952,7 +998,7 @@ export default function Calendar() {
               <button type="button" aria-label={t('calendar.modeName')} aria-pressed={swap.mode === 'name'} onClick={() => setSwap({ ...swap, mode: 'name', drag: null })} style={modeButtonStyle(swap.mode === 'name')}><Icon name="edit" size={fontPx * 1.3} strokeWidth={1.8} /></button>
             </div>
           )}
-          footer={<button type="button" style={{ ...buttonStyle, alignSelf: 'center' }} onClick={submitSwap}>{t('calendar.swapSubmit')}</button>}>
+          footer={<button type="button" style={{ ...buttonStyle, alignSelf: 'center' }} onClick={() => setWarn({ kind: 'temp', run: submitSwap })}>{t('calendar.swapSubmit')}</button>}>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{swap.mode === 'name' ? t('calendar.nameHint') : t('calendar.swapHint')}</p>
           <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: '2em repeat(5, 1fr)', gap: '0.3em', userSelect: 'none' }}>
             <div />
@@ -964,7 +1010,7 @@ export default function Calendar() {
                   const from = swap.drag?.from;
                   return (
                     <div key={w} data-cell={`${p}-${di}`} onPointerDown={swap.mode === 'swap' ? (e) => pressStart(e, p, di) : undefined} onPointerMove={pressMove} onPointerUp={pressEnd} onPointerCancel={pressEnd} onClick={swap.mode === 'name' ? () => setSwap((x) => ({ ...x, picking: { p, di } })) : undefined}
-                      style={{ minHeight: 'clamp(2.6em, 7vh, 3.4em)', borderRadius: '0.5em', ...swapStyle(swap.names[p - 1][di]), transition: 'background 0.2s', outline: '1px var(--line) solid', outlineOffset: '-1px', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
+                      style={{ minHeight: 'clamp(2.6em, 7vh, 3.4em)', borderRadius: '0.5em', ...swapStyle(swap.names[p - 1][di]), transition: 'background 0.2s', outline: from && from.p === p && from.di === di ? '3px solid var(--accent, #1E6FD9)' : '1px var(--line) solid', outlineOffset: from && from.p === p && from.di === di ? '-3px' : '-1px', padding: '0.3em', fontSize: '0.8em', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', wordBreak: 'break-all', opacity: from && from.p === p && from.di === di ? 0.35 : 1, touchAction: 'none' }}>
                       {shortSubject(swap.names[p - 1][di])}
                     </div>
                   );
