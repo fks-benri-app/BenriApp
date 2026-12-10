@@ -126,6 +126,7 @@ function ProposalGrid({ block, base }) {
   );
 }
 
+const DOT_STYLE = { position: 'absolute', right: 0, bottom: 0, minWidth: '0.9em', height: '0.9em', padding: '0 0.2em', borderRadius: '999px', background: 'var(--danger-bg)', color: 'var(--danger-fg)', fontSize: '0.6em', fontWeight: 800, lineHeight: '0.9em', textAlign: 'center', boxShadow: '0 0 0 2px var(--surface)' }; // 赤い丸(通知の印)
 const HEADER_BUTTON = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '1.571em', height: '1.571em', padding: 0, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-strong)' }; // 右上の操作(大きさをそろえる)
 const isConfirmed = (r) => String(r[4]).toLowerCase() === 'true';
 const hasBlock = (base) => Boolean(base) && base.slice(1).some((r) => r.slice(1).some((c) => c));
@@ -316,7 +317,6 @@ export default function Calendar() {
   const [discard, setDiscard] = useState(null); // 読み込んだ決定版が、未承認の自分の案を消すとき、その読み込み結果を置いておく
   const [warn, setWarn] = useState(null); // 送る前の確認: 通常の授業の修正 / 授業交換・臨時授業
   const [choiceOpen, setChoiceOpen] = useState(false);
-  const [alertOpen, setAlertOpen] = useState(false); // 「!」(再読み込みに失敗)のダイアログ
   const [proposalOpen, setProposalOpen] = useState(false); // 修正案(提案版)の確認と投票
   const [proposalCount, setProposalCount] = useState(0);
   const [editDraft, setEditDraft] = useState(null); // 修正の下書き(決定版の表のコピー)。null なら閉じている
@@ -643,8 +643,8 @@ export default function Calendar() {
   const viewBase = mineBase ? mineBase.block : sheet?.base; // 自分の修正案が出ていれば、それを見せる
   const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine] }) : null;
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
-  // この日の案。確定したものが無く、案が2つ以上あるときだけ「更新しますか？」を出す
-  const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r) && ![...mine, ...rejected].some((x) => sameMd(x.date, r[0]) && x.json === r[2]));
+  // 投票待ちの案(全部の日)。確定したもの・自分が出したもの・拒否したものは出さない
+  const pendingVotes = temp.filter((r) => r[2] && !isConfirmed(r) && !temp.some((c) => isConfirmed(c) && sameMd(c[0], r[0])) && ![...mine, ...rejected].some((x) => sameMd(x.date, r[0]) && x.json === r[2]));
   // 臨時版の案の中身を「今の授業 → 変更後」で並べる
   const curNameAt = (md, period) => {
     if (!viewBase) return '';
@@ -663,9 +663,7 @@ export default function Calendar() {
   };
   // 修正案があって、見た印と違うとき、バナーを出す
   const proposalPending = Boolean(sheet?.proposal && JSON.stringify(sheet.proposal) !== JSON.stringify(sheet.base) && JSON.stringify(sheet.proposal) !== JSON.stringify(peekLive(seenProposalKey(key))) && !(mineBase && sameBlock(sheet.proposal, mineBase.block)));
-  const dayDecided = temp.some((r) => isConfirmed(r) && sameMd(r[0], dayDate));
-  const voteOpen = dayCands.length > 0 && !dayDecided; // 投票があるとき、表の右上に数を出す
-  const badge = reloadFailed ? '!' : String(dayCands.reduce((n, r) => n + (Number(r[3]) || 0), 0)); // 再読み込みに失敗したら「!」、投票があれば票の数
+  const voteOpen = pendingVotes.length > 0;
   // 送った後の表示は、待たずに先に変える。返った件数と確定で、臨時版の表の写しだけを直す(全体の読み直しはしない)
   const putTemp = (temp) => { const next = { ...sheet, temp }; rememberValue(sheetCacheKey(key), next); setSheet(next); };
   async function choose(r) {
@@ -820,15 +818,20 @@ export default function Calendar() {
         )}
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
-            <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={HEADER_BUTTON}>
+            <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={{ ...HEADER_BUTTON, position: 'relative' }}>
               <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
                 <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite reverse' : 'none' }}>
                   <Icon name="refresh" size={fontPx * 1.95} strokeWidth={1.74} />
                 </span>
               </span>
+              {reloadFailed && <span aria-hidden style={DOT_STYLE}>!</span>}
             </button>
             <button type="button" aria-label={t('calendar.edit')} onClick={openEdit} style={HEADER_BUTTON}>
               <Icon name="edit" size={fontPx * 1.95} strokeWidth={1.74} />
+            </button>
+            <button type="button" aria-label={t('calendar.choiceTitle')} disabled={!voteOpen} onClick={() => setChoiceOpen(true)} style={{ ...HEADER_BUTTON, position: 'relative', opacity: voteOpen ? 1 : 0.35 }}>
+              <Icon name="vote" size={fontPx * 1.95} strokeWidth={1.74} />
+              {voteOpen && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
             <span style={HEADER_BUTTON}>
               <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
@@ -865,11 +868,8 @@ export default function Calendar() {
         <div style={{ display: 'flex', flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-start' : 'stretch', gap: '0.857em' }}>
         <div style={{ position: 'relative', flex: wide ? '1 1 0' : 'none', minWidth: 0 }}>
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
-        <div style={{ flexShrink: 0, position: 'relative', display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
-          {(voteOpen || reloadFailed) && (
-            <button type="button" aria-label={badge} onClick={() => (reloadFailed ? setAlertOpen(true) : setChoiceOpen(true))} style={{ position: 'absolute', top: SP.xs, right: SP.xs, zIndex: 1, minWidth: '3em', height: '3em', padding: 0, border: 'none', borderRadius: '999px', background: 'var(--danger-bg)', color: 'var(--danger-fg)', fontWeight: 800, fontSize: '1.2em', lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{badge}</button>
-          )}
-          <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px`, paddingRight: voteOpen || reloadFailed ? '3.4em' : undefined }}>
+        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
+            <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => {
               const off = !WEEKDAYS.includes(w) && !annualHas(sheet?.annual, dateOf(w)); // 土・日は、年間予定表に行が無いと選べない(表示はする)
               return (
@@ -977,14 +977,10 @@ export default function Calendar() {
         </ModalDialog>
       )}
 
-      {alertOpen && reloadFailed && (
-        <ModalDialog zIndex={70} onClose={() => setAlertOpen(false)} title={t('calendar.reloadFailed')}
-          actions={(<><DialogButton onClick={() => setAlertOpen(false)}>{t('calendar.choiceClose')}</DialogButton><DialogButton primary onClick={() => { setAlertOpen(false); setTick((n) => n + 1); }}>{t('calendar.retry')}</DialogButton></>)} />
-      )}
       {choiceOpen && voteOpen && (
         <ModalDialog zIndex={70} onClose={() => setChoiceOpen(false)} title={t('calendar.choiceTitle')}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2em' }}>
-            {dayCands.map((r) => (
+            {pendingVotes.map((r) => (
               <div key={r[2]} style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
                 {changeLinesOf(r).map((l) => <div key={l} style={{ fontWeight: 600, fontSize: '0.9em' }}>{l}</div>)}
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.choiceCount').replace('{n}', r[3] || 0)}</div>
