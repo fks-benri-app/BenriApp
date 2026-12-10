@@ -801,6 +801,7 @@ export default function Calendar() {
   return (
     <div style={{ ...rootStyle, fontSize: `${fontPx}px` }}>
       <TitleHeader
+        noLine
         title={t('calendar.title')}
         below={(
           // 表示の切り替え(今は授業表だけ。年間行事表と月のカレンダーは準備中)。負の余白で、ヘッダーの間隔を詰める
@@ -867,10 +868,10 @@ export default function Calendar() {
           </div>
         )}
 
-        <div style={{ display: 'flex', flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-start' : 'stretch', gap: '0.857em', paddingTop: '1.6em' }}>
+        <div style={{ display: 'flex', flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-start' : 'stretch', gap: '0.857em' }}>
         <div style={{ position: 'relative', flex: wide ? '1 1 0' : 'none', minWidth: 0 }}>
         {/* 表の左上の月(選んでいる日の月)。表の下に入り込むように見せる */}
-        <span style={{ position: 'absolute', left: '1.2em', bottom: 'calc(100% - 6px)', padding: '0.3em 1em', borderRadius: '0.8em 0.8em 0 0', background: 'var(--line)', color: 'var(--text-strong)', fontWeight: 700, fontSize: '1.2em', lineHeight: 1.2 }}>{dateOf(day).getMonth() + 1}月</span>
+        <span style={{ position: 'absolute', left: 0, bottom: 'calc(100% - 6px)', padding: '0.3em 1em', borderRadius: '0.8em 0.8em 0 0', background: 'var(--line)', color: 'var(--text-strong)', fontWeight: 700, fontSize: '1.2em', lineHeight: 1.2 }}>{dateOf(day).getMonth() + 1}月</span>
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
         <div style={{ flexShrink: 0, position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
           <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
