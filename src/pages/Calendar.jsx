@@ -61,6 +61,18 @@ function ProgressRing({ percent = 0, size }) {
     </div>
   );
 }
+// 画面が広い(タブレット・パソコン)ときは、表と予定を左右に並べる
+const WIDE_QUERY = '(min-width: 768px)';
+function useWide() {
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE_QUERY).matches);
+  useEffect(() => {
+    const m = window.matchMedia(WIDE_QUERY);
+    const onChange = () => setWide(m.matches);
+    m.addEventListener('change', onChange);
+    return () => m.removeEventListener('change', onChange);
+  }, []);
+  return wide;
+}
 const nameOfCell = (v) => (typeof v === 'string' ? v : v?.name || '');
 // 修正案と決定版の違い(変わったコマだけ)
 function diffBlocks(base, next) {
@@ -121,7 +133,7 @@ const BANNER_STYLE = { display: 'flex', alignItems: 'center', gap: '0.8em', flex
 const SP = { xs: 4, sm: 8, md: 12, base: 16, xl: 24 }; // Apple のスペーシング(px)
 const RADIUS = { lg: 14, xl: 20, pill: 999 }; // Apple の角丸(px)。カードは lg、大きな面は xl
 const ACCENT = 'var(--accent)'; // Apple の Action Blue。使うのは、選んだ曜日のタブだけ
-const nowCircleStyle = { display: 'inline-flex', flexShrink: 0, alignItems: 'center', justifyContent: 'center', width: '2.3em', height: '2.3em', borderRadius: '50%', border: 'none', boxSizing: 'border-box', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600 }; // 今の時限の丸(ライトは黒丸に白文字、ダークは反転)
+const nowCircleStyle = { display: 'inline-flex', flexShrink: 0, alignItems: 'center', justifyContent: 'center', width: '2.8em', height: '2.8em', borderRadius: '50%', border: 'none', boxSizing: 'border-box', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600 }; // 今の時限の丸(ライトは黒丸に白文字、ダークは反転)
 
 const minutesOf = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 // 今の時刻が入る限を、この日の時程テンプレート(items)から決める
@@ -286,6 +298,7 @@ export default function Calendar() {
   const navigate = useNavigate();
   const fontPx = useFontSize(); // 設定画面の文字の大きさ
   const [now, setNow] = useState(() => new Date());
+  const wide = useWide();
   const todayIdx = (now.getDay() + 6) % 7; // 月=0 … 日=6(COLUMNS と同じ並び)
   const { identity } = useIdentity();
   const studentId = identity?.id;
@@ -791,7 +804,7 @@ export default function Calendar() {
         title={t('calendar.title')}
         below={(
           // 表示の切り替え(今は授業表だけ。年間行事表と月のカレンダーは準備中)。負の余白で、ヘッダーの間隔を詰める
-          <div style={{ marginTop: '-0.357em', marginBottom: '-0.643em' }}>
+          <div style={{ marginTop: '-0.357em', marginBottom: '-0.357em' }}>
           <select aria-label={t('calendar.viewLabel')} defaultValue="timetable" style={selectStyle}>
             <option value="year" disabled>{t('calendar.viewYear')}</option>
             <option value="month" disabled>{t('calendar.viewMonth')}</option>
@@ -854,8 +867,12 @@ export default function Calendar() {
           </div>
         )}
 
+        <div style={{ display: 'flex', flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-start' : 'stretch', gap: '0.857em', paddingTop: '1.6em' }}>
+        <div style={{ position: 'relative', flex: wide ? '1 1 0' : 'none', minWidth: 0 }}>
+        {/* 表の左上の月(選んでいる日の月)。表の下に入り込むように見せる */}
+        <span style={{ position: 'absolute', left: '1.2em', bottom: 'calc(100% - 6px)', padding: '0.3em 1em', borderRadius: '0.8em 0.8em 0 0', background: 'var(--line)', color: 'var(--text-strong)', fontWeight: 700, fontSize: '1.2em', lineHeight: 1.2 }}>{dateOf(day).getMonth() + 1}月</span>
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
-        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
+        <div style={{ flexShrink: 0, position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
           <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => {
               const off = !WEEKDAYS.includes(w) && !annualHas(sheet?.annual, dateOf(w)); // 土・日は、年間予定表に行が無いと選べない(表示はする)
@@ -911,8 +928,9 @@ export default function Calendar() {
           </div>
           </div>
         </div>
+        </div>
         {note && (
-          <section aria-label={t('calendar.annualTitle')} style={{ marginTop: 0 }}>
+          <section aria-label={t('calendar.annualTitle')} style={{ marginTop: 0, flex: wide ? '1 1 0' : 'none', minWidth: 0 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: SP.md }}>
               {noteEventsOf(note).map((ev, i) => (
                 <div key={i} style={NOTE_CARD_STYLE}>
@@ -924,6 +942,7 @@ export default function Calendar() {
             </div>
           </section>
         )}
+        </div>
       </main>
 
       {warn && (
