@@ -3,7 +3,7 @@ const DAY_COL = { 1: '月', 2: '火', 3: '水', 4: '木', 5: '金' }; // getDay(
 const GRADE_FLAG_COL = { 1: 2, 2: 3, 3: 4 }; // 年間予定表の C・D・E 列
 
 // 「11/30」「2026/11/30」「2026-11-30」を、月/日の文字にそろえる
-const mdOf = (s) => String(s).split(/[/-]/).slice(-2).map((x) => +x).join('/');
+export const mdOf = (s) => String(s).split(/[/-]/).slice(-2).map((x) => +x).join('/');
 const findRow = (rows, date) => (rows || []).find((r) => r[0] && mdOf(r[0]) === mdOf(date));
 export const sameMd = (s, date) => mdOf(s) === `${date.getMonth() + 1}/${date.getDate()}`;
 // 年間予定表の B 列の予定の文言(「通常」や空なら、空の文字)
