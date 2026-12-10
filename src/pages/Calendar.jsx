@@ -873,15 +873,9 @@ export default function Calendar() {
               <Icon name="vote" size={fontPx * 1.95} strokeWidth={1.74} />
               {voteOpen && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
-<<<<<<< HEAD
             <button type="button" aria-label={t('notifySettings.title')} onClick={() => navigate('/settings/notify')} style={HEADER_BUTTON}>
-              <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
-            </button>
-=======
-            <span style={HEADER_BUTTON}>
               <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: fontPx * 1.95, height: fontPx * 1.95, objectFit: 'contain', display: 'block' }} />
-            </span>
->>>>>>> 8464905 (予定表のベルの大きさを、他のアイコンと同じく文字サイズに合わせる)
+            </button>
           </div>
         )}
       />
