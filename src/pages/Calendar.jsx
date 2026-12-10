@@ -14,6 +14,7 @@ import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import { THEMES } from '../lib/ui/themes';
 import { fetchTimetableSheets, fetchTimetableBlock, blockFromTable, initBaseBlock } from '../lib/timetable/timetableSheet';
+import { groupNameOf, groupNamesOf } from '../lib/timetable/ownTimetable';
 import { annualHas, annualNoteOf, resolveDay, parseTemplates, sameMd, mdOf } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
@@ -347,7 +348,7 @@ export default function Calendar() {
       });
       setSheetLoad('ready');
     }).catch(() => {});
-    fetchTimetableSheets(key)
+    fetchTimetableSheets(key, tick > 0)
       .then(([base, annual, special, tpl, temp, proposal]) => {
         if (!alive) return;
         // 書き込みがまだ反映されていない初回の表は、読み直しの結果で消さない
@@ -439,7 +440,7 @@ export default function Calendar() {
 
   // 初回の表を送る。成功したら待ちを消す。失敗したら待ちを残す(次に開いたとき、また送る)
   function sendFirstBase(k, block) {
-    initBaseBlock(k, block).then(
+    initBaseBlock(k, groupNamesOf(block, gradeOf(studentId))).then(
       () => rememberValue(pendingBaseKey(k), null),
       (e) => {
         // 別の端末が先に書いていた(表が既にある)なら、待ちは終わり。それ以外は次に開いたとき再送する
@@ -649,7 +650,10 @@ export default function Calendar() {
   const viewBase = mineBase ? mineBase.block : sheet?.base; // 自分の修正案が出ていれば、それを見せる
   // 表に重ねる臨時の案: 確定したもの(全員)と、自分の未確定の案。同じ案は1回だけ入れる(2回入ると、交換が打ち消し合って元に戻る)
   const confirmedTemp = temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] }));
-  const overlay = [...confirmedTemp, ...mine.filter((m) => !confirmedTemp.some((c) => mdOf(c.date) === mdOf(m.date) && c.json === m.json))];
+  // 群の名前(社会教科など)は、生徒の選んだ教科に置き換えて見せる
+  const shownName = (n) => { const g = electiveGroupsOf(gradeOf(studentId))[n]; return g ? (g.subjects.find((x) => (profile.electiveSubjects || []).includes(x)) || n) : n; };
+  const shownJson = (json) => { try { const c = JSON.parse(json); if (c.periods) c.periods = c.periods.map((x) => ({ ...x, title: shownName(x.title) })); return JSON.stringify(c); } catch { return json; } };
+  const overlay = [...confirmedTemp, ...mine.filter((m) => !confirmedTemp.some((c) => mdOf(c.date) === mdOf(m.date) && c.json === m.json))].map((x) => ({ ...x, json: shownJson(x.json) }));
   const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: overlay }) : null;
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
   // 投票待ちの案(全部の日)。確定したもの・自分が出したもの・拒否したものは出さない
@@ -666,7 +670,7 @@ export default function Calendar() {
   const changeLinesOf = (r) => {
     try {
       const c = JSON.parse(r[2]);
-      const lines = (c.periods || []).map((x) => `${r[0]} ${t('calendar.period', { n: x.period })}: ${curNameAt(r[0], x.period) || t('calendar.none')} → ${x.title}`);
+      const lines = (c.periods || []).map((x) => `${r[0]} ${t('calendar.period', { n: x.period })}: ${curNameAt(r[0], x.period) || t('calendar.none')} → ${shownName(x.title)}`);
       (c.swap || []).forEach(([a, b]) => lines.push(`${a.date} ${t('calendar.period', { n: a.period })} ${curNameAt(a.date, a.period)} ⇄ ${b.date} ${t('calendar.period', { n: b.period })} ${curNameAt(b.date, b.period)}`));
       return lines.length ? lines : [t('calendar.noContent')];
     } catch (e) {
@@ -738,7 +742,7 @@ export default function Calendar() {
     const draft = editDraft;
     setEditDraft(null);
     try {
-      await proposeTimetable({ date: 'base', key, candidate: draft });
+      await proposeTimetable({ date: 'base', key, candidate: groupNamesOf(draft, gradeOf(studentId)) });
       rememberValue(mineBaseKey(key), { block: draft, from: sheet.base }); // 送れたものだけ、この端末で残す
     } catch (e) {
       setError(e.message);
@@ -805,7 +809,7 @@ export default function Calendar() {
     const rows = [];
     if (swap.pairs.length) rows.push({ date: swap.pairs[0][0].date, candidate: { swap: swap.pairs } });
     const byDate = {};
-    swap.changes.forEach((c) => { (byDate[c.date] ||= []).push({ period: c.period, title: c.title, color: c.color }); });
+    swap.changes.forEach((c) => { (byDate[c.date] ||= []).push({ period: c.period, title: groupNameOf(c.title, gradeOf(studentId)), color: c.color }); });
     Object.entries(byDate).forEach(([date, periods]) => rows.push({ date, candidate: { periods } }));
     setSwap(null);
     try {

@@ -10,11 +10,11 @@ export async function fetchSheetTab(tab, range = '') {
 }
 
 // 表の6つ(決定版の1クラス・年間・特曜日・時程テンプレート・臨時版・提案版の1クラス)を、1回の要求で読む
-export async function fetchTimetableSheets(key) {
+export async function fetchTimetableSheets(key, fresh = false) { // fresh: 更新ボタン。GAS の保持を通さず、シートから読む
   const range = blockRangeOf(key);
   if (!range) throw new Error(`この授業の表が見つかりません: ${key}`);
   const reads = [{ tab: '決定版', range }, { tab: '年間予定表' }, { tab: '特曜日日程' }, { tab: '時程テンプレート' }, { tab: '臨時版' }, { tab: '提案版', range }];
-  const res = await gasJsonp({ action: 'timetableMany', reads: JSON.stringify(reads) });
+  const res = await gasJsonp({ action: 'timetableMany', reads: JSON.stringify(reads), fresh: fresh ? 1 : 0 });
   if (!res || res.error || !Array.isArray(res)) throw new Error(res?.error || '時間割を取得できませんでした');
   return res;
 }

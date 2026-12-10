@@ -17,7 +17,7 @@ function doPost(e) {
     const op = OPS_[body.op];
     if (!op) throw new Error('操作が違います');
     if (body.op === 'read' || body.op === 'readMany') {
-      res = cachedRead_(body.op, body.args, op);
+      res = body.args && body.args.fresh ? op(body.args) : cachedRead_(body.op, body.args, op); // fresh: 保持を通さず読む
     } else {
       // 書き込みだけ直列化する。同時投票で追記・集計・書き戻しが競合しないため
       isWrite = true;
@@ -36,7 +36,7 @@ function doPost(e) {
 
 // 読み取りの覚え(5分)。版番号を進めると、古い覚えは使われない。版は、この GAS の書き込みと、シートの直接の編集(onSheetChange_)で進む
 const VER_KEY_ = 'tt:ver';
-const READ_CACHE_SEC_ = 300;
+const READ_CACHE_SEC_ = 60;
 
 function bumpVer_() {
   CacheService.getScriptCache().put(VER_KEY_, String(Date.now()), READ_CACHE_SEC_);

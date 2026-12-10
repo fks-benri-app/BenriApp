@@ -49,6 +49,15 @@ export function resolveElectiveBlock(block, grade, chosen = []) {
   return block.map((row) => row.map((c) => (typeof c === 'string' && names[c] !== undefined ? names[c] : c)));
 }
 
+// 表に書くときは群の名前(社会教科など)にする。選んだ教科への置き換えは、読むときに生徒ごとにする
+export function groupNameOf(name, grade) {
+  const hit = Object.entries(electiveGroupsOf(grade)).find(([, g]) => g.subjects.includes(name));
+  return hit ? hit[0] : name;
+}
+export function groupNamesOf(block, grade) {
+  return Array.isArray(block) ? block.map((row) => row.map((c) => (typeof c === 'string' ? groupNameOf(c, grade) : c))) : block;
+}
+
 // 手入力の候補: 学年の教科から、選択教科の群の教科を外し、選んだ選択教科だけを足す
 export function manualSubjectsFor(key, chosen = []) {
   const grade = key.split('-')[0];
