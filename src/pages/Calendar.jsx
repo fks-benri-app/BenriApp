@@ -641,7 +641,7 @@ export default function Calendar() {
   const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine] }) : null;
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
   // この日の案。確定したものが無く、案が2つ以上あるときだけ「更新しますか？」を出す
-  const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r));
+  const dayCands = temp.filter((r) => r[2] && sameMd(r[0], dayDate) && !isConfirmed(r) && !mine.some((x) => sameMd(x.date, r[0]) && x.json === r[2]));
   // 臨時版の案の中身を「今の授業 → 変更後」で並べる
   const curNameAt = (md, period) => {
     if (!viewBase) return '';
@@ -659,8 +659,9 @@ export default function Calendar() {
     }
   };
   // 修正案があって、見た印と違うとき、バナーを出す
-  const proposalPending = Boolean(sheet?.proposal && JSON.stringify(sheet.proposal) !== JSON.stringify(sheet.base) && JSON.stringify(sheet.proposal) !== JSON.stringify(peekLive(seenProposalKey(key))));
+  const proposalPending = Boolean(sheet?.proposal && JSON.stringify(sheet.proposal) !== JSON.stringify(sheet.base) && JSON.stringify(sheet.proposal) !== JSON.stringify(peekLive(seenProposalKey(key))) && !(mineBase && sameBlock(sheet.proposal, mineBase.block)));
   const dayDecided = temp.some((r) => isConfirmed(r) && sameMd(r[0], dayDate));
+  const voteOpen = dayCands.length > 0 && !dayDecided; // 表の右上の「!」を出すか
   // 送った後の表示は、待たずに先に変える。返った件数と確定で、臨時版の表の写しだけを直す(全体の読み直しはしない)
   const putTemp = (temp) => { const next = { ...sheet, temp }; rememberValue(sheetCacheKey(key), next); setSheet(next); };
   async function choose(r) {
@@ -860,21 +861,17 @@ export default function Calendar() {
         {proposalPending && (
           <div style={BANNER_STYLE}>
             <span style={{ flex: 1, minWidth: 0 }}>{t('calendar.proposalBanner')}</span>
-            <button type="button" onClick={() => setProposalOpen(true)} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.choiceButton')}</button>
+            <button type="button" onClick={() => setProposalOpen(true)} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--on-ink)', color: 'var(--ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.choiceButton')}</button>
           </div>
         )}
-        {dayCands.length >= 1 && !dayDecided && (
-          <div style={BANNER_STYLE}>
-            <span style={{ flex: 1, minWidth: 0 }}>{t('calendar.choiceBanner')}</span>
-            <button type="button" onClick={() => setChoiceOpen(true)} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.choiceButton')}</button>
-          </div>
-        )}
-
         <div style={{ display: 'flex', flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-start' : 'stretch', gap: '0.857em' }}>
         <div style={{ position: 'relative', flex: wide ? '1 1 0' : 'none', minWidth: 0 }}>
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
-        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
-          <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
+        <div style={{ flexShrink: 0, position: 'relative', display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
+          {voteOpen && (
+            <button type="button" aria-label={t('calendar.choiceTitle')} onClick={() => setChoiceOpen(true)} style={{ position: 'absolute', top: SP.xs, right: SP.xs, zIndex: 1, width: '1.6em', height: '1.6em', padding: 0, border: 'none', borderRadius: '50%', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 800, lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>!</button>
+          )}
+          <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px`, paddingRight: voteOpen ? '2em' : undefined }}>
             {COLUMNS.map((w) => {
               const off = !WEEKDAYS.includes(w) && !annualHas(sheet?.annual, dateOf(w)); // 土・日は、年間予定表に行が無いと選べない(表示はする)
               return (
@@ -982,15 +979,18 @@ export default function Calendar() {
         </ModalDialog>
       )}
 
-      {choiceOpen && (
-        <ModalDialog zIndex={70} onClose={() => setChoiceOpen(false)} title={t('calendar.choiceTitle')}
-          actions={<DialogButton onClick={() => setChoiceOpen(false)}>{t('calendar.choiceClose')}</DialogButton>}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
+      {choiceOpen && voteOpen && (
+        <ModalDialog zIndex={70} onClose={() => setChoiceOpen(false)} title={t('calendar.choiceTitle')}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2em' }}>
             {dayCands.map((r) => (
-              <button key={r[2]} type="button" disabled={voting} onClick={() => choose(r)} style={{ textAlign: 'left', padding: '0.8em 1em', border: 'none', borderRadius: '0.9em', background: 'var(--surface-2, var(--surface))', outline: '1px var(--line) solid', outlineOffset: '-1px', color: 'var(--text-strong)', fontFamily: 'inherit', cursor: 'pointer' }}>
+              <div key={r[2]} style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
                 {changeLinesOf(r).map((l) => <div key={l} style={{ fontWeight: 600, fontSize: '0.9em' }}>{l}</div>)}
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.choiceCount').replace('{n}', r[3] || 0)}</div>
-              </button>
+                <div style={{ display: 'flex', gap: '0.6em' }}>
+                  <DialogButton disabled={voting} onClick={() => setChoiceOpen(false)}>{t('calendar.choiceReject')}</DialogButton>
+                  <DialogButton primary disabled={voting} onClick={() => choose(r)}>{t('calendar.choiceApprove')}</DialogButton>
+                </div>
+              </div>
             ))}
             {voting && <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', margin: 0 }}>{t('calendar.sending')}</p>}
           </div>
