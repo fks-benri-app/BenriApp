@@ -805,7 +805,7 @@ export default function Calendar() {
         title={t('calendar.title')}
         below={(
           // 表示の切り替え(今は授業表だけ。年間行事表と月のカレンダーは準備中)。負の余白で、ヘッダーの間隔を詰める
-          <div style={{ marginTop: '-0.357em', marginBottom: '-0.357em' }}>
+          <div style={{ marginTop: '-0.357em', marginBottom: '-0.643em' }}>
           <select aria-label={t('calendar.viewLabel')} defaultValue="timetable" style={selectStyle}>
             <option value="year" disabled>{t('calendar.viewYear')}</option>
             <option value="month" disabled>{t('calendar.viewMonth')}</option>
@@ -846,7 +846,7 @@ export default function Calendar() {
           userSelect: 'none', // 文字を選べないように(長押しで青い選択が出ないように)
           WebkitUserSelect: 'none',
           WebkitTouchCallout: 'none',
-          padding: '0.857em 0 1.143em',
+          padding: '0 0 1.143em',
           paddingLeft: `max(${SP.xl}px, env(safe-area-inset-left, 0px))`,
           paddingRight: `max(${SP.xl}px, env(safe-area-inset-right, 0px))`,
           boxSizing: 'border-box',
@@ -863,7 +863,7 @@ export default function Calendar() {
             <button type="button" onClick={() => setProposalOpen(true)} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.choiceButton')}</button>
           </div>
         )}
-        {dayCands.length >= 2 && !dayDecided && (
+        {dayCands.length >= 1 && !dayDecided && (
           <div style={BANNER_STYLE}>
             <span style={{ flex: 1, minWidth: 0 }}>{t('calendar.choiceBanner')}</span>
             <button type="button" onClick={() => setChoiceOpen(true)} style={{ padding: '0.5em 1em', border: 'none', borderRadius: '999px', background: 'var(--ink)', color: 'var(--on-ink)', fontWeight: 600, cursor: 'pointer' }}>{t('calendar.choiceButton')}</button>
