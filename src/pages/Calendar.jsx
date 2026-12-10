@@ -848,7 +848,7 @@ export default function Calendar() {
         title={t('calendar.title')}
         below={(
           // 表示の切り替え(授業表・年間予定表・月のカレンダー)。負の余白で、ヘッダーの間隔を詰める
-          <div style={{ marginTop: '-0.357em', marginBottom: '-0.643em' }}>
+          <div style={{ marginTop: '-0.357em', marginBottom: '0' }}>
           <select aria-label={t('calendar.viewLabel')} value={calView} onChange={(e) => setCalView(e.target.value)} style={selectStyle}>
             <option value="year">{t('calendar.viewYear')}</option>
             <option value="month">{t('calendar.viewMonth')}</option>
