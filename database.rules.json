@@ -25,9 +25,11 @@
       }
     },
     "mine": {
-      "$studentId": {
-        ".read": "auth != null && auth.uid == $studentId",
-        ".write": "auth != null && auth.uid == $studentId"
+      "$day": {
+        "$studentId": {
+          ".read": "auth != null && auth.uid == $studentId",
+          ".write": "auth != null && auth.uid == $studentId"
+        }
       }
     },
     "members": {

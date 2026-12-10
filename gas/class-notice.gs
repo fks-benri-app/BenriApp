@@ -165,7 +165,7 @@ function sendClassStartNotices() {
   const res = writerCall_('readMany', { reads: CLASS_NOTICE_TABS_.map(function (tab) { return { tab: tab }; }) });
   const base = res.values[0], annual = res.values[1], special = res.values[2], tmplRows = res.values[3], temp = res.values[4];
   const ctxBase = {
-    mineAll: mineAllG_(),
+    mineAll: mineAllG_(j),
     annual: annual,
     special: special,
     templates: parseTemplatesG_(tmplRows),
@@ -185,10 +185,10 @@ function sendClassStartNotices() {
   });
 }
 
-// 本人が出した未承認の案(アプリが RTDB の mine に写したもの)。1回の確認で、全員分を1回だけ読む
-function mineAllG_() {
+// 今日の日付の、本人が出した未承認の案(アプリが RTDB の mine/{M-D} に写したもの)。今日の分だけ読む(転送量を抑える)
+function mineAllG_(j) {
   try {
-    return rtdbGet_('mine') || {};
+    return rtdbGet_('mine/' + j.m + '-' + j.d) || {};
   } catch (e) {
     console.error('案の読み取りに失敗: ' + e);
     return {};
