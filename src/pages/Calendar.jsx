@@ -313,6 +313,7 @@ export default function Calendar() {
   const [sheet, setSheet] = useState(() => (key ? peekLive(sheetCacheKey(key)) : null));
   const [tick, setTick] = useState(0); // 再読み込み
   const [reloading, setReloading] = useState(false); // 読み直し中(押したときに回す)
+  const autoRetried = useRef(false); // 失敗したあと、自動で読み直したか(成功か手動で押すと、また1回使える)
   const [reloadFailed, setReloadFailed] = useState(false); // 読み直しに失敗した(表は前回のまま)
   const [discard, setDiscard] = useState(null); // 読み込んだ決定版が、未承認の自分の案を消すとき、その読み込み結果を置いておく
   const [warn, setWarn] = useState(null); // 送る前の確認: 通常の授業の修正 / 授業交換・臨時授業
@@ -360,12 +361,14 @@ export default function Calendar() {
           if (sameBlock(base, mine.block)) rememberValue(mineBaseKey(key), null);
           else { setDiscard(next); return; }
         }
+        autoRetried.current = false;
         rememberValue(sheetCacheKey(key), next);
         setSheet(next);
         setSheetLoad('ready');
       })
       .catch(() => {
         if (!alive) return;
+        if (!autoRetried.current) { autoRetried.current = true; setTimeout(() => setTick((n) => n + 1), 2000); return; } // 1回だけ、少し待って自動で読み直す
         if (!cached) setSheetLoad('failed');
         else setReloadFailed(true); // 前回の表は残す。失敗したことを知らせる(黙って止まって見えないように)
       })
@@ -821,7 +824,7 @@ export default function Calendar() {
         )}
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
-            <button type="button" aria-label={t('calendar.reload')} onClick={() => setTick((x) => x + 1)} style={{ ...HEADER_BUTTON, position: 'relative' }}>
+            <button type="button" aria-label={t('calendar.reload')} onClick={() => { autoRetried.current = false; setTick((x) => x + 1); }} style={{ ...HEADER_BUTTON, position: 'relative' }}>
               <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
                 <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite reverse' : 'none' }}>
                   <Icon name="refresh" size={fontPx * 1.95} strokeWidth={1.74} />
