@@ -158,6 +158,14 @@ export default function NotifySettings() {
         <div style={card}>
           <div style={rowStyle}>
             <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0 }}>
+              {t('notifySettings.classRemind')}
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.857em', fontWeight: 400, marginTop: '0.2em' }}>{t('notifySettings.classNote')}</div>
+            </div>
+            <Switch checked={prefs.remindClass.on} disabled={!loaded} onCheckedChange={() => saveRemind({ remindClass: { on: !prefs.remindClass.on } })} aria-label={t('notifySettings.classRemind')} />
+          </div>
+          <div style={divider} />
+          <div style={rowStyle}>
+            <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0 }}>
               {t('notifySettings.assignmentRemind')}
               <div style={{ color: 'var(--text-muted)', fontSize: '0.857em', fontWeight: 400, marginTop: '0.2em' }}>{t('notifySettings.assignmentNote')}</div>
             </div>

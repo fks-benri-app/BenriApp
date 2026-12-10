@@ -715,6 +715,7 @@ const NOTIFY_PREFS_DEFAULT = {
   offCourses: [],
   remindAssignment: { on: true, daysBefore: 1 },
   remindUnread: { on: true, afterHours: 24 },
+  remindClass: { on: true },
 };
 
 // Firestore の値(fields)から設定を取り出す。読めなければ、既定値(すべてオン)
@@ -727,6 +728,7 @@ function notifyPrefsFrom_(fields) {
     const num = function (v) { return v ? Number(v.integerValue !== undefined ? v.integerValue : v.doubleValue) : NaN; };
     const a = sub('remindAssignment');
     const u = sub('remindUnread');
+    const c = sub('remindClass');
     const days = num(a.daysBefore);
     const hours = num(u.afterHours);
     return {
@@ -739,6 +741,7 @@ function notifyPrefsFrom_(fields) {
         on: !(u.on && u.on.booleanValue === false),
         afterHours: [12, 24, 72].indexOf(hours) >= 0 ? hours : 24,
       },
+      remindClass: { on: !(c.on && c.on.booleanValue === false) },
     };
   } catch (e) {
     return NOTIFY_PREFS_DEFAULT;

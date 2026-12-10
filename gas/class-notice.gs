@@ -196,6 +196,7 @@ function classNoticesForStudent_(st, key, block, ctxBase, j, now) {
     if (now < startMs - CLASS_NOTICE_MIN_ * 60000 || now >= startMs) return;
     const dedupe = 'classNotice:' + j.y + '-' + j.m + '-' + j.d + ':' + st.id + ':' + it.period;
     if (cache.get(dedupe)) return; // 同じ授業の知らせは1回だけ(6時間覚える)
+    if (!getNotifyPrefs_(st.id).remindClass.on) return; // 生徒がオフにした
     cache.put(dedupe, '1', 21600);
     sendPushToStudent_(st.id, '次の授業は' + it.name + 'です', it.start + '～' + it.end, APP_URL + '#/calendar');
   });
