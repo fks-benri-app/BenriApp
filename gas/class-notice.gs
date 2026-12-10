@@ -197,7 +197,7 @@ function classNoticesForStudent_(st, key, block, ctxBase, j, now) {
     const dedupe = 'classNotice:' + j.y + '-' + j.m + '-' + j.d + ':' + st.id + ':' + it.period;
     if (cache.get(dedupe)) return; // 同じ授業の知らせは1回だけ(6時間覚える)
     cache.put(dedupe, '1', 21600);
-    sendPushToStudent_(st.id, '次の授業は10分後', it.period + '限 ' + it.name + '　' + it.start + '〜' + it.end, APP_URL + '#/calendar');
+    sendPushToStudent_(st.id, it.start + '開始', '次の授業は' + it.name + 'です', APP_URL + '#/calendar');
   });
 }
 
