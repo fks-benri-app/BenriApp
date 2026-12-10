@@ -644,7 +644,10 @@ export default function Calendar() {
   const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine] }) : null;
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
   // 投票待ちの案(全部の日)。確定したもの・自分が出したもの・拒否したものは出さない
-  const pendingVotes = temp.filter((r) => r[2] && !isConfirmed(r) && !temp.some((c) => isConfirmed(c) && mdOf(c[0]) === mdOf(r[0])) && ![...mine, ...rejected].some((x) => mdOf(x.date) === mdOf(r[0]) && x.json === r[2]));
+  // 投票の日(臨時の案の日と、授業交換の相手の日)。どれかが過ぎた案は出さない
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const isPastVote = (r) => { let dates = [r[0]]; try { dates = [r[0], ...(JSON.parse(r[2]).swap || []).flatMap(([a, b]) => [a.date, b.date])]; } catch { /* 読めない案は、日付だけで見る */ } return dates.some((d) => dateFromMd(d) < todayStart); };
+  const pendingVotes = temp.filter((r) => r[2] && !isPastVote(r) && !isConfirmed(r) && !temp.some((c) => isConfirmed(c) && mdOf(c[0]) === mdOf(r[0])) && ![...mine, ...rejected].some((x) => mdOf(x.date) === mdOf(r[0]) && x.json === r[2]));
   // 臨時版の案の中身を「今の授業 → 変更後」で並べる
   const curNameAt = (md, period) => {
     if (!viewBase) return '';

@@ -190,7 +190,18 @@ function voteBase_(a, candidate, counts, rows) {
 }
 
 // 修正の案(提案版: 決定版と同じ表の形を、クラスごとに1つ置く)
+// 1人が1日に出せる案は2回まで(日本時間の日付で数える)
+const PROPOSE_PER_DAY_ = 2;
+function proposalsToday_(me) {
+  const sheet = logSheet_();
+  if (sheet.getLastRow() < 2) return 0;
+  const today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).getValues()
+    .filter((r) => r[1] === me && r[5] === '案' && Utilities.formatDate(new Date(r[0]), 'Asia/Tokyo', 'yyyy-MM-dd') === today).length;
+}
+
 function proposeWrite_(a) {
+  if (proposalsToday_(a.me) >= PROPOSE_PER_DAY_) throw new Error('1日に出せる案は2回までです');
   if (a.date === 'base') {
     if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
     bodyRange_(sheetOf_('提案版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
