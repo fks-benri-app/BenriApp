@@ -27,7 +27,7 @@ function timetableManyResponse_(p) {
       if (TIMETABLE_TABS_.indexOf(r.tab) < 0) throw new Error('タブの名前が違います');
       if (r.range && !/^[A-Z]{1,2}\d{1,4}:[A-Z]{1,2}\d{1,4}$/.test(r.range)) throw new Error('範囲の形式が違います');
     });
-    res = writerCall_('readMany', { reads }).values;
+    res = writerCall_('readMany', { reads, fresh: p.fresh === '1' }).values;
   } catch (e) {
     res = { error: String(e.message || e) };
   }
