@@ -12,6 +12,7 @@ function prefsFromMirror_(v) {
     offCourses: Array.isArray(v.offCourses) ? v.offCourses : [],
     remindAssignment: { on: a.on !== false, daysBefore: [1, 2, 3].indexOf(a.daysBefore) >= 0 ? a.daysBefore : 1 },
     remindUnread: { on: u.on !== false, afterHours: [12, 24, 72].indexOf(u.afterHours) >= 0 ? u.afterHours : 24 },
+    remindClass: { on: !v.remindClass || v.remindClass.on !== false },
   };
 }
 
