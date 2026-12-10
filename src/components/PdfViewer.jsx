@@ -17,6 +17,7 @@ const zoomButton = {
 export default function PdfViewer({ url }) {
   const [box, setBox] = useState(null); // 描画の幅を測る要素
   const host = useRef(null);
+  const tw = useRef(null); // 拡大・移動の操作(縦の真ん中に寄せるのに使う)
   const [width, setWidth] = useState(0);
   const [doc, setDoc] = useState(null);
   const [image, setImage] = useState(false);
@@ -57,6 +58,12 @@ export default function PdfViewer({ url }) {
     let alive = true;
     const el = host.current;
     el.innerHTML = '';
+    const center = () => {
+      const content = el.parentElement;
+      const boxH = box.clientHeight;
+      const y = -Math.max(0, (content.offsetHeight - boxH) / 2); // 内容の縦の真ん中を、画面の縦の真ん中に合わせる
+      tw.current?.setTransform(0, y, 1, 0);
+    };
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     (async () => {
       for (let i = 1; i <= doc.numPages && alive; i++) {
@@ -72,13 +79,14 @@ export default function PdfViewer({ url }) {
         if (!alive) break;
         el.appendChild(canvas);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        if (i === 1) center();
       }
     })().catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [doc, width]);
+  }, [doc, width, box]);
 
   return (
-    <TransformWrapper minScale={1} maxScale={MAX_SCALE} centerOnInit doubleClick={{ disabled: true }}>
+    <TransformWrapper ref={tw} minScale={1} maxScale={MAX_SCALE} doubleClick={{ disabled: true }}>
       {({ zoomIn, zoomOut }) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em', height: '85dvh' }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6em' }}>
