@@ -220,8 +220,8 @@ const noteEventsOf = (note) => String(note).split(/\r?\n/).map((s) => s.trim()).
   const range = `${m[1].padStart(2, '0')}:${m[2]} - ${m[3].padStart(2, '0')}:${m[4]}`;
   return { title, detail: rest ? `${range} / ${rest}` : range };
 });
-const NOTE_CARD_STYLE = { position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface-2, var(--surface))', boxShadow: 'none', padding: `${SP.base * 1.2}px ${SP.base * 1.1}px ${SP.base * 1.2}px calc(${SP.base * 1.1}px + 9px)` }; // 予定ごとのカード(白い面に薄い影。左端にオレンジの色棒)
-const NOTE_BAR_STYLE = { position: 'absolute', left: 0, top: 0, bottom: 0, width: 14, background: '#FF7A1A' }; // カード左端の色棒(カードの角丸で切り抜かれ、角の曲線まで色が届く)
+const NOTE_CARD_STYLE = { position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface-2, var(--surface))', boxShadow: 'none', padding: '1.2em 1.1em 1.2em calc(1.1em + 6px)' }; // 予定ごとのカード(文字サイズに合わせて縦幅も変わる。左端にオレンジの色棒)
+const NOTE_BAR_STYLE = { position: 'absolute', left: 0, top: 0, bottom: 0, width: 9, background: '#FF7A1A' }; // カード左端の色棒(カードの角丸で切り抜かれ、角の曲線まで色が届く)
 const NOTE_TITLE_STYLE = { color: 'var(--text-strong)', fontWeight: 700, lineHeight: 1.5 }; // 予定の名前
 const NOTE_DETAIL_STYLE = { color: 'var(--text-muted)', fontSize: '0.88em', lineHeight: 1.5, marginTop: '0.2em' }; // 時刻・場所の行
 const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: 'var(--on-accent)' };
@@ -852,7 +852,7 @@ export default function Calendar() {
                   <Icon name="refresh" size={fontPx * 1.95} strokeWidth={1.74} />
                 </span>
               </span>
-              {reloadFailed && <span aria-hidden style={DOT_STYLE}>!</span>}
+              {reloadFailed && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
             <button type="button" aria-label={t('calendar.edit')} onClick={openEdit} style={HEADER_BUTTON}>
               <Icon name="edit" size={fontPx * 1.95} strokeWidth={1.74} />
