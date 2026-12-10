@@ -24,6 +24,7 @@ const CalendarPreview = lazy(() => import('./pages/CalendarPreview')); // 見た
 // ホームは起動直後に使うので、遅延読み込みにしない(切り替え時の白い点滅を防ぐ)
 import Home from './pages/Home';
 import NotifySettings from './pages/NotifySettings';
+import NotifyDetail from './pages/NotifyDetail';
 import ComingSoon from './pages/ComingSoon';
 import VersionHistory from './pages/settings/VersionHistory';
 import { t } from './lib/ui/text';
@@ -112,6 +113,14 @@ export default function App() {
         element={
           <RequireIdentity>
             <NotifySettings />
+          </RequireIdentity>
+        }
+      />
+      <Route
+        path="/settings/notify-detail"
+        element={
+          <RequireIdentity>
+            <NotifyDetail />
           </RequireIdentity>
         }
       />
