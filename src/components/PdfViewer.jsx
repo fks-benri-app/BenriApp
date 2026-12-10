@@ -5,8 +5,9 @@ import Icon from './Icon';
 import { loadPdfjs } from '../lib/pdf/pdfjs';
 import { t } from '../lib/ui/text';
 
-const MAX_SCALE = 3; // 幅に合わせた大きさから、最大 3 倍まで
+const MAX_SCALE = 5; // 幅に合わせた大きさから、最大 5 倍まで
 const MAX_DPR = 2;
+const MAX_CANVAS_W = 2400; // 描く幅の上限(大きすぎるとスマホで描けない)
 
 const zoomButton = {
   width: '2.4em', height: '2.4em', borderRadius: '999px', border: '1px solid var(--line)', background: 'var(--surface)',
@@ -16,6 +17,7 @@ const zoomButton = {
 export default function PdfViewer({ url }) {
   const [box, setBox] = useState(null); // 描画の幅を測る要素
   const host = useRef(null);
+  const tw = useRef(null); // 拡大・移動の操作(縦の真ん中に寄せるのに使う)
   const [width, setWidth] = useState(0);
   const [doc, setDoc] = useState(null);
   const [image, setImage] = useState(false);
@@ -56,12 +58,18 @@ export default function PdfViewer({ url }) {
     let alive = true;
     const el = host.current;
     el.innerHTML = '';
+    const center = () => {
+      const content = el.parentElement;
+      const boxH = box.clientHeight;
+      const y = -Math.max(0, (content.offsetHeight - boxH) / 2); // 内容の縦の真ん中を、画面の縦の真ん中に合わせる
+      tw.current?.setTransform(0, y, 1, 0);
+    };
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     (async () => {
       for (let i = 1; i <= doc.numPages && alive; i++) {
         const page = await doc.getPage(i);
         const base = page.getViewport({ scale: 1 });
-        const vp = page.getViewport({ scale: (width / base.width) * MAX_SCALE * dpr });
+        const vp = page.getViewport({ scale: Math.min((width / base.width) * MAX_SCALE * dpr, MAX_CANVAS_W / base.width) });
         const canvas = document.createElement('canvas');
         canvas.width = vp.width;
         canvas.height = vp.height;
@@ -71,15 +79,16 @@ export default function PdfViewer({ url }) {
         if (!alive) break;
         el.appendChild(canvas);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        if (i === 1) center();
       }
     })().catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [doc, width]);
+  }, [doc, width, box]);
 
   return (
-    <TransformWrapper minScale={1} maxScale={MAX_SCALE} doubleClick={{ disabled: true }}>
+    <TransformWrapper ref={tw} minScale={1} maxScale={MAX_SCALE} doubleClick={{ disabled: true }}>
       {({ zoomIn, zoomOut }) => (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em', flex: 1, minHeight: '60vh' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5em', height: '85dvh' }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6em' }}>
             <button type="button" aria-label={t('calendar.zoomOut')} onClick={() => zoomOut()} style={zoomButton}>
               <Icon name="zoomOut" size={20} />
