@@ -874,7 +874,7 @@ export default function Calendar() {
               {voteOpen && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
             <button type="button" aria-label={t('notifySettings.title')} onClick={() => navigate('/settings/notify')} style={HEADER_BUTTON}>
-              <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: fontPx * 1.95, height: fontPx * 1.95, objectFit: 'contain', display: 'block' }} />
+              <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
             </button>
           </div>
         )}
@@ -966,7 +966,7 @@ export default function Calendar() {
         </div>}
         {calView !== 'timetable' && <CalendarPdfPane view={calView} studentId={studentId} />}
         </div>
-        {note && (
+        {note && calView === 'timetable' && (
           <section aria-label={t('calendar.annualTitle')} style={{ marginTop: 0, flex: wide ? '1 1 0' : 'none', minWidth: 0 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: SP.md }}>
               {noteEventsOf(note).map((ev, i) => (

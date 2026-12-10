@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import PdfViewer from '../components/PdfViewer';
 import { useAnnouncements } from '../lib/announce/announcements';
-import { localMaterialUrl, syncMaterials } from '../lib/material/sync';
+import { fileIdOf, localMaterialUrl, syncMaterials } from '../lib/material/sync';
+import { fetchMaterialFromGas } from '../lib/material/gasFetch';
 import { fetchSheetTab } from '../lib/timetable/timetableSheet';
 import { t } from '../lib/ui/text';
 
@@ -37,6 +38,8 @@ const noteStyle = { color: 'var(--text-muted)', textAlign: 'center', margin: '1e
 
 export default function CalendarPdfPane({ view, studentId }) {
   const real = useAnnouncements(studentId);
+  // お知らせと同じ一覧で資料を保存する(一覧が違うと、保存済みの資料を消してしまうため)
+  useEffect(() => { syncMaterials(real.items); }, [real.items]);
   const months = useMemo(() => monthlyPdfsOf(real.items), [real.items]);
   const [monthIdx, setMonthIdx] = useState(0);
   const [annual, setAnnual] = useState({ status: 'loading', pdf: null });
@@ -52,13 +55,22 @@ export default function CalendarPdfPane({ view, studentId }) {
   }, [view]);
 
   const pdf = view === 'year' ? annual.pdf : months[monthIdx]?.pdf;
+  const [localFailed, setLocalFailed] = useState(false);
   useEffect(() => {
+    // 端末に保存済みならそれを使う(オフラインでも開ける)。無ければ、その場で取る
     let alive = true;
+    let made = null;
     setLocalUrl(null);
+    setLocalFailed(false);
     if (!pdf) return undefined;
-    // 端末に保存してから開く(オフラインでも開けるように)。保存できなければ開けない
-    syncMaterials([pdf]).finally(() => localMaterialUrl(pdf).then((u) => { if (alive) setLocalUrl(u); }));
-    return () => { alive = false; };
+    (async () => {
+      const local = await localMaterialUrl(pdf);
+      if (local) { if (alive) setLocalUrl(local); return; }
+      const f = await fetchMaterialFromGas(fileIdOf(pdf));
+      made = URL.createObjectURL(f.blob);
+      if (alive) setLocalUrl(made);
+    })().catch((e) => { console.warn('PDF の取得に失敗:', e.message); if (alive) setLocalFailed(true); });
+    return () => { alive = false; if (made) URL.revokeObjectURL(made); };
   }, [pdf?.url]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (view === 'year') {
@@ -75,7 +87,8 @@ export default function CalendarPdfPane({ view, studentId }) {
           {months.map((m, i) => <option key={m.month} value={i}>{`${m.month}月`}</option>)}
         </select>
       )}
-      {localUrl ? <PdfViewer url={localUrl} /> : <p style={noteStyle}>{t('calendar.pdfLoading')}</p>}
+      {localFailed && <p style={noteStyle}>{t('calendar.pdfFailed')}</p>}
+      {localUrl ? <PdfViewer url={localUrl} /> : !localFailed && <p style={noteStyle}>{t('calendar.pdfLoading')}</p>}
     </div>
   );
 }
