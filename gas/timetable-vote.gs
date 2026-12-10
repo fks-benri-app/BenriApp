@@ -49,7 +49,8 @@ function saveProposal_(p) {
   const { me } = voterOf_();
   const key = p.key;
   const candidate = JSON.stringify(JSON.parse(p.candidate));
-  if (p.date !== BASE_DATE_) return writerCall_('propose', { me, date: p.date, key, candidate });
+  const name = nameOf_(me); // 出した人の名前(Firestore の users/{ID}。アプリから送られた値は使わない)
+  if (p.date !== BASE_DATE_) return writerCall_('propose', { me, name, date: p.date, key, candidate });
   // 修正は、決定版と同じ表の形(クラス1つ分)で、提案版の同じ場所に書く
   const block = JSON.parse(candidate);
   if (!Array.isArray(block) || block.length !== 8 || block.some((r) => !Array.isArray(r) || r.length !== 7)) throw new Error('提案の形が違います');
@@ -57,6 +58,15 @@ function saveProposal_(p) {
 }
 
 // 書き込み専用の GAS(ボットのアカウントの持ち物)を呼ぶ。合言葉は、この GAS のスクリプトプロパティだけに置く
+function nameOf_(me) {
+  try {
+    const res = fsRequest_(fsDocUrl_('/users/' + encodeURIComponent(me)), 'get');
+    return String(JSON.parse(res.getContentText()).fields?.name?.stringValue || '').slice(0, 60);
+  } catch (e) {
+    return '';
+  }
+}
+
 function writerCall_(op, args) {
   const props = PropertiesService.getScriptProperties();
   const url = props.getProperty('WRITER_URL');

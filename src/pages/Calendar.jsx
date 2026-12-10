@@ -14,7 +14,7 @@ import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import { THEMES } from '../lib/ui/themes';
 import { fetchTimetableSheets, fetchTimetableBlock, blockFromTable, initBaseBlock } from '../lib/timetable/timetableSheet';
-import { annualHas, annualNoteOf, resolveDay, parseTemplates, sameMd } from '../lib/timetable/resolveDay';
+import { annualHas, annualNoteOf, resolveDay, parseTemplates, sameMd, mdOf } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
 import bellIcon from '../assets/images/icons/bell.svg';
@@ -644,7 +644,10 @@ export default function Calendar() {
   const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine] }) : null;
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
   // 投票待ちの案(全部の日)。確定したもの・自分が出したもの・拒否したものは出さない
-  const pendingVotes = temp.filter((r) => r[2] && !isConfirmed(r) && !temp.some((c) => isConfirmed(c) && sameMd(c[0], r[0])) && ![...mine, ...rejected].some((x) => sameMd(x.date, r[0]) && x.json === r[2]));
+  // 投票の日(臨時の案の日と、授業交換の相手の日)。全部の日が過ぎた案は出さない(7日と9日の交換は、10日から出さない)
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const isPastVote = (r) => { let dates = [r[0]]; try { dates = [r[0], ...(JSON.parse(r[2]).swap || []).flatMap(([a, b]) => [a.date, b.date])]; } catch { /* 読めない案は、日付だけで見る */ } return dates.every((d) => dateFromMd(d) < todayStart); };
+  const pendingVotes = temp.filter((r) => r[2] && !isPastVote(r) && !isConfirmed(r) && !temp.some((c) => isConfirmed(c) && mdOf(c[0]) === mdOf(r[0])) && ![...mine, ...rejected].some((x) => mdOf(x.date) === mdOf(r[0]) && x.json === r[2]));
   // 臨時版の案の中身を「今の授業 → 変更後」で並べる
   const curNameAt = (md, period) => {
     if (!viewBase) return '';
@@ -983,6 +986,7 @@ export default function Calendar() {
             {pendingVotes.map((r) => (
               <div key={r[2]} style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
                 {changeLinesOf(r).map((l) => <div key={l} style={{ fontWeight: 600, fontSize: '0.9em' }}>{l}</div>)}
+                {r[5] && <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.proposedBy').replace('{name}', r[5])}</div>}
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.choiceCount').replace('{n}', r[3] || 0)}</div>
                 <div style={{ display: 'flex', gap: '0.6em' }}>
                   <DialogButton disabled={voting} onClick={() => { rememberValue(rejectedKey(key), [...rejected, { date: r[0], json: r[2] }]); setChoiceOpen(false); }}>{t('calendar.choiceReject')}</DialogButton>
