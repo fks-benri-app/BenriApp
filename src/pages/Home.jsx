@@ -1,5 +1,6 @@
 // ホーム画面。ガジェットを並べ、長押しで並べ替え・大きさの変更ができる。
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { prefetchAnnualPdf } from '../lib/material/annualPdf';
 import GridLayout from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
@@ -25,6 +26,7 @@ const { accent: ACCENT, gapPx: GAP } = homeConfig;
 // ・長押し: 編集モード。ドラッグで動かす、角をドラッグで大きさを変える(最小・最大の範囲内)
 // ・重なったときは他を押し下げ、空いた隙間は上へ詰める(react-grid-layout の縦の詰め)
 export default function Home() {
+  useEffect(() => { prefetchAnnualPdf().catch(() => {}); }, []); // 年間予定表を、予定表を開く前に端末に残す
   const navigate = useNavigate();
   // この端末の通知がオンか(オフなら、ベルに斜線を付ける)。画面を開くたびに確かめる
   const [devicePushOn, setDevicePushOn] = useState(true);

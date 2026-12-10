@@ -4,7 +4,7 @@ import PdfViewer from '../components/PdfViewer';
 import { useAnnouncements } from '../lib/announce/announcements';
 import { fileIdOf, localMaterialUrl, syncMaterials } from '../lib/material/sync';
 import { fetchMaterialFromGas } from '../lib/material/gasFetch';
-import { fetchSheetTab } from '../lib/timetable/timetableSheet';
+import { annualPdfOf, cachedAnnualBlob } from '../lib/material/annualPdf';
 import { t } from '../lib/ui/text';
 
 const MONTH_CLASS = '生徒会本部'; // 月のカレンダーを送るクラス
@@ -26,13 +26,6 @@ export function monthlyPdfsOf(items) {
   return out;
 }
 
-// 年間予定表の PDF のリンク(予定表のシートの A1)。無ければ null
-async function annualPdfOf() {
-  const rows = await fetchSheetTab('年間予定表', 'A1:A1');
-  const url = String(rows?.[0]?.[0] || '').trim();
-  return /^https?:\/\//.test(url) ? { type: 'drive', title: '年間予定表.pdf', url } : null;
-}
-
 const selectStyle = { padding: '0.5em 0.9em', borderRadius: '999px', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-strong)', font: 'inherit' };
 const noteStyle = { color: 'var(--text-muted)', textAlign: 'center', margin: '1em 0' };
 
@@ -42,15 +35,15 @@ export default function CalendarPdfPane({ view, studentId }) {
   useEffect(() => { syncMaterials(real.items); }, [real.items]);
   const months = useMemo(() => monthlyPdfsOf(real.items), [real.items]);
   const [monthIdx, setMonthIdx] = useState(0);
-  const [annual, setAnnual] = useState({ status: 'loading', pdf: null });
+  const [annual, setAnnual] = useState({ status: 'loading', pdf: null, fileId: null });
   const [localUrl, setLocalUrl] = useState(null);
 
   useEffect(() => {
     if (view !== 'year') return undefined;
     let alive = true;
     annualPdfOf()
-      .then((pdf) => { if (alive) setAnnual({ status: pdf ? 'ready' : 'none', pdf }); })
-      .catch(() => { if (alive) setAnnual({ status: 'failed', pdf: null }); });
+      .then((got) => { if (alive) setAnnual(got ? { status: 'ready', ...got } : { status: 'none', pdf: null, fileId: null }); })
+      .catch(() => { if (alive) setAnnual({ status: 'failed', pdf: null, fileId: null }); });
     return () => { alive = false; };
   }, [view]);
 
@@ -64,6 +57,12 @@ export default function CalendarPdfPane({ view, studentId }) {
     setLocalFailed(false);
     if (!pdf) return undefined;
     (async () => {
+      if (view === 'year') { // 年間予定表は、先に残した PDF を使う(無ければ取る)
+        const blob = (await cachedAnnualBlob(annual.fileId)) || (await fetchMaterialFromGas(annual.fileId)).blob;
+        made = URL.createObjectURL(blob);
+        if (alive) setLocalUrl(made);
+        return;
+      }
       const local = await localMaterialUrl(pdf);
       if (local) { if (alive) setLocalUrl(local); return; }
       const f = await fetchMaterialFromGas(fileIdOf(pdf));
@@ -71,7 +70,7 @@ export default function CalendarPdfPane({ view, studentId }) {
       if (alive) setLocalUrl(made);
     })().catch((e) => { console.warn('PDF の取得に失敗:', e.message); if (alive) setLocalFailed(true); });
     return () => { alive = false; if (made) URL.revokeObjectURL(made); };
-  }, [pdf?.url]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pdf?.url, annual.fileId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (view === 'year') {
     if (annual.status === 'loading') return <p style={noteStyle}>{t('calendar.pdfLoading')}</p>;
