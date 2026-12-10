@@ -22,6 +22,7 @@ export const DEFAULT_PREFS = {
   offCourses: [],
   remindAssignment: { on: true, daysBefore: 1 },
   remindUnread: { on: true, afterHours: 24 },
+  remindClass: { on: true },
 };
 
 // 授業 ID は、リンクでは base64 になっていることがある。数字の授業 ID に直す(数字のままなら、そのまま)
@@ -44,6 +45,7 @@ export function courseIdOf(link) {
 export function normalizePrefs(p) {
   const a = (p && p.remindAssignment) || {};
   const u = (p && p.remindUnread) || {};
+  const c = (p && p.remindClass) || {};
   return {
     offCourses: Array.isArray(p && p.offCourses) ? [...new Set(p.offCourses.filter((x) => typeof x === 'string').map(decodeCourseId))] : [],
     remindAssignment: {
@@ -54,6 +56,7 @@ export function normalizePrefs(p) {
       on: u.on !== false,
       afterHours: HOUR_OPTIONS.includes(u.afterHours) ? u.afterHours : 24,
     },
+    remindClass: { on: c.on !== false },
   };
 }
 

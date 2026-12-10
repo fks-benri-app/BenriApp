@@ -861,9 +861,9 @@ export default function Calendar() {
               <Icon name="vote" size={fontPx * 1.95} strokeWidth={1.74} />
               {voteOpen && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
-            <span style={HEADER_BUTTON}>
+            <button type="button" aria-label={t('notifySettings.title')} onClick={() => navigate('/settings/notify')} style={HEADER_BUTTON}>
               <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
-            </span>
+            </button>
           </div>
         )}
       />
