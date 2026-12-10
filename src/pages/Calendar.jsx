@@ -742,7 +742,7 @@ export default function Calendar() {
   const startSwap = () => {
     if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
     setEditMenu(false);
-    const temporary = temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] }));
+    const temporary = [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine]; // 本体の表と同じく、自分の案も入れる
     const days = WEEKDAYS.map((w) => resolveDay({ date: dateOf(w), key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary }));
     const names = PERIODS.map((p) => WEEKDAYS.map((_, di) => days[di].find((x) => x.period === p)?.name || ''));
     setSwap({ names, orig: names, pairs: [], drag: null, mode: 'swap', picking: null, changes: [] });
