@@ -314,6 +314,9 @@ export default function Calendar() {
   const [tick, setTick] = useState(0); // 再読み込み
   const [reloading, setReloading] = useState(false); // 読み直し中(押したときに回す)
   const autoRetried = useRef(false); // 失敗したあと、自動で読み直したか(成功か手動で押すと、また1回使える)
+  const [resetOpen, setResetOpen] = useState(false); // 更新ボタンを長押ししたときの「決定版に戻す」
+  const reloadTimer = useRef(null);
+  const longPressed = useRef(false);
   const [reloadFailed, setReloadFailed] = useState(false); // 読み直しに失敗した(表は前回のまま)
   const [discard, setDiscard] = useState(null); // 読み込んだ決定版が、未承認の自分の案を消すとき、その読み込み結果を置いておく
   const [warn, setWarn] = useState(null); // 送る前の確認: 通常の授業の修正 / 授業交換・臨時授業
@@ -644,7 +647,10 @@ export default function Calendar() {
   const rejected = (key && peekLive(rejectedKey(key))) || [];
   const mineBase = key ? peekLive(mineBaseKey(key)) : null;
   const viewBase = mineBase ? mineBase.block : sheet?.base; // 自分の修正案が出ていれば、それを見せる
-  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine] }) : null;
+  // 表に重ねる臨時の案: 確定したもの(全員)と、自分の未確定の案。同じ案は1回だけ入れる(2回入ると、交換が打ち消し合って元に戻る)
+  const confirmedTemp = temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] }));
+  const overlay = [...confirmedTemp, ...mine.filter((m) => !confirmedTemp.some((c) => mdOf(c.date) === mdOf(m.date) && c.json === m.json))];
+  const items = sheetLoad === 'ready' && sheet ? resolveDay({ date: dayDate, key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary: overlay }) : null;
   const nowPeriod = day === COLUMNS[todayIdx] ? periodAt(items, now) : null; // 今の時間の授業(今日の列だけ)
   // 投票待ちの案(全部の日)。確定したもの・自分が出したもの・拒否したものは出さない
   // 投票の日(臨時の案の日と、授業交換の相手の日)。全部の日が過ぎた案は出さない(7日と9日の交換は、10日から出さない)
@@ -739,10 +745,17 @@ export default function Calendar() {
     }
   };
   const mdOfDate = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+  // 自分の未承認の案を消して、決定版を読み直す(更新ボタンの長押し)
+  const resetToBase = () => {
+    setResetOpen(false);
+    [mineKey, rejectedKey, mineBaseKey, pendingBaseKey].forEach((f) => rememberValue(f(key), null));
+    setDiscard(null);
+    setTick((n) => n + 1);
+  };
   const startSwap = () => {
     if (!sheet?.base) { setError(t('calendar.noSheet')); return; }
     setEditMenu(false);
-    const temporary = [...temp.filter(isConfirmed).map((r) => ({ date: r[0], json: r[2] })), ...mine]; // 本体の表と同じく、自分の案も入れる
+    const temporary = overlay; // 本体の表と同じ
     const days = WEEKDAYS.map((w) => resolveDay({ date: dateOf(w), key, base: resolveElectiveBlock(viewBase, gradeOf(studentId), profile.electiveSubjects), annual: sheet.annual, special: sheet.special, templates: sheet.templates, temporary }));
     const names = PERIODS.map((p) => WEEKDAYS.map((_, di) => days[di].find((x) => x.period === p)?.name || ''));
     setSwap({ names, orig: names, pairs: [], drag: null, mode: 'swap', picking: null, changes: [] });
@@ -824,7 +837,7 @@ export default function Calendar() {
         )}
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
-            <button type="button" aria-label={t('calendar.reload')} onClick={() => { autoRetried.current = false; setTick((x) => x + 1); }} style={{ ...HEADER_BUTTON, position: 'relative' }}>
+            <button type="button" aria-label={t('calendar.reload')} onPointerDown={() => { longPressed.current = false; reloadTimer.current = setTimeout(() => { longPressed.current = true; setResetOpen(true); }, 600); }} onPointerUp={() => clearTimeout(reloadTimer.current)} onPointerLeave={() => clearTimeout(reloadTimer.current)} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (longPressed.current) return; autoRetried.current = false; setTick((x) => x + 1); }} style={{ ...HEADER_BUTTON, position: 'relative', WebkitTouchCallout: 'none' }}>
               <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
                 <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite reverse' : 'none' }}>
                   <Icon name="refresh" size={fontPx * 1.95} strokeWidth={1.74} />
@@ -983,6 +996,10 @@ export default function Calendar() {
         </ModalDialog>
       )}
 
+      {resetOpen && (
+        <ModalDialog zIndex={70} onClose={() => setResetOpen(false)} title={t('calendar.resetTitle')} description={t('calendar.resetBody')}
+          actions={(<><DialogButton onClick={() => setResetOpen(false)}>{t('calendar.choiceClose')}</DialogButton><DialogButton primary onClick={resetToBase}>{t('calendar.resetOk')}</DialogButton></>)} />
+      )}
       {choiceOpen && voteOpen && (
         <ModalDialog zIndex={70} onClose={() => setChoiceOpen(false)} title={t('calendar.choiceTitle')}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2em' }}>
