@@ -26,7 +26,7 @@
     "choiceButton": "見る",
     "choiceApprove": "承認",
     "choiceReject": "拒否",
-    "resetTitle": "決定版に戻しますか？",
+    "resetTitle": "元の時程にリセットしますか？この動作はやり直せません",
     "resetBody": "この端末の未承認の案を消して、決定版の表を読み直します。",
     "resetOk": "戻す",
     "choiceCount": "{n}人が選択中",
