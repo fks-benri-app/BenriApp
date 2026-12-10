@@ -23,6 +23,7 @@ export const DEFAULT_PREFS = {
   remindAssignment: { on: true, daysBefore: 1 },
   remindUnread: { on: true, afterHours: 24 },
   remindClass: { on: true },
+  remindClassOff: [], // 次の授業の知らせをオフにした授業(時間割の教科名)
 };
 
 // 授業 ID は、リンクでは base64 になっていることがある。数字の授業 ID に直す(数字のままなら、そのまま)
@@ -57,6 +58,7 @@ export function normalizePrefs(p) {
       afterHours: HOUR_OPTIONS.includes(u.afterHours) ? u.afterHours : 24,
     },
     remindClass: { on: c.on !== false },
+    remindClassOff: Array.isArray(p && p.remindClassOff) ? [...new Set(p.remindClassOff.filter((x) => typeof x === 'string' && x.length > 0 && x.length <= 60))].slice(0, 100) : [],
   };
 }
 
