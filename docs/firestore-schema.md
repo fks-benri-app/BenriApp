@@ -21,7 +21,6 @@ GAS(サービスアカウント)とアプリが、同じ Firestore を読み書�
 | `pushKey` | 文字列 | GAS(今も書く) | なし(送信には使わない) | 以前の OneSignal の External ID の名残。推測できない値 |
 | `pushBroken` | 真偽 | GAS | `pushStatus.js`(`usePushBroken`) | 通知が届かない状態の印 |
 | `notifyPrefs` | マップ | **アプリ** | `notifyPrefs.js` | 通知の設定(下記) |
-| `timetableMine` | 文字列(JSON) | **アプリ** | `Calendar.jsx` | 本人の未承認の予定表の案(`[{date, json}]`)。学校の通知が時刻を求めるときに読む |
 
 `notifyPrefs`
 - `offCourses`: オフにした授業のID(配列)

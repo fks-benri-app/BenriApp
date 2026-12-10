@@ -165,6 +165,7 @@ function sendClassStartNotices() {
   const res = writerCall_('readMany', { reads: CLASS_NOTICE_TABS_.map(function (tab) { return { tab: tab }; }) });
   const base = res.values[0], annual = res.values[1], special = res.values[2], tmplRows = res.values[3], temp = res.values[4];
   const ctxBase = {
+    mineAll: mineAllG_(),
     annual: annual,
     special: special,
     templates: parseTemplatesG_(tmplRows),
@@ -184,15 +185,19 @@ function sendClassStartNotices() {
   });
 }
 
-// 本人が出した未承認の案(アプリが users/{ID}.timetableMine に写したもの)。読めなければ空
-function mineOfStudentG_(id) {
+// 本人が出した未承認の案(アプリが RTDB の mine に写したもの)。1回の確認で、全員分を1回だけ読む
+function mineAllG_() {
   try {
-    const f = JSON.parse(fsRequest_(fsDocUrl_('/users/' + encodeURIComponent(id)), 'get').getContentText()).fields || {};
-    return f.timetableMine && f.timetableMine.stringValue ? JSON.parse(f.timetableMine.stringValue) : [];
+    return rtdbGet_('mine') || {};
   } catch (e) {
-    console.error('案の読み取りに失敗(' + id + '): ' + e);
-    return [];
+    console.error('案の読み取りに失敗: ' + e);
+    return {};
   }
+}
+function mineOfStudentG_(mineAll, id) {
+  const v = (mineAll || {})[id];
+  if (typeof v === 'string') { try { return JSON.parse(v); } catch (e) { return []; } }
+  return Array.isArray(v) ? v : [];
 }
 
 function classNoticesForStudent_(st, key, block, ctxBase, j, now) {
@@ -200,7 +205,7 @@ function classNoticesForStudent_(st, key, block, ctxBase, j, now) {
   const b = resolveElectiveBlockG_(block, grade, st.chosen);
   // 確定した臨時版の後に、本人の案を重ねる(同じ案は1回だけ。2回入ると交換が打ち消される)
   const temporary = ctxBase.temporary.slice();
-  mineOfStudentG_(st.id).forEach(function (m) {
+  mineOfStudentG_(ctxBase.mineAll, st.id).forEach(function (m) {
     if (!temporary.some(function (c) { return mdOfG_(c.date) === mdOfG_(m.date) && c.json === m.json; })) temporary.push(m);
   });
   const ctx = { annual: ctxBase.annual, special: ctxBase.special, templates: ctxBase.templates, temporary: temporary, chosen: st.chosen };

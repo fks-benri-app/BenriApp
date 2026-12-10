@@ -43,6 +43,8 @@ export const setRead = (studentId, postKey, receivedAtMs) => rtdb('PUT', 'state/
 
 // 通知の設定の写し(prefs/{生徒ID})。GAS が読む
 export const setPrefsMirror = (studentId, prefs) => rtdb('PUT', 'prefs/' + studentId, { body: prefs });
+// 本人の未承認の予定表の案(JSON の文字列)を写す。学校の通知が、この案も含めて授業の時刻を求める
+export const setMineMirror = (studentId, json) => rtdb('PUT', 'mine/' + studentId, { body: json });
 
 // リマインドの時刻を、サーバーにも残す。時刻になったら GAS が端末へ通知を送る(アプリを閉じていても届く)
 export const setReminderRemote = (studentId, id, at) => rtdb('PUT', 'dueReminders/' + studentId + '_' + readKeyOf(id), { body: { at, id, sid: studentId } });

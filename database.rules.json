@@ -24,6 +24,12 @@
         ".write": "auth != null && auth.uid == $studentId"
       }
     },
+    "mine": {
+      "$studentId": {
+        ".read": "auth != null && auth.uid == $studentId",
+        ".write": "auth != null && auth.uid == $studentId"
+      }
+    },
     "members": {
       ".read": false,
       ".write": false
