@@ -109,7 +109,7 @@ export default function ProfileDialog({ studentId, profile, avatar, onAvatarChan
           setZoom={(zoom) => setCrop((c) => ({ ...c, zoom }))}
           onAreaChange={(area) => setCrop((c) => ({ ...c, area }))}
         />
-        {note && <div style={{ fontSize: '0.857em', color: 'var(--warn-fg)', marginTop: '0.6em' }}>{note}</div>}
+        {note && <div style={{ fontSize: '0.857em', color: 'var(--text-strong)', marginTop: '0.6em' }}>{note}</div>}
       </ModalDialog>
     );
   }
@@ -174,7 +174,7 @@ export default function ProfileDialog({ studentId, profile, avatar, onAvatarChan
           </section>
         )}
 
-        {note && <div style={{ fontSize: '0.857em', color: 'var(--warn-fg)' }}>{note}</div>}
+        {note && <div style={{ fontSize: '0.857em', color: 'var(--text-strong)' }}>{note}</div>}
       </div>
     </ModalDialog>
   );

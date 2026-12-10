@@ -264,7 +264,7 @@ export default function LinkPage() {
               <div style={dialogBody}>
                 {t('link.relinkBody')}
               </div>
-              {message && <div style={{ ...dialogBody, color: 'var(--warn-fg)' }}>{message}</div>}
+              {message && <div style={{ ...dialogBody, color: 'var(--text-strong)' }}>{message}</div>}
               <div style={dialogActions}>
                 <button type="button" onClick={() => navigate('/class')} disabled={busy} style={textBtn(busy)}>{t('link.back')}</button>
                 <button type="button" onClick={confirmRestartLink} disabled={busy} style={darkBtn(busy)}>
@@ -289,7 +289,7 @@ export default function LinkPage() {
                 {storage.get('relinking') === '1' ? t('link.relinkWaiting') : t('link.linked')}
               </div>
               <div style={dialogBody}>{t('link.lastStep')}</div>
-              {message && <div style={{ ...dialogBody, color: 'var(--warn-fg)' }}>{message}</div>}
+              {message && <div style={{ ...dialogBody, color: 'var(--text-strong)' }}>{message}</div>}
               {slow && <div style={{ ...dialogBody, fontSize: '0.929em' }}>{t('link.slowHint')}</div>}
               <div style={dialogActions}>
                 <button type="button" onClick={() => navigate('/class')} disabled={busy} style={textBtn(busy)}>{t('link.later')}</button>

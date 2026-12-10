@@ -208,7 +208,7 @@ export default function NotifySettings() {
         <p style={{ color: 'var(--text-muted)', fontSize: '0.857em', lineHeight: '1.6em', margin: '1em 0.286em 0' }}>
           {t('notifySettings.courseOffNote')}
         </p>
-        {note && <div role="status" style={{ marginTop: '1em', color: 'var(--warn-fg)', fontSize: '0.929em', textAlign: 'center' }}>{note}</div>}
+        {note && <div role="status" style={{ marginTop: '1em', color: 'var(--text-strong)', fontSize: '0.929em', textAlign: 'center' }}>{note}</div>}
       </main>
     </div>
   );

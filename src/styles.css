@@ -22,9 +22,9 @@
   --on-ink: #ffffff;         /* 黒いボタンの文字 */
   --on-accent: #ffffff;      /* 色のついた面(青のボタン・選択中のタグ)の文字 */
   --link: #0b57d0;
-  --warn-bg: #fffbeb;
-  --warn-fg: #b45309;
-  --warn-line: #fcd34d;
+  --warn-bg: var(--ink);
+  --warn-fg: var(--on-ink);
+  --warn-line: var(--ink);
   --overlay: rgba(0, 0, 0, 0.4);
   --accent: #0066cc;                 /* 選ばれた面・選んだ曜日(Apple の Action Blue) */
   --changed: #ff8a1b;                /* 変わったところ(予定表の修正案) */
@@ -167,9 +167,9 @@ html[data-theme="dark"] {
   --on-ink: #111827;
   --on-accent: #f2f2f4;
   --link: #8ab4ff;
-  --warn-bg: #3a2d10;
-  --warn-fg: #fcd34d;
-  --warn-line: #6b5a1e;
+  --warn-bg: var(--ink);
+  --warn-fg: var(--on-ink);
+  --warn-line: var(--ink);
   --overlay: rgba(0, 0, 0, 0.65);
   --tag-shade: rgba(0, 0, 0, 0.25);
   --illust-bg: #f2f2f4;

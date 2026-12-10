@@ -195,6 +195,7 @@ function proposeWrite_(a) {
     if (!rangeOk_(a.range) || !blockOk_(a.block)) throw new Error('表の形が違います');
     bodyRange_(sheetOf_('提案版'), a.range).setValues(a.block.slice(1).map((r) => r.slice(1).map((c) => String(c ?? ''))));
     logProposal_(a);
+    logVote_(a); // 出した本人の1票
     return { added: true };
   }
   // 授業変更の案(臨時版、1つの変更につき最大3つ)。同じ案は1つにまとめる
@@ -203,14 +204,20 @@ function proposeWrite_(a) {
   const rows = all.filter((r) => dateKey_(r[0]) === a.date && r[1] === a.key);
   if (rows.some((r) => r[2] && canon_(r[2]) === a.candidate)) return { added: false };
   if (rows.length >= WRITE_MAX_CANDIDATES_) throw new Error('この変更の案は3つまでです');
-  appendRow_(sheet, [a.date, a.key, a.candidate, 0, false]); // D: 件数、E: 確定
+  appendRow_(sheet, [a.date, a.key, a.candidate, 1, false]); // D: 件数(出した本人の1票を最初から数える)、E: 確定
   logProposal_(a);
+  logVote_(a); // 出した本人の1票
   return { added: true };
 }
 
 // 修正・交換の案を、記録に1行足す(誰が、いつ、何を出したか)。投票と同じ列で、種類だけ「案」
 function logProposal_(a) {
   appendRow_(logSheet_(), [new Date().toISOString(), a.me, a.date, a.key, a.candidate, '案']);
+}
+
+// 出した本人の1票を、投票と同じ記録に入れる(同じ人の最新の1票だけを数えるので、あとで投票しても二重にならない)
+function logVote_(a) {
+  appendRow_(logSheet_(), [new Date().toISOString(), a.me, a.date, a.key, canon_(a.candidate), '投票']);
 }
 
 // 時間割の表を読んで返す(生徒の権限では開けないので、この GAS が読む)。タブ名と範囲は、許可したものだけ
