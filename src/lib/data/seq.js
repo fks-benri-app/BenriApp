@@ -43,6 +43,18 @@ export const setRead = (studentId, postKey, receivedAtMs) => rtdb('PUT', 'state/
 
 // 通知の設定の写し(prefs/{生徒ID})。GAS が読む
 export const setPrefsMirror = (studentId, prefs) => rtdb('PUT', 'prefs/' + studentId, { body: prefs });
+// 本人の未承認の予定表の案を、日付ごとに写す(mine/{M-D}/{生徒ID} に、その日の案の JSON)。学校の通知は、今日の分だけ読む
+let mineDays = []; // 書いた日付(この端末で書いたもの。消すときに使う)
+export async function setMineMirror(studentId, json) {
+  let list = [];
+  try { list = JSON.parse(json) || []; } catch { list = []; }
+  const days = {};
+  list.forEach((x) => { const [m, d] = String(x.date).split(/[/-]/).slice(-2).map(Number); (days[m + '-' + d] ||= []).push(x); });
+  const writes = Object.keys(days).map((day) => rtdb('PUT', 'mine/' + day + '/' + studentId, { body: JSON.stringify(days[day]) }));
+  mineDays.filter((day) => !days[day]).forEach((day) => writes.push(rtdb('DELETE', 'mine/' + day + '/' + studentId)));
+  mineDays = Object.keys(days);
+  await Promise.all(writes);
+}
 
 // リマインドの時刻を、サーバーにも残す。時刻になったら GAS が端末へ通知を送る(アプリを閉じていても届く)
 export const setReminderRemote = (studentId, id, at) => rtdb('PUT', 'dueReminders/' + studentId + '_' + readKeyOf(id), { body: { at, id, sid: studentId } });

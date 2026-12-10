@@ -165,6 +165,7 @@ function sendClassStartNotices() {
   const res = writerCall_('readMany', { reads: CLASS_NOTICE_TABS_.map(function (tab) { return { tab: tab }; }) });
   const base = res.values[0], annual = res.values[1], special = res.values[2], tmplRows = res.values[3], temp = res.values[4];
   const ctxBase = {
+    mineAll: mineAllG_(j),
     annual: annual,
     special: special,
     templates: parseTemplatesG_(tmplRows),
@@ -184,10 +185,30 @@ function sendClassStartNotices() {
   });
 }
 
+// 今日の日付の、本人が出した未承認の案(アプリが RTDB の mine/{M-D} に写したもの)。今日の分だけ読む(転送量を抑える)
+function mineAllG_(j) {
+  try {
+    return rtdbGet_('mine/' + j.m + '-' + j.d) || {};
+  } catch (e) {
+    console.error('案の読み取りに失敗: ' + e);
+    return {};
+  }
+}
+function mineOfStudentG_(mineAll, id) {
+  const v = (mineAll || {})[id];
+  if (typeof v === 'string') { try { return JSON.parse(v); } catch (e) { return []; } }
+  return Array.isArray(v) ? v : [];
+}
+
 function classNoticesForStudent_(st, key, block, ctxBase, j, now) {
   const grade = Number(String(key).split('-')[0]);
   const b = resolveElectiveBlockG_(block, grade, st.chosen);
-  const ctx = { annual: ctxBase.annual, special: ctxBase.special, templates: ctxBase.templates, temporary: ctxBase.temporary, chosen: st.chosen };
+  // 確定した臨時版の後に、本人の案を重ねる(同じ案は1回だけ。2回入ると交換が打ち消される)
+  const temporary = ctxBase.temporary.slice();
+  mineOfStudentG_(ctxBase.mineAll, st.id).forEach(function (m) {
+    if (!temporary.some(function (c) { return mdOfG_(c.date) === mdOfG_(m.date) && c.json === m.json; })) temporary.push(m);
+  });
+  const ctx = { annual: ctxBase.annual, special: ctxBase.special, templates: ctxBase.templates, temporary: temporary, chosen: st.chosen };
   const cache = CacheService.getScriptCache();
   resolveDayG_(j, key, b, ctx, true).forEach(function (it) {
     if (!it.name) return;
