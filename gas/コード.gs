@@ -562,7 +562,8 @@ function saveDisplayName_(studentId) {
     muteHttpExceptions: true,
   });
   if (res.getResponseCode() !== 200) throw new Error('氏名の取得に失敗: ' + res.getResponseCode());
-  const name = String(JSON.parse(res.getContentText()).name || '').slice(0, 60);
+  // 学校のアカウントの表示名は「6桁の番号＋名前」なので、先頭の番号を外して保存する
+  const name = String(JSON.parse(res.getContentText()).name || '').replace(/^\d{6}(?=\D)/, '').slice(0, 60);
   if (!name) throw new Error('氏名が空です');
   const url =
     'https://firestore.googleapis.com/v1/projects/' + FIRESTORE_PROJECT_ID +

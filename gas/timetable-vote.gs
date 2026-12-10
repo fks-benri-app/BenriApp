@@ -61,7 +61,8 @@ function saveProposal_(p) {
 function nameOf_(me) {
   try {
     const res = fsRequest_(fsDocUrl_('/users/' + encodeURIComponent(me)), 'get');
-    return String(JSON.parse(res.getContentText()).fields?.name?.stringValue || '').slice(0, 60);
+    // 保存済みの古い名前も、先頭の6桁の番号を外して使う
+    return String(JSON.parse(res.getContentText()).fields?.name?.stringValue || '').replace(/^\d{6}(?=\D)/, '').slice(0, 60);
   } catch (e) {
     return '';
   }

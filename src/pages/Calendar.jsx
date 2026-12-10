@@ -43,6 +43,9 @@ const sheetCacheKey = (k) => 'timetableSheet:' + k;
 // 自分が出した・投票した臨時版の案。確定を待たず、本人の表示にはすぐ入れる(決定版は書き換えない)
 const mineKey = (k) => 'timetableMine:' + k;
 const rejectedKey = (k) => 'timetableRejected:' + k; // 拒否した案(この端末では出さない。表には入れない)
+const removeMine = (k, date, json) => {
+  rememberValue(mineKey(k), (peekLive(mineKey(k)) || []).filter((x) => !(x.date === date && x.json === json)));
+};
 const addMine = (k, date, json) => {
   const list = peekLive(mineKey(k)) || [];
   if (!list.some((x) => x.date === date && x.json === json)) rememberValue(mineKey(k), [...list, { date, json }]);
@@ -218,7 +221,7 @@ const noteEventsOf = (note) => String(note).split(/\r?\n/).map((s) => s.trim()).
   return { title, detail: rest ? `${range} / ${rest}` : range };
 });
 const NOTE_CARD_STYLE = { position: 'relative', overflow: 'hidden', borderRadius: `${RADIUS.lg}px`, background: 'var(--surface-2, var(--surface))', boxShadow: 'none', padding: `${SP.base * 1.2}px ${SP.base * 1.1}px ${SP.base * 1.2}px calc(${SP.base * 1.1}px + 9px)` }; // 予定ごとのカード(白い面に薄い影。左端にオレンジの色棒)
-const NOTE_BAR_STYLE = { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5, background: '#FF7A1A' }; // カード左端の色棒
+const NOTE_BAR_STYLE = { position: 'absolute', left: 0, top: 0, bottom: 0, width: 14, background: '#FF7A1A' }; // カード左端の色棒(カードの角丸で切り抜かれ、角の曲線まで色が届く)
 const NOTE_TITLE_STYLE = { color: 'var(--text-strong)', fontWeight: 700, lineHeight: 1.5 }; // 予定の名前
 const NOTE_DETAIL_STYLE = { color: 'var(--text-muted)', fontSize: '0.88em', lineHeight: 1.5, marginTop: '0.2em' }; // 時刻・場所の行
 const dayTabSelectedStyle = { ...dayTabStyle, background: ACCENT, color: 'var(--on-accent)' };
@@ -812,13 +815,15 @@ export default function Calendar() {
     swap.changes.forEach((c) => { (byDate[c.date] ||= []).push({ period: c.period, title: groupNameOf(c.title, gradeOf(studentId)), color: c.color }); });
     Object.entries(byDate).forEach(([date, periods]) => rows.push({ date, candidate: { periods } }));
     setSwap(null);
+    // 送る前に、この端末の表に入れる(送信の応答を待たない)。送れなかったら、元に戻す
+    const before = sheet.temp || [];
+    rows.forEach((r) => addMine(key, r.date, JSON.stringify(r.candidate)));
+    putTemp([...before, ...rows.map((r) => [r.date, key, JSON.stringify(r.candidate), 0, false])]);
     try {
-      for (const r of rows) {
-        addMine(key, r.date, JSON.stringify(r.candidate));
-        await proposeTimetable({ date: r.date, key, candidate: r.candidate });
-      }
-      putTemp([...(sheet.temp || []), ...rows.map((r) => [r.date, key, JSON.stringify(r.candidate), 0, false])]);
+      for (const r of rows) await proposeTimetable({ date: r.date, key, candidate: r.candidate });
     } catch (e) {
+      rows.forEach((r) => removeMine(key, r.date, JSON.stringify(r.candidate)));
+      putTemp(before);
       setError(e.message);
     }
   };
@@ -1010,7 +1015,7 @@ export default function Calendar() {
             {pendingVotes.map((r) => (
               <div key={r[2]} style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
                 {changeLinesOf(r).map((l) => <div key={l} style={{ fontWeight: 600, fontSize: '0.9em' }}>{l}</div>)}
-                {r[5] && <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.proposedBy').replace('{name}', r[5])}</div>}
+                {r[5] && <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.proposedBy').replace('{name}', String(r[5]).replace(/^\d{6}(?=\D)/, ''))}</div>}
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.choiceCount').replace('{n}', r[3] || 0)}</div>
                 <div style={{ display: 'flex', gap: '0.6em' }}>
                   <DialogButton disabled={voting} onClick={() => { rememberValue(rejectedKey(key), [...rejected, { date: r[0], json: r[2] }]); setChoiceOpen(false); }}>{t('calendar.choiceReject')}</DialogButton>
