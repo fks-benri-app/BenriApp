@@ -7,11 +7,14 @@ import Switch from '../components/Switch';
 import { currentFontSize } from '../lib/ui/fontSize';
 import { gradeOf, useProfile } from '../lib/profile/profile';
 import { saveNotifyPrefs, useNotifyPrefs } from '../lib/push/notifications';
+import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { fetchTimetableBlock } from '../lib/timetable/timetableSheet';
 import { resolveElectiveBlock, timetableKeyOf } from '../lib/timetable/ownTimetable';
 import { t } from '../lib/ui/text';
 
 // 決定版の表(見出し＋1〜7限)から、授業の名前を重ならないように取る
+const blockKey = (key) => `notifyBlock:${key}`;
+
 const subjectsOfBlock = (block) => [...new Set(block.slice(1).flatMap((row) => row.slice(1)).map((c) => String(c ?? '').trim()).filter(Boolean))];
 
 const sectionTitle = { color: 'var(--text-muted)', fontSize: '0.929em', fontWeight: 600, padding: '0 0.286em', marginBottom: '0.571em' };
@@ -28,18 +31,21 @@ export default function NotifyDetail() {
   const profile = useProfile(studentId);
   const { prefs, loaded } = useNotifyPrefs(studentId);
   const key = studentId ? timetableKeyOf(studentId, profile.courseLetter) : null;
-  const chosen = (profile.electiveSubjects || []).join('|');
-  const [subjects, setSubjects] = useState(null); // null = 読み込み中
+  const [block, setBlock] = useState(null); // 決定版の表。端末に残したものを先に出し、新しいもので置き換える
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!key) return undefined;
     let alive = true;
+    const cached = peekLive(blockKey(key));
+    if (cached) setBlock(cached);
     fetchTimetableBlock(key)
-      .then((block) => { if (alive) setSubjects(subjectsOfBlock(resolveElectiveBlock(block, gradeOf(studentId), profile.electiveSubjects))); })
-      .catch(() => { if (alive) setFailed(true); });
+      .then((b) => { if (alive) { rememberValue(blockKey(key), b); setBlock(b); } })
+      .catch(() => { if (alive && !cached) setFailed(true); });
     return () => { alive = false; };
-  }, [key, chosen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const subjects = block ? subjectsOfBlock(resolveElectiveBlock(block, gradeOf(studentId), profile.electiveSubjects)) : null;
 
   const off = prefs.remindClassOff || [];
   const toggle = (name) => {
