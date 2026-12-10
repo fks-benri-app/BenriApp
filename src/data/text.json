@@ -27,6 +27,7 @@
     "choiceApprove": "承認",
     "choiceReject": "拒否",
     "choiceCount": "{n}人が選択中",
+    "proposedBy": "{name}さんが出した変更",
     "readingSlow": "少し時間がかかっています。そのままお待ちください。",
     "loadFailed": "読み込みに失敗しました。",
     "retry": "再読み込み",

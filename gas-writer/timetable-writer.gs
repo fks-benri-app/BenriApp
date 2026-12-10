@@ -215,7 +215,7 @@ function proposeWrite_(a) {
   const rows = all.filter((r) => dateKey_(r[0]) === a.date && r[1] === a.key);
   if (rows.some((r) => r[2] && canon_(r[2]) === a.candidate)) return { added: false };
   if (rows.length >= WRITE_MAX_CANDIDATES_) throw new Error('この変更の案は3つまでです');
-  appendRow_(sheet, [a.date, a.key, a.candidate, 1, false]); // D: 件数(出した本人の1票を最初から数える)、E: 確定
+  appendRow_(sheet, [a.date, a.key, a.candidate, 1, false, String(a.name || '').slice(0, 60)]); // D: 件数(出した本人の1票を最初から数える)、E: 確定、F: 出した人の名前
   logProposal_(a);
   logVote_(a); // 出した本人の1票
   return { added: true };

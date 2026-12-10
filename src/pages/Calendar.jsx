@@ -986,6 +986,7 @@ export default function Calendar() {
             {pendingVotes.map((r) => (
               <div key={r[2]} style={{ display: 'flex', flexDirection: 'column', gap: '0.6em' }}>
                 {changeLinesOf(r).map((l) => <div key={l} style={{ fontWeight: 600, fontSize: '0.9em' }}>{l}</div>)}
+                {r[5] && <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.proposedBy').replace('{name}', r[5])}</div>}
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.857em' }}>{t('calendar.choiceCount').replace('{n}', r[3] || 0)}</div>
                 <div style={{ display: 'flex', gap: '0.6em' }}>
                   <DialogButton disabled={voting} onClick={() => { rememberValue(rejectedKey(key), [...rejected, { date: r[0], json: r[2] }]); setChoiceOpen(false); }}>{t('calendar.choiceReject')}</DialogButton>
