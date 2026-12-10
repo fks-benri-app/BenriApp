@@ -7,6 +7,8 @@
 // PDF は、メインスレッドで1ページ目を白背景の画像に描き直してから、同じ経路で読む(読み取り側は変えない)。
 // pdf.js は PDF を開くときだけ読み込む。日本語の変換表とフォントは public/pdfjs/ から読む(外部に出ない)。
 
+import { loadPdfjs } from '../pdf/pdfjs';
+
 const BASE = import.meta.env.BASE_URL; // 例: /BenriApp/(vite.config.js の base に合わせる)
 const MODEL_BASE = `${BASE}ocr/models`;
 const ORT_BASE = `${BASE}ocr/ort/`;
@@ -65,26 +67,6 @@ function getWorker() {
 }
 
 const PDF_RENDER_SIDE = 2400; // 描き直すときの長い辺(ocr.worker.js の上限と同じ。大きくしても読みは変わらない)
-let pdfjsPromise = null;
-
-// pdf.js は必要になったときだけ読む(起動を重くしないため)
-function loadPdfjs() {
-  if (!pdfjsPromise) {
-    pdfjsPromise = (async () => {
-      const [pdfjs, { default: workerSrc }] = await Promise.all([
-        import('pdfjs-dist/build/pdf.mjs'),
-        import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-      ]);
-      pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
-      return pdfjs;
-    })().catch((e) => {
-      pdfjsPromise = null; // 失敗したときは、次にやり直せるようにする
-      throw e;
-    });
-  }
-  return pdfjsPromise;
-}
-
 // PDF の1ページ目を、白背景の PNG にする。文字の周りが透明だと、読みが崩れるため白で塗る
 async function pdfFirstPageToPng(file) {
   const pdfjs = await loadPdfjs();

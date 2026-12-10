@@ -9,6 +9,7 @@ import { recognizeWithPaddle } from '../lib/timetable/paddleOcr';
 import { buildGridByLabels } from '../lib/timetable/timetableGrid';
 import { WEEKDAYS, PERIODS, manualSubjectsFor, timetableKeyOf, loadTimetable, saveTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock, shortSubject } from '../lib/timetable/ownTimetable';
 import { t } from '../lib/ui/text';
+import CalendarPdfPane from './CalendarPdfPane';
 import { useFontSize } from '../lib/ui/fontSize';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
@@ -331,6 +332,7 @@ export default function Calendar() {
   const [resetOpen, setResetOpen] = useState(false); // 更新ボタンを長押ししたときの「決定版に戻す」
   const reloadTimer = useRef(null);
   const longPressed = useRef(false);
+  const [calView, setCalView] = useState('timetable'); // 表示: 授業表・年間予定表・月のカレンダー
   const [reloadFailed, setReloadFailed] = useState(false); // 読み直しに失敗した(表は前回のまま)
   const [discard, setDiscard] = useState(null); // 読み込んだ決定版が、未承認の自分の案を消すとき、その読み込み結果を置いておく
   const [warn, setWarn] = useState(null); // 送る前の確認: 通常の授業の修正 / 授業交換・臨時授業
@@ -845,11 +847,11 @@ export default function Calendar() {
         noLine
         title={t('calendar.title')}
         below={(
-          // 表示の切り替え(今は授業表だけ。年間行事表と月のカレンダーは準備中)。負の余白で、ヘッダーの間隔を詰める
+          // 表示の切り替え(授業表・年間予定表・月のカレンダー)。負の余白で、ヘッダーの間隔を詰める
           <div style={{ marginTop: '-0.357em', marginBottom: '-0.643em' }}>
-          <select aria-label={t('calendar.viewLabel')} defaultValue="timetable" style={selectStyle}>
-            <option value="year" disabled>{t('calendar.viewYear')}</option>
-            <option value="month" disabled>{t('calendar.viewMonth')}</option>
+          <select aria-label={t('calendar.viewLabel')} value={calView} onChange={(e) => setCalView(e.target.value)} style={selectStyle}>
+            <option value="year">{t('calendar.viewYear')}</option>
+            <option value="month">{t('calendar.viewMonth')}</option>
             <option value="timetable">{t('calendar.viewTimetable')}</option>
           </select>
           </div>
@@ -906,7 +908,7 @@ export default function Calendar() {
         <div style={{ display: 'flex', flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-start' : 'stretch', gap: '0.857em' }}>
         <div style={{ position: 'relative', flex: wide ? '1 1 0' : 'none', minWidth: 0 }}>
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
-        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
+        {calView === 'timetable' && <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
             <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => {
               const off = !WEEKDAYS.includes(w) && !annualHas(sheet?.annual, dateOf(w)); // 土・日は、年間予定表に行が無いと選べない(表示はする)
@@ -961,7 +963,8 @@ export default function Calendar() {
             })}
           </div>
           </div>
-        </div>
+        </div>}
+        {calView !== 'timetable' && <CalendarPdfPane view={calView} studentId={studentId} />}
         </div>
         {note && (
           <section aria-label={t('calendar.annualTitle')} style={{ marginTop: 0, flex: wide ? '1 1 0' : 'none', minWidth: 0 }}>
