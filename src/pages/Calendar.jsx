@@ -17,6 +17,7 @@ import { fetchTimetableSheets, fetchTimetableBlock, blockFromTable, initBaseBloc
 import { groupNameOf, groupNamesOf } from '../lib/timetable/ownTimetable';
 import { annualHas, annualNoteOf, resolveDay, parseTemplates, sameMd, mdOf } from '../lib/timetable/resolveDay';
 import { peekLive, rememberValue } from '../lib/data/liveStore';
+import { updateUserDoc } from '../lib/data/firestoreLazy';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
 import bellIcon from '../assets/images/icons/bell.svg';
 import Icon from '../components/Icon';
@@ -310,6 +311,15 @@ export default function Calendar() {
   const studentId = identity?.id;
   const profile = useProfile(studentId);
   const key = studentId ? timetableKeyOf(studentId, profile.courseLetter) : null;
+  // 自分の未承認の案を本人の文書に写す。学校の通知が、この案も含めて授業の時刻を求めるため(変わったときだけ書く)
+  const minePublished = useRef(null);
+  useEffect(() => {
+    if (!studentId || !key) return;
+    const json = JSON.stringify(peekLive(mineKey(key)) || []);
+    if (minePublished.current === json) return;
+    minePublished.current = json;
+    updateUserDoc(studentId, { timetableMine: json }).catch(() => {});
+  });
   // みんなに届く案(修正・臨時)の候補: 選択教科の群の名前と、選択教科ではない教科だけ(個人の選択は入れない)
   const sharedSubjects = [...Object.keys(electiveGroupsOf(gradeOf(studentId))), ...manualSubjectsFor(key, [])];
   // 前に読んだシートを端末に残し、次はそれを先に出す(読み込みが終わったら差し替える)

@@ -184,10 +184,26 @@ function sendClassStartNotices() {
   });
 }
 
+// 本人が出した未承認の案(アプリが users/{ID}.timetableMine に写したもの)。読めなければ空
+function mineOfStudentG_(id) {
+  try {
+    const f = JSON.parse(fsRequest_(fsDocUrl_('/users/' + encodeURIComponent(id)), 'get').getContentText()).fields || {};
+    return f.timetableMine && f.timetableMine.stringValue ? JSON.parse(f.timetableMine.stringValue) : [];
+  } catch (e) {
+    console.error('案の読み取りに失敗(' + id + '): ' + e);
+    return [];
+  }
+}
+
 function classNoticesForStudent_(st, key, block, ctxBase, j, now) {
   const grade = Number(String(key).split('-')[0]);
   const b = resolveElectiveBlockG_(block, grade, st.chosen);
-  const ctx = { annual: ctxBase.annual, special: ctxBase.special, templates: ctxBase.templates, temporary: ctxBase.temporary, chosen: st.chosen };
+  // 確定した臨時版の後に、本人の案を重ねる(同じ案は1回だけ。2回入ると交換が打ち消される)
+  const temporary = ctxBase.temporary.slice();
+  mineOfStudentG_(st.id).forEach(function (m) {
+    if (!temporary.some(function (c) { return mdOfG_(c.date) === mdOfG_(m.date) && c.json === m.json; })) temporary.push(m);
+  });
+  const ctx = { annual: ctxBase.annual, special: ctxBase.special, templates: ctxBase.templates, temporary: temporary, chosen: st.chosen };
   const cache = CacheService.getScriptCache();
   resolveDayG_(j, key, b, ctx, true).forEach(function (it) {
     if (!it.name) return;
