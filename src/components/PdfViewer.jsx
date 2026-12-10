@@ -84,7 +84,12 @@ export default function PdfViewer({ url }) {
         </button>
       </div>
       <div ref={box} style={{ flex: 1, minHeight: 0, overflow: 'auto', background: 'var(--surface)', borderRadius: '14px', padding: '8px 0' }}>
-        {failed && <p style={{ color: 'var(--text-muted)', textAlign: 'center', margin: '1em 0' }}>{t('calendar.pdfFailed')}</p>}
+        {failed && (
+          <div style={{ textAlign: 'center', margin: '1em 0', display: 'flex', flexDirection: 'column', gap: '0.6em', alignItems: 'center' }}>
+            <p style={{ color: 'var(--text-muted)', margin: 0 }}>{t('calendar.pdfFailed')}</p>
+            <button type="button" onClick={() => window.open(url, '_blank')} style={{ ...zoomButton, width: 'auto', padding: '0 1em', height: '2.2em' }}>{t('calendar.openOutside')}</button>
+          </div>
+        )}
         {!failed && !doc && <p style={{ color: 'var(--text-muted)', textAlign: 'center', margin: '1em 0' }}>{t('calendar.pdfLoading')}</p>}
         <div ref={host} />
       </div>
