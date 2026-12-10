@@ -840,14 +840,13 @@ export default function Calendar() {
 
       <main
         style={{
-          flex: '1 1 auto', marginTop: '-1.2em', // 月のタブが切れないよう、上端を少し上げる(表の位置は下の余白で保つ)
-          // 画面の残りを使い、長いときは中だけ縦にスクロールする(下のタブバーは画面の下に固定)
+          flex: '1 1 auto', // 画面の残りを使う(下のタブバーは画面の下に固定)
           minHeight: 0,
-          overflowY: 'auto',
+          overflow: 'hidden', // 予定表の画面は、スクロールさせない
           userSelect: 'none', // 文字を選べないように(長押しで青い選択が出ないように)
           WebkitUserSelect: 'none',
           WebkitTouchCallout: 'none',
-          padding: '2.06em 0 1.143em',
+          padding: '0.857em 0 1.143em',
           paddingLeft: `max(${SP.xl}px, env(safe-area-inset-left, 0px))`,
           paddingRight: `max(${SP.xl}px, env(safe-area-inset-right, 0px))`,
           boxSizing: 'border-box',
@@ -873,10 +872,8 @@ export default function Calendar() {
 
         <div style={{ display: 'flex', flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-start' : 'stretch', gap: '0.857em' }}>
         <div style={{ position: 'relative', flex: wide ? '1 1 0' : 'none', minWidth: 0 }}>
-        {/* 表の左上の月(選んでいる日の月)。表の下に入り込むように見せる */}
-        <span style={{ position: 'absolute', left: 0, bottom: `calc(100% - ${RADIUS.xl}px)`, padding: `0.35em 1em ${RADIUS.xl}px`, borderRadius: '0.8em 0.8em 0 0', background: 'var(--line)', color: 'var(--text-strong)', fontWeight: 700, fontSize: '1em', lineHeight: 1.2 }}>{dateOf(day).getMonth() + 1}月</span>
         {/* 授業表。上の曜日タブで日を選び、その日の1〜7限を縦に並べる。今の時間の授業は、未読のように枠で囲む。カードを長押しすると、授業名を直せる */}
-        <div style={{ flexShrink: 0, position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
+        <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', fontSize: '10px', background: 'var(--surface-2, var(--surface))', borderRadius: `${RADIUS.xl}px`, padding: `${SP.md}px`, overflow: 'hidden' }}>
           <div role="tablist" style={{ display: 'flex', gap: `${SP.xs}px`, paddingBottom: `${SP.sm}px` }}>
             {COLUMNS.map((w) => {
               const off = !WEEKDAYS.includes(w) && !annualHas(sheet?.annual, dateOf(w)); // 土・日は、年間予定表に行が無いと選べない(表示はする)
