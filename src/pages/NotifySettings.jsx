@@ -164,6 +164,11 @@ export default function NotifySettings() {
             <Switch checked={prefs.remindClass.on} disabled={!loaded} onCheckedChange={() => saveRemind({ remindClass: { on: !prefs.remindClass.on } })} aria-label={t('notifySettings.classRemind')} />
           </div>
           <div style={divider} />
+          <button type="button" onClick={() => navigate('/settings/notify-detail', { state: { from: location.pathname } })} style={{ ...rowStyle, width: '100%', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'var(--text-strong)', fontWeight: 600 }}>
+            <span>{t('notifyDetail.title')}</span>
+            <Icon name="chevronRight" size="1.143em" color="var(--text-muted)" />
+          </button>
+          <div style={divider} />
           <div style={rowStyle}>
             <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0 }}>
               {t('notifySettings.assignmentRemind')}
