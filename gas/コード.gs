@@ -141,6 +141,7 @@ function importRecentPosts_(studentId, props) {
     thread.getMessages().forEach(function (message) {
       const info = parseClassroomEmail_(message);
       const ref = parsePostLink_(info.link);
+      if (info.fetchFailed) { ok = false; return; } // 本文が取れない投稿は、次の確認で読み直す(今は保存しない)
       if (!ref || info.deleted) return;
       if (isPersonalPost_(info)) return; // 個人宛ては授業の投稿に保存しない(対象の生徒だけに書く。notifyShared_ が行う)
       const key = ref.postKey.replace(/[.$#\[\]\/]/g, '_'); // RTDB のキーに使えない文字を避ける
@@ -218,9 +219,11 @@ function checkNewAssignments() {
   const threads = GmailApp.search(query, 0, MAX_THREADS);
 
   const fresh = [];
+  let fetchBlocked = false;
   threads.forEach(thread => {
     thread.getMessages().forEach(message => {
       const info = parseClassroomEmail_(message);
+      if (info.fetchFailed) { fetchBlocked = true; return; } // 本文が取れない投稿は、保存も送信もしない(ほかの生徒の確認で送られる)
       // 授業の中で共有できる投稿は、全員で同じ鍵(postKey)を保存先のIDにする。共有できなければ、これまでどおりメールのID
       const ref = parsePostLink_(info.link);
       const docId = ref ? ref.postKey : message.getId();
@@ -239,9 +242,9 @@ function checkNewAssignments() {
 
   // 保存と送信が済んだものだけ、ラベルと「前回の確認」を進める。失敗したら次の確認で同じメールを読み直す
   saveFailed_ = false;
-  let notifyOk = true;
+  let notifyOk = !fetchBlocked;
   try {
-    notifyFresh_(studentId, fresh);
+    if (!fetchBlocked) notifyFresh_(studentId, fresh);
   } catch (e) {
     notifyOk = false;
     console.error('通知の送信に失敗: ' + e);
@@ -337,7 +340,7 @@ function parseClassroomEmail_(message) {
     category, courseName, title, description: truncatedDescription,
     body: description.slice(0, 3000), dueDate, link,
     attachments: post.attachments, rawBody: post.rawBody, postTitle: post.postTitle, deleted: post.deleted,
-    audience: post.audience
+    audience: post.audience, fetchFailed: !!post.failed
   };
 }
 
@@ -371,7 +374,7 @@ function fetchPost_(link) {
   } catch (e) {
     const gone = /not found|404/i.test(String(e.message));
     console.warn('投稿取得失敗(' + (gone ? '削除済み' : 'その他') + '): ' + e.message + ' / link=' + link);
-    return { attachments: [], rawBody: '', postTitle: '', deleted: gone };
+    return { attachments: [], rawBody: '', postTitle: '', deleted: gone, failed: !gone }; // 権限が足りないなどで本文が取れなかった(送らずに、次の確認で読み直す)
   }
 }
 
