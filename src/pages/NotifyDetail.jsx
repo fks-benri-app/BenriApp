@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useIdentity } from '../auth/identity';
 import Icon from '../components/Icon';
 import Checkbox from '../components/Checkbox';
+import Switch from '../components/Switch';
 import { currentFontSize } from '../lib/ui/fontSize';
 import { gradeOf, useProfile } from '../lib/profile/profile';
 import { saveNotifyPrefs, useNotifyPrefs } from '../lib/push/notifications';
@@ -81,7 +82,7 @@ export default function NotifyDetail() {
         <div style={card}>
           <div style={rowStyle}>
             <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0 }}>{t('notifySettings.classRemind')}</div>
-            <Checkbox checked={prefs.remindClass.on} disabled={!loaded} onCheckedChange={() => saveNotifyPrefs(studentId, { ...prefs, remindClass: { on: !prefs.remindClass.on } }).catch(() => {})} aria-label={t('notifySettings.classRemind')} />
+            <Switch checked={prefs.remindClass.on} disabled={!loaded} onCheckedChange={() => saveNotifyPrefs(studentId, { ...prefs, remindClass: { on: !prefs.remindClass.on } }).catch(() => {})} aria-label={t('notifySettings.classRemind')} />
           </div>
         </div>
         <div style={{ ...sectionTitle, marginTop: '1.714em' }}>{t('notifyDetail.classNotice')}</div>
