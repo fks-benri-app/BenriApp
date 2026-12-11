@@ -29,7 +29,7 @@ import ComingSoon from './pages/ComingSoon';
 import VersionHistory from './pages/settings/VersionHistory';
 import { t } from './lib/ui/text';
 
-// 公開の準備中。true の間は、ホーム(/)と予定表(/calendar)を「準備中」にする(元の画面は /dev/home・/dev/calendar から開ける)
+// 公開の準備中。true の間は、ホーム(/)を「準備中」にする(元の画面は /dev/home から開ける)。予定表(/calendar)は公開済み
 const COMING_SOON = true;
 
 // ログイン済み(連携済み)の人だけが入れるページを包む
@@ -140,7 +140,7 @@ export default function App() {
           </RequireIdentity>
         }
       />
-      <Route path="/calendar" element={COMING_SOON ? <ComingSoon title={t('calendar.title')} active="calendar" /> : <Calendar />} />
+      <Route path="/calendar" element={<Calendar />} />
       <Route path="/dev/calendar" element={<Calendar />} />
       <Route path="/calendar-preview" element={<CalendarPreview />} />
       <Route path="/ocr-test" element={<OcrTest />} />
