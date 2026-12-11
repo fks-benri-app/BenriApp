@@ -864,16 +864,16 @@ export default function Calendar() {
             <button type="button" aria-label={t('calendar.reload')} onPointerDown={() => { longPressed.current = false; reloadTimer.current = setTimeout(() => { longPressed.current = true; setResetOpen(true); }, 600); }} onPointerUp={() => clearTimeout(reloadTimer.current)} onPointerLeave={() => clearTimeout(reloadTimer.current)} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (longPressed.current) return; autoRetried.current = false; setTick((x) => x + 1); }} style={{ ...HEADER_BUTTON, position: 'relative', WebkitTouchCallout: 'none' }}>
               <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
                 <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite reverse' : 'none' }}>
-                  <Icon name="refresh" size={fontPx * 1.571} strokeWidth={2.16} />
+                  <Icon name="refresh" size={fontPx * 1.9} strokeWidth={1.8} />
                 </span>
               </span>
               {reloadFailed && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
             <button type="button" aria-label={t('calendar.edit')} onClick={openEdit} style={HEADER_BUTTON}>
-              <Icon name="edit" size={fontPx * 1.571} strokeWidth={2.16} />
+              <Icon name="edit" size={fontPx * 1.9} strokeWidth={1.8} />
             </button>
             <button type="button" aria-label={t('calendar.choiceTitle')} disabled={!voteOpen} onClick={() => setChoiceOpen(true)} style={{ ...HEADER_BUTTON, position: 'relative', opacity: voteOpen ? 1 : 0.35 }}>
-              <Icon name="vote" size={fontPx * 1.571} strokeWidth={2.16} />
+              <Icon name="vote" size={fontPx * 1.9} strokeWidth={1.8} />
               {voteOpen && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
             <button type="button" aria-label={t('notifyDetail.title')} onClick={() => navigate('/settings/notify-detail')} style={HEADER_BUTTON}>
