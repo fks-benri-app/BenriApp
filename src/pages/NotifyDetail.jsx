@@ -1,6 +1,6 @@
 // 通知の詳細設定。次の授業の10分前の知らせを、時間割の授業(教科)ごとにオン/オフする。予定表のベルから開く。
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useIdentity } from '../auth/identity';
 import Icon from '../components/Icon';
 import Switch from '../components/Switch';
@@ -25,6 +25,8 @@ const noteStyle = { color: 'var(--text-muted)', fontSize: '0.857em', padding: '0
 
 export default function NotifyDetail() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const backTo = (location.state && location.state.from) || '/calendar'; // 開いた画面に戻る(予定表・通知の設定)
   const { identity } = useIdentity();
   const studentId = identity ? identity.id : null;
   const fontPx = currentFontSize();
@@ -65,7 +67,7 @@ export default function NotifyDetail() {
         <div style={{ padding: '0 1.714em', height: '34px', display: 'flex', alignItems: 'center', gap: '0.857em' }}>
           <button
             type="button"
-            onClick={() => navigate('/calendar')}
+            onClick={() => navigate(backTo)}
             aria-label={t('common.back')}
             style={{ width: '48px', height: '48px', margin: '0 -12px 0 -12px', border: 'none', background: 'transparent', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
           >
@@ -76,7 +78,13 @@ export default function NotifyDetail() {
       </header>
 
       <main className="no-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 1.714em 1.714em', boxSizing: 'border-box' }}>
-        <div style={sectionTitle}>{t('notifyDetail.classNotice')}</div>
+        <div style={card}>
+          <div style={rowStyle}>
+            <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0 }}>{t('notifySettings.classRemind')}</div>
+            <Switch checked={prefs.remindClass.on} disabled={!loaded} onCheckedChange={() => saveNotifyPrefs(studentId, { ...prefs, remindClass: { on: !prefs.remindClass.on } }).catch(() => {})} aria-label={t('notifySettings.classRemind')} />
+          </div>
+        </div>
+        <div style={{ ...sectionTitle, marginTop: '1.714em' }}>{t('notifyDetail.classNotice')}</div>
         <div style={card}>
           {failed && <div style={{ ...rowStyle, color: 'var(--text-muted)' }}>{t('notifyDetail.failed')}</div>}
           {!failed && subjects === null && <div style={{ ...rowStyle, color: 'var(--text-muted)' }}>{t('notifyDetail.loading')}</div>}
@@ -86,7 +94,7 @@ export default function NotifyDetail() {
               {i > 0 && <div style={divider} />}
               <div style={rowStyle}>
                 <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0 }}>{name}</div>
-                <Switch checked={!off.includes(name)} disabled={!loaded} onCheckedChange={() => toggle(name)} aria-label={name} />
+                <Switch checked={!off.includes(name)} disabled={!loaded || !prefs.remindClass.on} onCheckedChange={() => toggle(name)} aria-label={name} />
               </div>
             </React.Fragment>
           ))}
