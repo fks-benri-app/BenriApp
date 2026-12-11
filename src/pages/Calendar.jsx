@@ -21,6 +21,8 @@ import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { setMineMirror } from '../lib/data/seq';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
 import bellIcon from '../assets/images/icons/bell.svg';
+import bellOffIcon from '../assets/images/icons/bell-off.svg';
+import { useNotifyPrefs } from '../lib/push/notifications';
 import Icon from '../components/Icon';
 import ModalDialog, { DialogButton } from '../components/ModalDialog';
 
@@ -310,6 +312,7 @@ export default function Calendar() {
   const todayIdx = (now.getDay() + 6) % 7; // 月=0 … 日=6(COLUMNS と同じ並び)
   const { identity } = useIdentity();
   const studentId = identity?.id;
+  const remindOn = useNotifyPrefs(studentId ?? null).prefs.remindClass.on; // 授業前の知らせがオフなら、ベルに斜め線
   const profile = useProfile(studentId);
   const key = studentId ? timetableKeyOf(studentId, profile.courseLetter) : null;
   // 自分の未承認の案を RTDB の mine に写す。学校の通知が、この案も含めて授業の時刻を求めるため(変わったときだけ書く)
@@ -861,20 +864,20 @@ export default function Calendar() {
             <button type="button" aria-label={t('calendar.reload')} onPointerDown={() => { longPressed.current = false; reloadTimer.current = setTimeout(() => { longPressed.current = true; setResetOpen(true); }, 600); }} onPointerUp={() => clearTimeout(reloadTimer.current)} onPointerLeave={() => clearTimeout(reloadTimer.current)} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (longPressed.current) return; autoRetried.current = false; setTick((x) => x + 1); }} style={{ ...HEADER_BUTTON, position: 'relative', WebkitTouchCallout: 'none' }}>
               <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
                 <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite reverse' : 'none' }}>
-                  <Icon name="refresh" size={fontPx * 1.95} strokeWidth={1.74} />
+                  <Icon name="refresh" size={fontPx * 1.571} strokeWidth={2.16} />
                 </span>
               </span>
               {reloadFailed && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
             <button type="button" aria-label={t('calendar.edit')} onClick={openEdit} style={HEADER_BUTTON}>
-              <Icon name="edit" size={fontPx * 1.95} strokeWidth={1.74} />
+              <Icon name="edit" size={fontPx * 1.571} strokeWidth={2.16} />
             </button>
             <button type="button" aria-label={t('calendar.choiceTitle')} disabled={!voteOpen} onClick={() => setChoiceOpen(true)} style={{ ...HEADER_BUTTON, position: 'relative', opacity: voteOpen ? 1 : 0.35 }}>
-              <Icon name="vote" size={fontPx * 1.95} strokeWidth={1.74} />
+              <Icon name="vote" size={fontPx * 1.571} strokeWidth={2.16} />
               {voteOpen && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
             <button type="button" aria-label={t('notifyDetail.title')} onClick={() => navigate('/settings/notify-detail')} style={HEADER_BUTTON}>
-              <img className="icon-ink" src={bellIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
+              <img className="icon-ink" src={remindOn ? bellIcon : bellOffIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
             </button>
           </div>
         )}
