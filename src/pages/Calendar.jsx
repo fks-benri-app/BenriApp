@@ -7,10 +7,11 @@ import { useIdentity } from '../auth/identity';
 import { useProfile, gradeOf, electiveGroupsOf } from '../lib/profile/profile';
 import { recognizeWithPaddle } from '../lib/timetable/paddleOcr';
 import { buildGridByLabels } from '../lib/timetable/timetableGrid';
-import { WEEKDAYS, PERIODS, manualSubjectsFor, timetableKeyOf, loadTimetable, saveTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock, shortSubject } from '../lib/timetable/ownTimetable';
+import { WEEKDAYS, PERIODS, manualSubjectsFor, timetableKeyOf, loadTimetable, loadTimetableAfterReset, saveTimetable, emptyTable, tableFromOcr, subjectsFor, cellValue, resolveElectiveBlock, shortSubject } from '../lib/timetable/ownTimetable';
 import { t } from '../lib/ui/text';
 import CalendarPdfPane from './CalendarPdfPane';
 import { useFontSize } from '../lib/ui/fontSize';
+import pkg from '../../package.json';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
 import { THEMES } from '../lib/ui/themes';
@@ -405,7 +406,7 @@ export default function Calendar() {
     return () => clearTimeout(id);
   }, [sheetLoad]);
 
-  const [table, setTable] = useState(() => (key ? loadTimetable(key) : null)); // 最初から読み、入口の画面が一瞬出ないように
+  const [table, setTable] = useState(() => (key ? loadTimetableAfterReset(key, pkg.version) : null)); // 最初から読み、入口の画面が一瞬出ないように
   const [busy, setBusy] = useState(false);
   const [voting, setVoting] = useState(false); // 投票を送っている間は、選択肢を押せないようにする
   const [status, setStatus] = useState('');
