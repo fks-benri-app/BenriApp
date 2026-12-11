@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useIdentity } from '../auth/identity';
 import Icon from '../components/Icon';
-import Switch from '../components/Switch';
+import Checkbox from '../components/Checkbox';
 import { currentFontSize } from '../lib/ui/fontSize';
 import { gradeOf, useProfile } from '../lib/profile/profile';
 import { saveNotifyPrefs, useNotifyPrefs } from '../lib/push/notifications';
@@ -81,7 +81,7 @@ export default function NotifyDetail() {
         <div style={card}>
           <div style={rowStyle}>
             <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0 }}>{t('notifySettings.classRemind')}</div>
-            <Switch checked={prefs.remindClass.on} disabled={!loaded} onCheckedChange={() => saveNotifyPrefs(studentId, { ...prefs, remindClass: { on: !prefs.remindClass.on } }).catch(() => {})} aria-label={t('notifySettings.classRemind')} />
+            <Checkbox checked={prefs.remindClass.on} disabled={!loaded} onCheckedChange={() => saveNotifyPrefs(studentId, { ...prefs, remindClass: { on: !prefs.remindClass.on } }).catch(() => {})} aria-label={t('notifySettings.classRemind')} />
           </div>
         </div>
         <div style={{ ...sectionTitle, marginTop: '1.714em' }}>{t('notifyDetail.classNotice')}</div>
@@ -92,9 +92,9 @@ export default function NotifyDetail() {
           {!failed && subjects && subjects.map((name, i) => (
             <React.Fragment key={name}>
               {i > 0 && <div style={divider} />}
-              <div style={rowStyle}>
-                <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0 }}>{name}</div>
-                <Switch checked={!off.includes(name)} disabled={!loaded || !prefs.remindClass.on} onCheckedChange={() => toggle(name)} aria-label={name} />
+              <div style={{ ...rowStyle, opacity: prefs.remindClass.on ? 1 : 0.45 }}>
+                <div style={{ color: 'var(--text-strong)', fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{name}</div>
+                <Checkbox checked={!off.includes(name)} disabled={!loaded || !prefs.remindClass.on} onCheckedChange={() => toggle(name)} aria-label={name} />
               </div>
             </React.Fragment>
           ))}
