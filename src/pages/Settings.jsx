@@ -253,7 +253,7 @@ export default function Settings() {
           <Section title={t('common.notifySettings')}>
             <Row label={t('settings.notify')} value={isPushOffByUser() ? 'オフ' : notifyPrefs.offCourses.length ? `${notifyPrefs.offCourses.length}件の授業がオフ` : 'すべてオン'} onClick={() => navigate('/settings/notify', { state: { from: '/settings' } })} />
             <Divider />
-            <Row label={t('settings.beforeClass')} disabled />
+            <Row label={t('settings.beforeClass')} value={notifyPrefs.remindClass.on ? 'すべてオン' : 'オフ'} onClick={() => navigate('/settings/notify-detail', { state: { from: '/settings' } })} />
           </Section>
 
           <Section title={t('settings.display')}>
