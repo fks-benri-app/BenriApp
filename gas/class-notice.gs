@@ -230,6 +230,6 @@ function setupClassNoticeTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (names.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('sendClassStartNotices').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('sendClassStartNotices').timeBased().everyMinutes(1).create();
   ScriptApp.newTrigger('buildClassRoster').timeBased().everyDays(1).atHour(5).create();
 }
