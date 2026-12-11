@@ -13,8 +13,8 @@ const READ_KEY = 'readIds';
 const ANNOUNCEMENT_LIMIT = 50; // 全授業の新しい順。古いものは読まない(「もっと見る」は無し)
 
 // 前回取得したお知らせは liveStore が覚えており、開いた瞬間に表示する(あとで最新に差し替える)。
-// 端末にも保存する(新しい順に30件まで。本文の全文は保存しない)。
-const CACHE_SAVE_MAX = 30;
+// 端末にも保存する(新しい順に50件まで。本文の全文は保存しない)。
+const CACHE_SAVE_MAX = 50;
 const cacheKey = (studentId) => 'announcements:' + studentId;
 // 授業ごとの最後の時刻(Realtime Database)を、前回見た値として覚える。自分の授業が変わっていなければ Firestore を読まない
 const seqKey = (studentId) => 'seq:' + studentId;
