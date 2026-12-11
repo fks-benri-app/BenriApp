@@ -32,6 +32,15 @@ export function loadTimetable(key) {
   }
 }
 
+// 版ごとに1回だけ、この端末の授業表を消してから読む(読み取りが直らない古い表を捨てるため)
+export function loadTimetableAfterReset(key, version) {
+  const flag = 'timetableReset:' + version + ':' + key;
+  try {
+    if (!storage.get(flag)) { storage.remove(storageKey(key)); storage.set(flag, '1'); }
+  } catch { /* 消せなくても、通常どおり読む */ }
+  return loadTimetable(key);
+}
+
 export function saveTimetable(key, table) {
   return storage.set(storageKey(key), JSON.stringify(table));
 }
