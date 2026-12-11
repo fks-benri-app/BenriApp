@@ -6,6 +6,7 @@ import { markStartRedirectUsed, startsFromNotification } from './lib/announce/bo
 import { loadFirestore } from './lib/data/firestoreLazy';
 import { prefetchOcrParts } from './lib/timetable/paddleOcr';
 import { listenForegroundMessages } from './lib/push/fcm';
+import UpdateNotice from './components/UpdateNotice';
 import { useNotifyPrefs } from './lib/push/notifications';
 
 // 連携画面と設定画面は、開いたときに読み込む(最初の表示に必要な JS を減らす)
@@ -96,6 +97,7 @@ export default function App() {
   return (
     <Suspense fallback={null}>
     {identity && <NotifyPrefsMirror studentId={identity.id} />}
+    <UpdateNotice />
     <Routes>
       <Route path="/" element={COMING_SOON ? <ComingSoonHome /> : <HomeRoute />} />
       <Route path="/dev/home" element={<HomeRoute />} />
