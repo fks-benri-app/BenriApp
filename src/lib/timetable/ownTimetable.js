@@ -1,5 +1,6 @@
 // 授業表(曜日×時限→授業名)の鍵・保存・OCR結果の変換。試作では端末にだけ保存する(GAS・スプレッドシートは次の段階)。
 import { storage } from '../data/storage';
+import { rememberValue } from '../data/liveStore';
 import { gradeOf, electiveSubjectsOf, electiveGroupsOf } from '../profile/profile';
 import subjects from '../../data/timetableSubjects.json';
 import shortNames from '../../data/subjectShort.json';
@@ -32,11 +33,15 @@ export function loadTimetable(key) {
   }
 }
 
-// 版ごとに1回だけ、この端末の授業表を消してから読む(読み取りが直らない古い表を捨てるため)
-export function loadTimetableAfterReset(key, version) {
-  const flag = 'timetableReset:' + version + ':' + key;
+// 初回だけ、この端末の授業表と、送りかけ・自分の案・キャッシュを消してから読む(読み取りが直らない古い状態を捨てるため)
+export function loadTimetableAfterReset(key) {
+  const flag = 'timetableCleanup2:' + key;
   try {
-    if (!storage.get(flag)) { storage.remove(storageKey(key)); storage.set(flag, '1'); }
+    if (!storage.get(flag)) {
+      storage.remove(storageKey(key));
+      ['timetableSheet:', 'timetableMine:', 'timetableMineBase:', 'timetableRejected:', 'timetablePending:'].forEach((p) => rememberValue(p + key, null));
+      storage.set(flag, '1');
+    }
   } catch { /* 消せなくても、通常どおり読む */ }
   return loadTimetable(key);
 }
