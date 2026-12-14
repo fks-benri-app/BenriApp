@@ -6,6 +6,7 @@ import { fileIdOf, localMaterialUrl, syncMaterials } from '../lib/material/sync'
 import { fetchMaterialFromGas } from '../lib/material/gasFetch';
 import { annualPdfOf, cachedAnnualBlob } from '../lib/material/annualPdf';
 import { t } from '../lib/ui/text';
+import RelinkNote from '../components/RelinkNote';
 
 const MONTH_CLASS = '生徒会本部'; // 月のカレンダーを送るクラス
 const monthOfTitle = (title) => { const m = /(\d{1,2})月予定表/.exec(String(title || '')); return m ? Number(m[1]) : null; };
@@ -74,7 +75,7 @@ export default function CalendarPdfPane({ view, studentId }) {
 
   if (view === 'year') {
     if (annual.status === 'loading') return <p style={noteStyle}>{t('calendar.pdfLoading')}</p>;
-    if (annual.status !== 'ready') return <p style={noteStyle}>{annual.status === 'failed' ? t('calendar.pdfFailed') : t('calendar.pdfNone')}</p>;
+    if (annual.status !== 'ready') return annual.status === 'failed' ? <RelinkNote /> : <p style={noteStyle}>{t('calendar.pdfNone')}</p>;
   } else if (!months.length) {
     return <p style={noteStyle}>{t('calendar.pdfNone')}</p>;
   }
@@ -86,7 +87,7 @@ export default function CalendarPdfPane({ view, studentId }) {
           {months.map((m, i) => <option key={m.month} value={i}>{`${m.month}月`}</option>)}
         </select>
       )}
-      {localFailed && <p style={noteStyle}>{t('calendar.pdfFailed')}</p>}
+      {localFailed && <RelinkNote />}
       {localUrl ? <PdfViewer url={localUrl} /> : !localFailed && <p style={noteStyle}>{t('calendar.pdfLoading')}</p>}
     </div>
   );
