@@ -14,6 +14,7 @@ const nameOf = (v) => (typeof v === 'string' ? v : v?.name || '');
 // date: Date。key: 「1-1」「2-A」など。base: 決定版の表(見出し＋1〜7限)。annual・special: 年間予定表・特曜日日程のタブ。
 // templates: 時程テンプレート { 名前: { 限: { start, end } } }。戻り値: 1〜7限の { period, name, start, end, color }
 export function resolveDay({ date, key, base, annual, special, templates, temporary = [] }) {
+  if (!Array.isArray(base) || !base[0]) return []; // 表が読めていない・形が欠けているときは、落とさず空にする
   const wd = DAY_COL[date.getDay()];
   const md = `${date.getMonth() + 1}/${date.getDate()}`;
   const an = findRow(annual, md); // 土・日は、年間予定表に行があるときだけ出す
@@ -56,7 +57,7 @@ export function resolveDay({ date, key, base, annual, special, templates, tempor
     JSON.parse(an[6]).periods.forEach((c) => { cards[c.period] = c.title === '' ? { name: '', color: null, hidden: true } : { name: c.title, color: c.color }; });
   }
 
-  const times = templates[tName] || {};
+  const times = (templates || {})[tName] || {};
   const out = [];
   for (let p = 1; p <= 7; p++) {
     if (cards[p].hidden || (!times[p] && !cards[p].name)) continue; // 消した限や、7限がない表で授業もない行は出さない
