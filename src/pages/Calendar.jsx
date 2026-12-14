@@ -861,7 +861,7 @@ export default function Calendar() {
         )}
         right={(
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.6em', flexShrink: 0 }}>
-            <button type="button" aria-label={t('calendar.reload')} onPointerDown={() => { longPressed.current = false; reloadTimer.current = setTimeout(() => { longPressed.current = true; setResetOpen(true); }, 600); }} onPointerUp={() => clearTimeout(reloadTimer.current)} onPointerLeave={() => clearTimeout(reloadTimer.current)} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (longPressed.current) return; autoRetried.current = false; setTick((x) => x + 1); }} style={{ ...HEADER_BUTTON, position: 'relative', WebkitTouchCallout: 'none' }}>
+            <button type="button" aria-label={t('calendar.reload')} onPointerDown={() => { longPressed.current = false; reloadTimer.current = setTimeout(() => { longPressed.current = true; setResetOpen(true); }, 600); }} onPointerUp={() => clearTimeout(reloadTimer.current)} onPointerLeave={() => clearTimeout(reloadTimer.current)} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (longPressed.current || reloading) return; autoRetried.current = false; setTick((x) => x + 1); }} style={{ ...HEADER_BUTTON, position: 'relative', WebkitTouchCallout: 'none' }}>
               <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}>
                 <span style={{ display: 'inline-flex', animation: reloading ? 'spin 0.9s linear infinite reverse' : 'none' }}>
                   <Icon name="refresh" size={fontPx * 1.9} strokeWidth={1.8} />

@@ -13,7 +13,8 @@ export async function fetchSheetTab(tab, range = '') {
 export async function fetchTimetableSheets(key, fresh = false) { // fresh: 更新ボタン。GAS の保持を通さず、シートから読む
   const range = blockRangeOf(key);
   if (!range) throw new Error(`この授業の表が見つかりません: ${key}`);
-  const reads = [{ tab: '決定版', range }, { tab: '年間予定表' }, { tab: '特曜日日程' }, { tab: '時程テンプレート' }, { tab: '臨時版' }, { tab: '提案版', range }];
+  // 年間予定表は A〜G 列・1年分だけ読む。タブ全体だと、遠くのセルに値や書式があるだけで応答が巨大になり、解析と端末への保存で固まる
+  const reads = [{ tab: '決定版', range }, { tab: '年間予定表', range: 'A1:G800' }, { tab: '特曜日日程' }, { tab: '時程テンプレート' }, { tab: '臨時版' }, { tab: '提案版', range }];
   const res = await gasJsonp({ action: 'timetableMany', reads: JSON.stringify(reads), fresh: fresh ? 1 : 0 });
   if (!res || res.error || !Array.isArray(res)) throw new Error(res?.error || '時間割を取得できませんでした');
   return res;

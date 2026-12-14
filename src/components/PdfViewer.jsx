@@ -8,6 +8,7 @@ import { t } from '../lib/ui/text';
 const MAX_SCALE = 5; // 幅に合わせた大きさから、最大 5 倍まで
 const MAX_DPR = 2;
 const MAX_CANVAS_W = 2400; // 描く幅の上限(大きすぎるとスマホで描けない)
+const MAX_CANVAS_AREA = 4000000; // 描く面積の上限(約400万px)。年間予定表のような大きな1枚を最大倍率で描くと、性能の低い端末で固まる・落ちる
 
 const zoomButton = {
   width: '2.4em', height: '2.4em', borderRadius: '999px', border: '1px solid var(--line)', background: 'var(--surface)',
@@ -25,7 +26,7 @@ export default function PdfViewer({ url }) {
 
   useEffect(() => {
     if (!box) return undefined;
-    const ro = new ResizeObserver(() => setWidth(box.clientWidth));
+    const ro = new ResizeObserver(() => setWidth((w) => (Math.abs(w - box.clientWidth) < 8 ? w : box.clientWidth))); // 微小な変化で全ページを描き直さない
     ro.observe(box);
     setWidth(box.clientWidth);
     return () => ro.disconnect();
@@ -56,6 +57,7 @@ export default function PdfViewer({ url }) {
   useEffect(() => {
     if (!doc || !width || !host.current) return undefined;
     let alive = true;
+    let task = null;
     const el = host.current;
     el.innerHTML = '';
     const center = () => {
@@ -69,7 +71,8 @@ export default function PdfViewer({ url }) {
       for (let i = 1; i <= doc.numPages && alive; i++) {
         const page = await doc.getPage(i);
         const base = page.getViewport({ scale: 1 });
-        const vp = page.getViewport({ scale: Math.min((width / base.width) * MAX_SCALE * dpr, MAX_CANVAS_W / base.width) });
+        const scale = Math.min((width / base.width) * MAX_SCALE * dpr, MAX_CANVAS_W / base.width, Math.sqrt(MAX_CANVAS_AREA / (base.width * base.height)));
+        const vp = page.getViewport({ scale });
         const canvas = document.createElement('canvas');
         canvas.width = vp.width;
         canvas.height = vp.height;
@@ -78,11 +81,13 @@ export default function PdfViewer({ url }) {
         canvas.style.marginBottom = '8px';
         if (!alive) break;
         el.appendChild(canvas);
-        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        task = page.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
+        await task.promise;
         if (i === 1) center();
+        await new Promise((r) => setTimeout(r, 0)); // ページの合間に操作を受け付ける
       }
-    })().catch(() => { if (alive) setFailed(true); });
-    return () => { alive = false; };
+    })().catch((e) => { if (alive && e?.name !== 'RenderingCancelledException') setFailed(true); });
+    return () => { alive = false; task?.cancel(); };
   }, [doc, width, box]);
 
   return (
