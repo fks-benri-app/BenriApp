@@ -21,8 +21,6 @@ import { annualHas, annualNoteOf, resolveDay, parseTemplates, sameMd, mdOf } fro
 import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { setMineMirror } from '../lib/data/seq';
 import { voteTimetable, proposeTimetable } from '../lib/timetable/timetableVote';
-import bellIcon from '../assets/images/icons/bell.svg';
-import bellOffIcon from '../assets/images/icons/bell-off.svg';
 import { useNotifyPrefs } from '../lib/push/notifications';
 import Icon from '../components/Icon';
 import ModalDialog, { DialogButton } from '../components/ModalDialog';
@@ -878,7 +876,7 @@ export default function Calendar() {
               {voteOpen && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
             <button type="button" aria-label={t('notifyDetail.title')} onClick={() => navigate('/settings/notify-detail')} style={HEADER_BUTTON}>
-              <img className="icon-ink" src={remindOn ? bellIcon : bellOffIcon} alt="" aria-hidden="true" draggable={false} style={{ width: '1.571em', height: '1.571em', objectFit: 'contain', display: 'block' }} />
+              <Icon name={remindOn ? 'bell' : 'bellOff'} size={fontPx * 1.9} strokeWidth={1.8} />
             </button>
           </div>
         )}
