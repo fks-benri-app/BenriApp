@@ -878,7 +878,7 @@ export default function Calendar() {
               {voteOpen && <span aria-hidden style={{ ...DOT_STYLE, width: '0.6em', padding: 0 }} />}
             </button>
             <button type="button" aria-label={t('notifyDetail.title')} onClick={() => navigate('/settings/notify-detail')} style={HEADER_BUTTON}>
-              <img className="icon-ink" src={remindOn ? bellIcon : bellOffIcon} alt="" aria-hidden="true" draggable={false} style={{ height: '1.43em', width: 'auto', display: 'block' }} />
+              <img className="icon-ink" src={remindOn ? bellIcon : bellOffIcon} alt="" aria-hidden="true" draggable={false} style={{ height: `${fontPx * 1.571}px`, width: 'auto', display: 'block' }} />
             </button>
           </div>
         )}
