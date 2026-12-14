@@ -13,7 +13,9 @@ const CLASSROOM_HOME = 'https://classroom.google.com/';
 function loadSchoolEmail() {
   try {
     const p = new URLSearchParams(window.location.search).get('school');
-    if (p && /^[^\s@]+@[^\s@]+$/.test(p)) {
+    // 連携画面へ行った直後の戻りだけ受け付ける(第三者のリンクで学校メールを上書きされないため)
+    if (p && sessionStorage.getItem('expectSchoolReturn') === '1' && /^[^\s@]+@[^\s@]+$/.test(p)) {
+      sessionStorage.removeItem('expectSchoolReturn');
       localStorage.setItem(SCHOOL_KEY, p);
       // アドレスをURLに残さない
       const u = new URL(window.location.href);

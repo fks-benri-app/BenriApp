@@ -25,10 +25,6 @@ function takeLoginToken() {
   const url = new URL(window.location.href);
   const params = url.searchParams;
 
-  if (params.get('reset') === '1') {
-    storage.clearAll(); // 開発用: ?reset=1 で端末側の状態を初期化
-  }
-
   let token = null;
   const m = url.hash.match(/^#token=([A-Za-z0-9._-]+)$/);
   if (m) token = m[1];

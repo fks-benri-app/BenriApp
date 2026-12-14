@@ -50,6 +50,7 @@ export default function LinkPage() {
       setMessage(t('link.gasUrlMissing'));
       return;
     }
+    sessionStorage.setItem('expectSchoolReturn', '1'); // 戻ってきたときの ?school= を受け付ける印
     window.location.href = buildGasLoginUrl();
   }
 
@@ -70,6 +71,7 @@ export default function LinkPage() {
       // 途中で戻っても、通知が届かなくなるのを防ぐため。
       storage.remove(KEYS.notifyDoneFor);
       storage.set('relinking', '1');
+      sessionStorage.setItem('expectSchoolReturn', '1'); // 戻ってきたときの ?school= を受け付ける印
       window.location.href = buildGasLoginUrl();
     } catch (e) {
       setMessage(t('link.relinkFailed') + e.message);
