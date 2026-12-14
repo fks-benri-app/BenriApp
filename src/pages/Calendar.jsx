@@ -376,7 +376,14 @@ export default function Calendar() {
           if (hasBlock(base)) rememberValue(pendingBaseKey(key), null); // シートに入った: 待ちは終わり
           else { shown = pending; sendFirstBase(key, pending); } // まだ空: 端末の表を使い、もう一度送る
         }
-        const next = { base: shown, annual, special, templates: parseTemplates(tpl), temp: temp.slice(1).filter((r) => r[1] === key), proposal: hasBlock(proposal) ? proposal : null };
+        const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 14);
+        const recentTemp = temp.slice(1).filter((r) => {
+          if (r[1] !== key) return false;
+          let dates = [r[0]];
+          try { dates = [r[0], ...(JSON.parse(r[2]).swap || []).flatMap(([a, b]) => [a.date, b.date])]; } catch { /* 読めない案は、日付だけで見る */ }
+          return dates.some((d) => { const x = dateFromMd(d); if (x - cutoff > 180 * 86400000) x.setFullYear(x.getFullYear() - 1); return x >= cutoff; });
+        });
+        const next = { base: shown, annual, special, templates: parseTemplates(tpl), temp: recentTemp, proposal: hasBlock(proposal) ? proposal : null };
         // 自分の修正案が出ている間: 決定版が変わらなければ案を残す。案どおりになったら案を消す。ほかに変わったら、確認してから読み込む
         const mine = peekLive(mineBaseKey(key));
         if (mine && !sameBlock(base, mine.from)) {
@@ -677,8 +684,11 @@ export default function Calendar() {
   // 投票待ちの案(全部の日)。確定したもの・自分が出したもの・拒否したものは出さない
   // 投票の日(臨時の案の日と、授業交換の相手の日)。全部の日が過ぎた案は出さない(7日と9日の交換は、10日から出さない)
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const isPastVote = (r) => { let dates = [r[0]]; try { dates = [r[0], ...(JSON.parse(r[2]).swap || []).flatMap(([a, b]) => [a.date, b.date])]; } catch { /* 読めない案は、日付だけで見る */ } return dates.every((d) => dateFromMd(d) < todayStart); };
-  const pendingVotes = temp.filter((r) => r[2] && !isPastVote(r) && !isConfirmed(r) && !temp.some((c) => isConfirmed(c) && mdOf(c[0]) === mdOf(r[0])) && ![...mine, ...rejected].some((x) => mdOf(x.date) === mdOf(r[0]) && x.json === r[2]));
+  const parsedTemp = temp.map((r) => { try { return JSON.parse(r[2]); } catch { return null; } }); // 案の JSON は描画ごとに1回だけ読む
+  const isPastVote = (r, i) => [r[0], ...((parsedTemp[i]?.swap || []).flatMap(([a, b]) => [a.date, b.date]))].every((d) => dateFromMd(d) < todayStart);
+  const confirmedDates = new Set(temp.filter(isConfirmed).map((c) => mdOf(c[0])));
+  const ownVoteKeys = new Set([...mine, ...rejected].map((x) => mdOf(x.date) + '|' + x.json));
+  const pendingVotes = temp.filter((r, i) => r[2] && !isPastVote(r, i) && !isConfirmed(r) && !confirmedDates.has(mdOf(r[0])) && !ownVoteKeys.has(mdOf(r[0]) + '|' + r[2]));
   // 臨時版の案の中身を「今の授業 → 変更後」で並べる
   const curNameAt = (md, period) => {
     if (!viewBase) return '';
