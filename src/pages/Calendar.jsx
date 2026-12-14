@@ -11,6 +11,7 @@ import { WEEKDAYS, PERIODS, manualSubjectsFor, timetableKeyOf, loadTimetable, lo
 import { t } from '../lib/ui/text';
 import CalendarPdfPane from './CalendarPdfPane';
 import { useFontSize } from '../lib/ui/fontSize';
+import RelinkNote from '../components/RelinkNote';
 import pkg from '../../package.json';
 import { courseThemeOrNull, shaded } from '../lib/ui/courseTheme';
 import timeTemplates from '../data/timeTemplates.json';
@@ -642,6 +643,7 @@ export default function Calendar() {
           {sheetLoad === 'failed' && <>
             <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center' }}>{t('calendar.loadFailed')}</p>
             <button type="button" style={buttonStyle} onClick={() => setTick((n) => n + 1)}>{t('calendar.retry')}</button>
+            <RelinkNote />
           </>}
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => uploadRef.current?.click()}>{t('calendar.upload')}</button>
           <button type="button" style={buttonStyle} disabled={busy} onClick={() => { setError(''); setManual(emptyTable()); }}>{t('calendar.manual')}</button>
