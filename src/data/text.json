@@ -76,6 +76,8 @@
     "manualSave": "保存する",
     "manualEmpty": "1つ以上の授業を入れてください。",
     "closeLabel": "閉じる",
+    "relinkNote": "予定表を読み込めません。予定表機能を使うには再連携が必要な場合があります。",
+    "relinkButton": "再連携する",
     "modeSwap": "入れ替え",
     "modeName": "授業名を選ぶ",
     "nameHint": "変える枠を押して、授業名を選びます。",
