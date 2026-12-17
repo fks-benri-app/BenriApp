@@ -23,7 +23,7 @@ export function resolveDay({ date, key, base, annual, special, templates, tempor
   const col = base[0].indexOf(wd);
   const tokuCol = base[0].indexOf('特');
   const cards = {};
-  for (let p = 1; p <= 7; p++) cards[p] = { name: nameOf(base[p][col]), color: null };
+  for (let p = 1; p <= 7; p++) cards[p] = { name: nameOf(base[p]?.[col]), color: null }; // 空の行は、Sheets が返さないことがある(行が足りない)
 
   // 臨時版(確定したもの): 授業の変更(periods)と、授業交換(swap)。特曜日と年間予定表より下
   temporary.forEach((e) => {
@@ -45,7 +45,7 @@ export function resolveDay({ date, key, base, annual, special, templates, tempor
   if (sp) {
     const map = sp[1] === '午前' ? { 1: 1, 2: 2, 3: 3 }
       : wd === '木' ? { 4: 1, 5: 2 } : { 4: 1, 5: 2, 6: 3 };
-    Object.entries(map).forEach(([p, toku]) => { cards[p] = { name: nameOf(base[toku][tokuCol]), color: null }; });
+    Object.entries(map).forEach(([p, toku]) => { cards[p] = { name: nameOf(base[toku]?.[tokuCol]), color: null }; });
   }
 
   // 年間予定表: 時程のテンプレート(F列)と、変更内容(G列のJSON)。JSONは対象の学年だけに当てる
