@@ -333,6 +333,7 @@ export default function Calendar() {
   const sharedSubjects = [...Object.keys(electiveGroupsOf(gradeOf(studentId))), ...manualSubjectsFor(key, [])];
   // 前に読んだシートを端末に残し、次はそれを先に出す(読み込みが終わったら差し替える)
   const [sheetLoad, setSheetLoad] = useState(() => (key && normalizeSheet(peekLive(sheetCacheKey(key))) ? 'ready' : 'loading')); // 'loading' | 'ready' | 'failed'(失敗したら、端末の表を使う)
+  const [failReason, setFailReason] = useState(''); // 読めなかった理由(原因を見分けるため、失敗の画面に出す)
   const [sheet, setSheet] = useState(() => (key ? normalizeSheet(peekLive(sheetCacheKey(key))) : null));
   const [tick, setTick] = useState(0); // 再読み込み
   const [reloading, setReloading] = useState(false); // 読み直し中(押したときに回す)
@@ -400,10 +401,10 @@ export default function Calendar() {
         setSheet(next);
         setSheetLoad('ready');
       })
-      .catch(() => {
+      .catch((e) => {
         if (!alive) return;
         if (!autoRetried.current) { autoRetried.current = true; setTimeout(() => setTick((n) => n + 1), 2000); return; } // 1回だけ、少し待って自動で読み直す
-        if (!cached) setSheetLoad('failed');
+        if (!cached) { setFailReason(String(e?.message || e)); setSheetLoad('failed'); }
         else setReloadFailed(true); // 前回の表は残す。失敗したことを知らせる(黙って止まって見えないように)
       })
       .finally(() => { if (alive) setReloading(false); });
@@ -652,6 +653,7 @@ export default function Calendar() {
           {sheetLoad === 'ready' && <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center', whiteSpace: 'pre-line' }}>{t('calendar.noTableYet')}</p>}
           {sheetLoad === 'failed' && <>
             <p style={{ color: 'var(--text-strong)', fontSize: '0.929em', margin: 0, textAlign: 'center' }}>{t('calendar.loadFailed')}</p>
+            {failReason && <p style={{ color: 'var(--text-muted)', fontSize: '0.786em', margin: 0, textAlign: 'center' }}>{failReason}</p>}
             <button type="button" style={buttonStyle} onClick={() => setTick((n) => n + 1)}>{t('calendar.retry')}</button>
             <RelinkNote />
           </>}
