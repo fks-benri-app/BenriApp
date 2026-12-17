@@ -305,6 +305,8 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
 
   // 画面に出している一覧を、既読の書き込みから引けるように覚える
   const itemsRef = useRef([]);
+  // 一覧の id(Firestore の文書 ID)か、投稿の鍵(postKey)で、お知らせを探す
+  const findItem = (id) => itemsRef.current.find((a) => a.id === id || a.postKey === id);
 
   // 既読は端末にも、サーバーにも書く(サーバーが未読の再通知を判断するため)。
   // 生徒の情報や一覧がまだ無いとき(通知から起動した直後など)は、覚えておいて、読めたときに書く
@@ -318,8 +320,9 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
     }
     const waiting = [];
     ids.forEach((id) => {
-      const item = itemsRef.current.find((a) => a.id === id);
+      const item = findItem(id);
       if (!item) { waiting.push(id); return; } // 一覧にまだ無い(読み込み中)。読めたときに書く
+      setReadIds((prev) => (prev.has(item.id) ? prev : new Set(prev).add(item.id))); // 通知から開いたときも、一覧で既読に出す
       setRead(studentId, item.postKey, item.receivedAtMs).catch(warn); // 既読の印(RTDB)
       clearUnread(studentId, item.postKey).catch(warn); // 未読の再通知の印を消す
     });
@@ -334,10 +337,11 @@ export function useAnnouncements(studentId, { limitTo } = {}) {
   }, [studentId, state.items, syncRead]);
 
   const markRead = useCallback((id) => {
+    const key = findItem(id)?.id || id; // 通知の ?open= は投稿の鍵(postKey)で来るので、一覧の id に直す
     setReadIds((prev) => {
-      if (prev.has(id)) return prev;
+      if (prev.has(key)) return prev;
       const next = new Set(prev);
-      next.add(id);
+      next.add(key);
       storage.set(READ_KEY, JSON.stringify([...next].slice(-500)));
       return next;
     });

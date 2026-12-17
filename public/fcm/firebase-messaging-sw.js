@@ -16,6 +16,15 @@ firebase.initializeApp({
 // 通知の表示は、SDK が notification の内容で行う。ここでは初期化だけする
 firebase.messaging();
 
+// 通知が届いたら、開いているページに知らせる(投稿の一覧を、5分を待たずに読み直させるため)。通知の表示は SDK に任せる
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      list.forEach((c) => c.postMessage({ type: 'benri:push' }));
+    })
+  );
+});
+
 // 前面の通知(listenForegroundMessages)を押したとき、data.url のページを開く。
 // SDK が出した通知(data.url なし)は、ここでは何もしない(SDK の既定の動きに任せる)。
 self.addEventListener('notificationclick', (event) => {
