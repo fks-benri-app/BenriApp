@@ -111,7 +111,10 @@ export async function removeFcmTokenForThisDevice(studentId) {
 export async function listenForegroundMessages() {
   if (!(await fcmSupported())) return () => {};
   const messaging = getMessaging(app);
-  return onMessage(messaging, (payload) => {
+  // 背景で届いた通知は、SW(firebase-messaging-sw.js)が知らせてくる
+  const onSwMessage = (e) => { if (e.data && e.data.type === 'benri:push') window.dispatchEvent(new Event('benri:push')); };
+  navigator.serviceWorker?.addEventListener('message', onSwMessage);
+  const stop = onMessage(messaging, (payload) => {
     window.dispatchEvent(new Event('benri:push')); // 投稿の一覧に、すぐ新しい投稿を読みに行かせる
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     const data = payload.data || {};
@@ -129,4 +132,5 @@ export async function listenForegroundMessages() {
       })
       .catch(() => {});
   });
+  return () => { navigator.serviceWorker?.removeEventListener('message', onSwMessage); stop(); };
 }
