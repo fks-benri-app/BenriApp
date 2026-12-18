@@ -6,12 +6,19 @@ export const CONFIG = {
   // GAS ウェブアプリのデプロイURL
   GAS_URL: 'https://script.google.com/a/macros/g.nagano-c.ed.jp/s/AKfycbwrd_6ENel5PrSCeV8CzNZh1d200460-b_7O5Vb7o7Z8aZMe2bYDhkGSOIRDQ7rR6gm/exec',
 
+  // 予定表の読み取りの専用 GAS(匿名で公開。ログインの証明を確かめる)。未設定のときは GAS_URL を使う
+  TIMETABLE_API_URL: '【予定表の専用GASのURL】',
+
   // FCM の Web プッシュ証明書の公開鍵(VAPID)。公開してよい値(秘密鍵は入れない)
   FCM_VAPID_KEY: 'BAUSuPlKLzlxdUyaGuMn2OdG-ceMqRkmtfgI3iDQwUheqrBPNfCITcjRnJJbEfGFlQSmaon3Kwj-4C_BRd74QKY',
 };
 
 export function isGasConfigured() {
   return !CONFIG.GAS_URL.includes('【');
+}
+
+export function timetableApiUrl() {
+  return CONFIG.TIMETABLE_API_URL.includes('【') ? CONFIG.GAS_URL : CONFIG.TIMETABLE_API_URL;
 }
 
 export function buildGasLoginUrl() {

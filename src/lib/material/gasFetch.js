@@ -4,7 +4,7 @@ import { CONFIG, isGasConfigured } from '../../config';
 const TIMEOUT_MS = 30000; // 中途半端な回線で1分も待たないための上限(GAS の起動が遅いときは、この範囲で収まる)
 let seq = 0;
 
-export function gasJsonp(params) {
+export function gasJsonp(params, url = CONFIG.GAS_URL) {
   return new Promise((resolve, reject) => {
     if (!isGasConfigured()) { reject(new Error('GAS が未設定です')); return; }
     if (!navigator.onLine) { reject(new Error('オフラインです')); return; }
@@ -18,7 +18,7 @@ export function gasJsonp(params) {
     }
     window[cb] = (res) => { cleanup(); resolve(res); };
     script.onerror = () => { cleanup(); reject(new Error('GAS に届きませんでした')); };
-    script.src = `${CONFIG.GAS_URL}?${new URLSearchParams({ ...params, callback: cb })}`;
+    script.src = `${url}?${new URLSearchParams({ ...params, callback: cb })}`;
     document.head.appendChild(script);
   });
 }
