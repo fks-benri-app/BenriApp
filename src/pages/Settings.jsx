@@ -9,6 +9,7 @@ import { isDarkMode, toggleDarkMode } from '../lib/ui/darkMode';
 import { useAccountName } from '../lib/data/account';
 import pkg from '../../package.json';
 import Switch from '../components/Switch';
+import { peekLive, rememberValue } from '../lib/data/liveStore';
 import { useNotifyPrefs, isPushOffByUser } from '../lib/push/notifications';
 import { useProfile, loadAvatar } from '../lib/profile/profile';
 import ProfileDialog from './settings/ProfileDialog';
@@ -129,6 +130,8 @@ export default function Settings() {
   const [profileOpen, setProfileOpen] = useState(false);
   const accountName = useAccountName(identity ? identity.id : null);
   const [dark, setDark] = useState(isDarkMode);
+  const [showId, setShowId] = useState(() => !!peekLive('showPostId')); // 投稿の詳細に、投稿のIDを出す(調べるための設定)
+  const toggleShowId = () => { const v = !showId; setShowId(v); rememberValue('showPostId', v); };
   const notifyPrefs = useNotifyPrefs(identity ? identity.id : null).prefs;
 
   // 下のバー: ホーム・お知らせへ移動。カレンダーはまだ画面がないので何もしない
@@ -258,6 +261,8 @@ export default function Settings() {
 
           <Section title={t('settings.display')}>
             <Row label={t('settings.darkMode')} chevron={false} onClick={() => setDark(toggleDarkMode())} value={<Switch checked={dark} onCheckedChange={() => setDark(toggleDarkMode())} aria-label={t('settings.darkMode')} />} />
+            <Divider />
+            <Row label={t('settings.showPostId')} chevron={false} onClick={toggleShowId} value={<Switch checked={showId} onCheckedChange={toggleShowId} aria-label={t('settings.showPostId')} />} />
             <Divider />
             <div
               style={{
