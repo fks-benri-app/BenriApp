@@ -1,6 +1,7 @@
 // お知らせの詳細画面(Classroom の投稿ページに合わせた見た目)。
 import appColors from '../../data/appColors.json';
 import { t } from '../../lib/ui/text';
+import { peekLive } from '../../lib/data/liveStore';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import Icon from '../../components/Icon';
 import { fileIdOf, getMaterialStatus, localThumbUrl, subscribeMaterialStatus } from '../../lib/material/sync';
@@ -281,6 +282,12 @@ export function DetailView({ ann, onBack, onOpenClassroom, onOpenUrl, onOpenAtta
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
                 {attachments.map((f, i) => <AttachmentCard key={i} f={f} onOpen={onOpenAttachment} />)}
               </div>
+            )}
+
+            {peekLive('showPostId') && (
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', wordBreak: 'break-all', margin: '0 0 12px' }}>
+                {t('detail.postKey')}: {ann.postKey}<br />{t('detail.docId')}: {ann.id}
+              </p>
             )}
 
             <button

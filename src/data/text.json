@@ -212,6 +212,7 @@
     "account": "ログイン中のアカウント",
     "notify": "クラスルーム通知",
     "darkMode": "ダークモード",
+    "showPostId": "投稿のIDを表示",
     "feedback": "フィードバックを送信",
     "version": "更新履歴",
     "latest": "最新",
@@ -269,6 +270,8 @@
     "kindVideo": "動画",
     "announcement": "お知らせ",
     "openClassroom": "Classroomで開く",
+    "postKey": "投稿の鍵",
+    "docId": "文書ID",
     "due": "期限:"
   },
   "profile": {
