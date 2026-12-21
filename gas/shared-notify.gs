@@ -651,19 +651,22 @@ function recordSaveFailure_(postKey, studentId, error) {
   } catch (e) { console.error('saveError を書けませんでした: ' + e); }
 }
 
-// 毎朝、前日までの保存の失敗を、管理者(スクリプトプロパティ ADMIN_EMAIL)にまとめて知らせる。知らせたものは消す
+// 毎朝、前日までの保存の失敗を、管理者(スクリプトプロパティ ADMIN_EMAIL)にまとめて知らせる。失敗が無い日も、「無し」と知らせる。知らせたものは消す
 function reportSaveFailures() {
   setReadLabel_('reportSaveFailures');
   const all = rtdbGet_('ops/saveFailures') || {};
   const ids = Object.keys(all);
-  if (ids.length === 0) return;
+  const to = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL');
+  if (ids.length === 0) {
+    if (to) MailApp.sendEmail(to, '[BenriApp] 保存の失敗はありません', '前日までに、授業の投稿の保存の失敗はありませんでした。');
+    return;
+  }
   const lines = ids.map(function (id) {
     const r = all[id];
     return new Date(r.at).toISOString() + '  ' + r.postKey + '  (' + r.by + ')  ' + r.error;
   });
   const body = '授業の投稿の保存に失敗したものが ' + ids.length + ' 件あります。\n\n' + lines.join('\n') +
     '\n\n保存の印(savedAtMs)が無い投稿は、見回りの生徒が引き継ぎます。引き継げなかったものは、ここに残ります。';
-  const to = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL');
   if (to) MailApp.sendEmail(to, '[BenriApp] 保存の失敗 ' + ids.length + '件', body);
   else console.error(body);
   ids.forEach(function (id) { rtdbRequest_('delete', 'ops/saveFailures/' + id); });
