@@ -595,7 +595,10 @@ function markSaved_(postKey) {
   const res = fsRequest_(fsDocUrl_('/posts/' + encodeURIComponent(postKey)) + '?updateMask.fieldPaths=savedAtMs', 'patch', {
     fields: { savedAtMs: { integerValue: String(Date.now()) } },
   });
-  if (res.getResponseCode() >= 300) console.error('保存の印を書けませんでした: ' + res.getResponseCode());
+  if (res.getResponseCode() >= 300) {
+    console.error('保存の印を書けませんでした: ' + res.getResponseCode());
+    recordSaveFailure_(postKey, '保存の印', res.getResponseCode() + ' ' + res.getContentText());
+  }
 }
 
 // 保存を引き継ぐ。送る役が保存できないまま止まったとき、見回りの生徒の1人だけが行う。
@@ -636,9 +639,16 @@ function takeOverSave_(p, studentId) {
 }
 
 // 保存できなかったことを、Realtime Database(管理用・クライアントは読めない)に残す。毎朝 reportSaveFailures が知らせる
+// 投稿の記録(posts/{投稿の鍵})の saveError にも残す(RTDB への書き込みは握りつぶされるため。Firestore の画面で直接見られる)
 function recordSaveFailure_(postKey, studentId, error) {
   const id = Date.now() + '_' + Utilities.getUuid().slice(0, 8);
-  rtdbPut_(['ops/saveFailures/' + id], { at: Date.now(), postKey: String(postKey), by: String(studentId), error: String(error).slice(0, 300) });
+  const text = String(error).slice(0, 300);
+  rtdbPut_(['ops/saveFailures/' + id], { at: Date.now(), postKey: String(postKey), by: String(studentId), error: text });
+  try {
+    fsRequest_(fsDocUrl_('/posts/' + encodeURIComponent(postKey)) + '?updateMask.fieldPaths=saveError', 'patch', {
+      fields: { saveError: { stringValue: studentId + ': ' + text } },
+    });
+  } catch (e) { console.error('saveError を書けませんでした: ' + e); }
 }
 
 // 毎朝、前日までの保存の失敗を、管理者(スクリプトプロパティ ADMIN_EMAIL)にまとめて知らせる。知らせたものは消す
