@@ -15,6 +15,7 @@ import { useProfile, loadAvatar } from '../lib/profile/profile';
 import ProfileDialog from './settings/ProfileDialog';
 import { t } from '../lib/ui/text';
 import ModalDialog, { DialogButton } from '../components/ModalDialog';
+import { diagnoseDelivery } from '../lib/announce/diagnose';
 import { deleteMyAccount } from '../lib/account/deleteAccount';
 
 // フィードバックのフォームのURL。ここに入れると押せるようになる(空の間は灰色で押せない)
@@ -132,6 +133,8 @@ export default function Settings() {
   const [dark, setDark] = useState(isDarkMode);
   const [showId, setShowId] = useState(() => !!peekLive('showPostId')); // 投稿の詳細に、投稿のIDを出す(調べるための設定)
   const toggleShowId = () => { const v = !showId; setShowId(v); rememberValue('showPostId', v); };
+  const [diag, setDiag] = useState('');
+  const runDiag = () => { setDiag(t('settings.diagRunning')); diagnoseDelivery(identity.id).then(setDiag); };
   const notifyPrefs = useNotifyPrefs(identity ? identity.id : null).prefs;
 
   // 下のバー: ホーム・お知らせへ移動。カレンダーはまだ画面がないので何もしない
@@ -263,6 +266,9 @@ export default function Settings() {
             <Row label={t('settings.darkMode')} chevron={false} onClick={() => setDark(toggleDarkMode())} value={<Switch checked={dark} onCheckedChange={() => setDark(toggleDarkMode())} aria-label={t('settings.darkMode')} />} />
             <Divider />
             <Row label={t('settings.showPostId')} chevron={false} onClick={toggleShowId} value={<Switch checked={showId} onCheckedChange={toggleShowId} aria-label={t('settings.showPostId')} />} />
+            {showId && identity && <Row label={t('settings.diag')} chevron={false} onClick={runDiag} />}
+            {showId && diag && <Row label={t('settings.diagCopy')} chevron={false} onClick={() => navigator.clipboard.writeText(diag)} />}
+            {showId && diag && <pre style={{ userSelect: 'text', WebkitUserSelect: 'text', whiteSpace: 'pre-wrap', fontSize: 12, padding: '0 16px' }}>{diag}</pre>}
             <Divider />
             <div
               style={{
