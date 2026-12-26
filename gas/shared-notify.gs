@@ -426,7 +426,10 @@ var saveFailed_ = false;
 function notifyShared_(studentId, item) {
   setReadLabel_('notifyShared');
   const ref = parsePostLink_(item.info.link);
-  if (!ref || item.docId !== ref.postKey || !item.rec) return false;
+  if (!ref || item.docId !== ref.postKey || !item.rec) {
+    recordNotSaved_(item.info.link || item.docId, studentId, '投稿のリンクが読めない(通知だけで、アプリには保存していません)');
+    return false;
+  }
 
   // 個人宛ての投稿は、対象の生徒だけが扱う。対象でない生徒の端末では、何もしない(通知も、あとの見回りの自分宛ての通知もしない)
   if (isPersonalPost_(item.rec)) {
@@ -442,7 +445,10 @@ function notifyShared_(studentId, item) {
 
   // 授業単位の投稿は、送る役を取った1人だけが書く(全員が書くと、1件で人数ぶんの書き込みになるため)。
   const claim = claimPost_(ref.postKey, studentId);
-  if (claim === 'error') return false;
+  if (claim === 'error') {
+    recordNotSaved_(ref.postKey, studentId, '送る役の取得に失敗(通知だけで、アプリには保存していません)');
+    return false;
+  }
   if (claim === 'won' && isPersonalPost_(item.rec)) {
     // 個人宛ては、授業の投稿に書かず、対象の生徒だけに書いて送る
     try {
@@ -636,6 +642,12 @@ function takeOverSave_(p, studentId) {
     fsRequest_(fsDocUrl_('/posts/' + encodeURIComponent(lockId)), 'delete');
     recordSaveFailure_(p.postKey, studentId, '引き継ぎ: ' + e);
   }
+}
+
+// 保存しないまま自分に通知する経路の記録。投稿の記録(posts)は作らない(作ると、ほかの生徒の送る役が取れなくなる)
+function recordNotSaved_(postKey, studentId, error) {
+  const id = Date.now() + '_' + Utilities.getUuid().slice(0, 8);
+  rtdbPut_(['ops/saveFailures/' + id], { at: Date.now(), postKey: String(postKey), by: String(studentId), error: error });
 }
 
 // 保存できなかったことを、Realtime Database(管理用・クライアントは読めない)に残す。毎朝 reportSaveFailures が知らせる
